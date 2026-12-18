@@ -11,6 +11,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
+    verify.cpp           a verifier from bytes, checked against toy.py's vectors
+    params.h vectors.txt written by `toy.py emit`
 
 ## build
 
@@ -88,6 +90,16 @@ the 49-bit modulus and the 9 by 9 matrix come from table 2 at Q = 2^60 signature
     z: deviation 2^20.45, 22.50 bits each. h: range -14..14, 3.52 bits each
     on chain: key 2288 + signature 3548 = 5836 bytes (estimate.py: 2285 + 3550)
 
+bytes. the key is a 16-byte seed for A, a 32-byte SHAKE256 of the full key and the rounded key at 14 bits a coefficient, 2288 bytes. the signature is the 32-byte challenge hash, then each coefficient of z and of h as a sign bit, k low bits (20 for z, 1 for h) and the rest in unary, zero padded to 3600 bytes. a zero has no negative form and the padding must be zero, so a signature has one encoding. over 200 signatures the unpadded length is 3547 bytes at the mean with deviation 5, so 3600 is ten deviations out. a spend is 5888 bytes.
+
+    $ python3 toy.py emit 6 params.h vectors.txt
+    $ g++ -O2 -o verify verify.cpp && ./verify vectors.txt
+    54 vectors, 6 valid, 0 mismatches
+
+`verify.cpp` is a second implementation of the verifier, from bytes, with its own SHAKE256 and transform. each valid vector comes with eight that must fail: a bit flipped in the challenge hash, in z or h, in the padding, in the digest, in the seed and in the identifier, and the signature one byte short and one byte long. a flipped low bit of the rounded key is not among them, since it leaves the rebuilt commitment unchanged a few times in a hundred and the verifier then accepts: the signature binds the full key through the identifier and the rounded key only through what the output commits to.
+
+timing is not settled. on this machine while it was busy with other work, a verification took 430 to 740 us against 63 to 111 us for ECDSA in libsecp256k1 measured alongside, which is 6 to 12 times. half of it is expanding A with a plain SHAKE256.
+
 `toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
 
-the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random, is not constant time, and encodes nothing: the sizes are entropies and not a codec. there is no C verifier.
+the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random and is not constant time. the verifier is not in the node and has no weight.
