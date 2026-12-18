@@ -1,29 +1,57 @@
 /-
-The algebra of the repair of theorem 3 of eprint 2026/380.
+The repair of theorem 3 of eprint 2026/380, for one fixed base oracle and fixed coins.
 
-Covers: the simulated signature is the rerandomized signer's, the converted
-forgery passes the base hash check, and its norm is at most B plus a slack.
-Does not cover: the random oracle argument or the advantage bound.
+Covers: the simulated signature equals the rerandomized signer's on the same coins,
+the map from the adversary's hash queries to base queries is injective, the converted
+forgery is fresh and verifies under the base key with a larger bound.
+Does not cover: probability. That the adversary's view is the real one outside the
+bad events, and the chance of those events, are argued in theorem3-repair.md.
 
-Elements are abstract: `L` holds s and z, `M` holds t, e, w and the hints.
-`p` is 2^νt. `rnd` is rounding to the top bits, and `up` scales a hint by 2^νw.
-The norm on `M` is any group seminorm, which the centred ℓ2 norm mod q is.
+`L` holds s and z, `M` holds t, e and A·z, `W` holds commitments and hints.
+`p` is 2^νt, `rt` rounds t and `rnd` rounds a commitment. The key is (A, t) with A fixed,
+so a key is written as its t.
 -/
 import Mathlib
 
-variable {R L M : Type*} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg Rho : Type*} [CommRing R] [AddCommGroup L] [Module R L]
 
 section algebra
-variable [AddCommGroup M] [Module R M]
+variable [AddCommGroup M] [Module R M] [AddCommGroup W]
 
-/-- The signing oracle's answer, shifted by c·s', is c·(s+s') + r. -/
-theorem sign_sim (c : R) (s s' r z : L) (hz : z = c • s + r) :
-    z + c • s' = c • (s + s') + r := by
-  rw [hz, smul_add]; abel
+/-- Sign of figure 9 with coins r and e₂. -/
+def sign (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (t : M) (s : L) (μ : Msg) (r : L) (e₂ : M) : R × L × W :=
+  let w := rnd (A r + e₂)
+  let c := H (t, μ, w)
+  let z := c • s + r
+  (c, z, w - rnd (A z - (p * c) • rt t))
 
-/-- The base verifier recomputes w from the converted hint, whatever rounding is. -/
-theorem base_recomputes (rnd : M → M) (X' w : M) : rnd X' + (w - rnd X') = w := by
-  abel
+/-- The commitment a verifier recomputes. -/
+def commit (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (t : M) (σ : R × L × W) : W :=
+  rnd (A σ.2.1 - (p * σ.1) • rt t) + σ.2.2
+
+/-- A signature under t turned into one under t' by shifting z by a•s': same challenge, same commitment. -/
+def conv (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (t t' : M) (s' : L)
+    (σ : R × L × W) : R × L × W :=
+  (σ.1, σ.2.1 + σ.1 • s',
+    commit A p rt rnd t σ - rnd (A (σ.2.1 + σ.1 • s') - (p * σ.1) • rt t'))
+
+theorem commit_conv (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (t t' : M) (s' : L)
+    (σ : R × L × W) :
+    commit A p rt rnd t' (conv A p rt rnd t t' s' σ) = commit A p rt rnd t σ := by
+  simp [commit, conv]
+
+/-- The signing oracle's answer for ⟨μ, ρ⟩, converted, is Sign(sk_ρ, μ) on the same coins
+under an oracle that sends (vk_ρ, μ, w) to (vk, ⟨μ, ρ⟩, w). -/
+theorem sign_sim (H HA : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (t tρ : M) (s s' : L) (μ μρ : Msg) (r : L) (e₂ : M)
+    (hHA : ∀ w, HA (tρ, μ, w) = H (t, μρ, w)) :
+    sign HA A p rt rnd tρ (s + s') μ r e₂
+      = conv A p rt rnd t tρ s' (sign H A p rt rnd t s μρ r e₂) := by
+  have hz : ∀ c : R, c • (s + s') + r = c • s + r + c • s' := by
+    intro c; rw [smul_add]; abel
+  simp only [sign, conv, commit, hHA, hz]
+  simp
 
 /-- X − X' = c·(δ_ρ − δ − e'). -/
 theorem diff_identity (A : L →ₗ[R] M) (p c : R) (t tρ th thρ δ δρ e' : M) (s' z z' : L)
@@ -36,51 +64,108 @@ theorem diff_identity (A : L →ₗ[R] M) (p c : R) (t tρ th thρ δ δρ e' : 
 
 end algebra
 
-section norm
-variable [SeminormedAddCommGroup M] [Module R M]
+section queries
 
-/-- The converted forgery (z', h') has norm at most B plus the slack.
-`N` is the norm of the pair (z, 2^νw·h). `ε` and `ε'` are what rounding drops from X and X'. -/
-theorem forgery_norm (A : L →ₗ[R] M) (N : AddGroupSeminorm (L × M))
-    (hN : ∀ y : M, N (0, y) ≤ ‖y‖)
-    (p c : R) (t tρ th thρ δ δρ e' : M) (s' z z' : L)
-    (rnd up : M → M) (hup : ∀ a b, up (a - b) = up a - up b)
-    (w h h' ε ε' : M) (B : ℝ)
-    (htρ : tρ = t + A s' + e') (hth : p • th = t - δ) (hthρ : p • thρ = tρ - δρ)
-    (hz : z' = z - c • s')
-    (hε : up (rnd (A z - (p * c) • thρ)) = (A z - (p * c) • thρ) - ε)
-    (hε' : up (rnd (A z' - (p * c) • th)) = (A z' - (p * c) • th) - ε')
-    (hw : w = rnd (A z - (p * c) • thρ) + h)
-    (hh' : h' = w - rnd (A z' - (p * c) • th))
-    (hB : N (z, up h) ≤ B) :
-    N (z', up h') ≤ B + N (c • s', c • e') + ‖c • (δρ - δ)‖ + ‖ε‖ + ‖ε'‖ := by
-  have hd := diff_identity A p c t tρ th thρ δ δρ e' s' z z' htρ hth hthρ hz
-  have hh : up h' - up h = c • (δρ - δ - e') - (ε - ε') := by
-    have : h' - h = rnd (A z - (p * c) • thρ) - rnd (A z' - (p * c) • th) := by
-      rw [hh', hw]; abel
-    rw [← hup, this, hup, hε, hε', ← hd]; abel
-  have hsplit : (z', up h') = (z, up h) + (-(c • s'), -(c • e'))
-      + ((0 : L), c • (δρ - δ) - (ε - ε')) := by
-    ext
-    · simp [hz, sub_eq_add_neg]
-    · have : up h' = up h + (c • (δρ - δ - e') - (ε - ε')) := by rw [← hh]; abel
-      simp only [Prod.snd_add, this, smul_sub]; abel
-  have h1 : N (-(c • s'), -(c • e')) = N (c • s', c • e') := by
-    rw [← Prod.neg_mk, map_neg_eq_map]
-  have h2 : N ((0 : L), c • (δρ - δ) - (ε - ε')) ≤ ‖c • (δρ - δ)‖ + ‖ε‖ + ‖ε'‖ := by
-    refine (hN _).trans ?_
-    calc ‖c • (δρ - δ) - (ε - ε')‖ ≤ ‖c • (δρ - δ)‖ + ‖ε - ε'‖ := norm_sub_le _ _
-      _ ≤ ‖c • (δρ - δ)‖ + (‖ε‖ + ‖ε'‖) := by gcongr; exact norm_sub_le _ _
-      _ = _ := by ring
-  rw [hsplit]
-  calc N ((z, up h) + (-(c • s'), -(c • e')) + ((0 : L), c • (δρ - δ) - (ε - ε')))
-      ≤ N ((z, up h) + (-(c • s'), -(c • e'))) + N ((0 : L), c • (δρ - δ) - (ε - ε')) :=
-        map_add_le_add N _ _
-    _ ≤ N (z, up h) + N (-(c • s'), -(c • e')) + N ((0 : L), c • (δρ - δ) - (ε - ε')) := by
-        gcongr; exact map_add_le_add N _ _
-    _ ≤ B + N (c • s', c • e') + ‖c • (δρ - δ)‖ + ‖ε‖ + ‖ε'‖ := by
-        rw [h1]; linarith
+/-- Where a hash query of the adversary goes: a key that is the base key or a rerandomized
+one goes to the base key with the tweak in the message. -/
+def redirect (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M) (q : M × Msg × W) :
+    M × Msg × W :=
+  match lookup q.1 with
+  | some ρ => (t, enc q.2.1 ρ, q.2.2)
+  | none => q
 
-end norm
+/-- With no two tweaks on one key and the base key among them, no two queries meet. -/
+theorem redirect_injective (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M)
+    (pk : Rho → M) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (hpk : ∀ v ρ, lookup v = some ρ → pk ρ = v) (ht : lookup t ≠ none) :
+    Function.Injective (redirect (W := W) lookup enc t) := by
+  rintro ⟨v, m, w⟩ ⟨v', m', w'⟩ h
+  unfold redirect at h
+  cases hv : lookup v with
+  | some ρ =>
+    cases hv' : lookup v' with
+    | some ρ' =>
+      simp only [hv, hv', Prod.mk.injEq] at h
+      obtain ⟨hm, hρ⟩ := henc _ _ _ _ h.2.1
+      have : v = v' := by rw [← hpk v ρ hv, ← hpk v' ρ' hv', hρ]
+      simp [this, hm, h.2.2]
+    | none =>
+      simp only [hv, hv', Prod.mk.injEq] at h
+      exact absurd (h.1 ▸ hv') ht
+  | none =>
+    cases hv' : lookup v' with
+    | some ρ' =>
+      simp only [hv, hv', Prod.mk.injEq] at h
+      exact absurd (h.1.symm ▸ hv) ht
+    | none =>
+      simpa [hv, hv'] using h
 
-#print axioms forgery_norm
+/-- The message of the converted forgery was not asked of the base signing oracle. -/
+theorem fresh (enc : Msg → Rho → Msg)
+    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (asked : Set Msg) (μ : Msg) (ρ : Rho) (hμ : μ ∉ asked) :
+    enc μ ρ ∉ {x | ∃ m ∈ asked, ∃ ρ', x = enc m ρ'} := by
+  rintro ⟨m, hm, ρ', h⟩
+  exact hμ ((henc _ _ _ _ h).1 ▸ hm)
+
+end queries
+
+section forgery
+variable [SeminormedAddCommGroup M] [Module R M] [AddCommGroup W]
+
+/-- Verify of figure 9 with bound B. `N` is the norm of (z, 2^νw·h). -/
+def verify (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (N : AddGroupSeminorm (L × W)) (B : ℝ) (t : M) (μ : Msg) (σ : R × L × W) : Prop :=
+  σ.1 = H (t, μ, commit A p rt rnd t σ) ∧ N (σ.2.1, σ.2.2) ≤ B
+
+/-- A forgery under the rerandomized key, converted, verifies under the base key for ⟨μ, ρ⟩
+with the bound raised by ‖c·s'‖ + ‖c·e'‖ + ‖c·(δ_ρ − δ)‖ + κ.
+`κ` is what a difference of two roundings adds, and `hN` says the norm of a pair is at most
+the sum of the norms of its halves. -/
+theorem forgery_transfers (H HA : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
+    (rnd : M → W) (N : AddGroupSeminorm (L × W)) (nL : L → ℝ) (B κ : ℝ)
+    (hNL : ∀ x : L, N (x, 0) ≤ nL x)
+    (hrnd : ∀ a b : M, N (0, rnd a - rnd b) ≤ ‖a - b‖ + κ)
+    (t tρ δ δρ e' : M) (s' : L) (μ μρ : Msg) (σ : R × L × W)
+    (htρ : tρ = t + A s' + e') (hth : p • rt t = t - δ) (hthρ : p • rt tρ = tρ - δρ)
+    (hHA : ∀ w, HA (tρ, μ, w) = H (t, μρ, w))
+    (hv : verify HA A p rt rnd N B tρ μ σ) :
+    verify H A p rt rnd N (B + nL (σ.1 • s') + ‖σ.1 • e'‖ + ‖σ.1 • (δρ - δ)‖ + κ) t μρ
+      (conv A p rt rnd tρ t (-s') σ) := by
+  obtain ⟨c, z, h⟩ := σ
+  obtain ⟨hc, hB⟩ := hv
+  refine ⟨?_, ?_⟩
+  · rw [commit_conv, ← hHA]; exact hc
+  · simp only [conv, commit] at hB ⊢
+    have hd := diff_identity A p c t tρ (rt t) (rt tρ) δ δρ e' s' z (z + c • -s')
+      htρ hth hthρ (by rw [smul_neg]; abel)
+    set X := A z - (p * c) • rt tρ
+    set X' := A (z + c • -s') - (p * c) • rt t
+    have hsplit : (z + c • -s', rnd X + h - rnd X')
+        = (z, h) + (-(c • s'), (0 : W)) + ((0 : L), rnd X - rnd X') := by
+      ext
+      · simp [smul_neg]; abel
+      · simp; abel
+    have h1 : N (-(c • s'), (0 : W)) ≤ nL (c • s') := by
+      have : (-(c • s'), (0 : W)) = -(c • s', (0 : W)) := by simp
+      rw [this, map_neg_eq_map]; exact hNL _
+    have h2 : N ((0 : L), rnd X - rnd X') ≤ ‖c • e'‖ + ‖c • (δρ - δ)‖ + κ := by
+      refine (hrnd X X').trans ?_
+      rw [hd]
+      have : c • (δρ - δ - e') = c • (δρ - δ) - c • e' := by rw [smul_sub]
+      rw [this]
+      have := norm_sub_le (c • (δρ - δ)) (c • e')
+      linarith
+    rw [hsplit]
+    calc N ((z, h) + (-(c • s'), (0 : W)) + ((0 : L), rnd X - rnd X'))
+        ≤ N ((z, h) + (-(c • s'), (0 : W))) + N ((0 : L), rnd X - rnd X') :=
+          map_add_le_add N _ _
+      _ ≤ N (z, h) + N (-(c • s'), (0 : W)) + N ((0 : L), rnd X - rnd X') := by
+          gcongr; exact map_add_le_add N _ _
+      _ ≤ _ := by linarith
+
+end forgery
+
+#print axioms sign_sim
+#print axioms redirect_injective
+#print axioms forgery_transfers

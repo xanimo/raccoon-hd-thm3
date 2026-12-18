@@ -1,6 +1,8 @@
 # theorem 3 of eprint 2026/380: a repair that keeps the challenge
 
-answers the base oracle's hash for a rerandomized key instead of rehashing, so the converted forgery carries the same challenge c* and its hint differs from h* by a bounded term. written against the paper's text of 2026-02-23 and p-11/lattice-hd-wallets#2. not checked by anyone else. `Thm3.lean` checks the algebra of the reduction and the norm bound over an abstract ring and norm, and not the random oracle argument.
+answers the base oracle's hash for a rerandomized key instead of rehashing, so the converted forgery carries the same challenge c* and its hint differs from h* by a bounded term. written against the paper's text of 2026-02-23 and p-11/lattice-hd-wallets#2. not checked by anyone else.
+
+`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. the probability argument under "what the simulation loses" is by hand.
 
 ## notation
 
@@ -49,12 +51,12 @@ and h' − h* = ⌊X⌉_νw − ⌊X'⌉_νw. each rounding moves a coefficient 
     ‖2^νw·(h' − h*)‖_2 ≤ ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^νw·√(Nk)
                        ≤ ‖c*·e'‖_2 + τ·2^νt·√(Nk) + 2^νw·√(Nk).
 
-with z' − z* = −c*·s',
+with z' − z* = −c*·s' and the norm of a pair at most the sum of the norms of its halves,
 
-    ‖(z', 2^νw·h')‖_2 ≤ B + ‖c*·(s', e')‖_2 + (τ·2^νt + 2^νw)·√(Nk)
-                      ≤ B + τ·‖(s', e')‖_2 + (τ·2^νt + 2^νw)·√(Nk).
+    ‖(z', 2^νw·h')‖_2 ≤ B + ‖c*·s'‖_2 + ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^νw·√(Nk)
+                      ≤ B + τ·(‖s'‖_2 + ‖e'‖_2) + (τ·2^νt + 2^νw)·√(Nk).
 
-(s', e') comes from the truncated sampler, so ‖(s', e')‖_2 ≤ t_2·σ_t·√(N(k+ℓ)) for one step and t_2·σ_t·√(n·N(k+ℓ)) at most for a chain of n. call the sum of the last two terms Δ.
+this is `forgery_transfers`, with κ for the rounding term. (s', e') comes from the truncated sampler, so ‖s'‖_2 + ‖e'‖_2 ≤ t_2·σ_t·(√(Nℓ) + √(Nk)) for one step, and √n times that at most for a chain of n. call everything after B on the last line Δ.
 
 so the forgery B outputs verifies under the base scheme with bound B + Δ, not B. the paper's sentence "since B2,z is computed to accommodate n + 1 rerandomizations, z' is still bounded by B2,z" does not hold for a forgery: z* is the adversary's and may sit at the bound, and subtracting c*·s' can lengthen it. the statement that follows from this reduction is
 
@@ -64,9 +66,18 @@ which moves Δ into B_ST-MSIS in table 2.
 
 ## what the simulation loses
 
-H_A is a random function to A unless one of two things happens. A queries H_A at a first argument equal to vk_ρ before O_rand has issued that ρ, which over Q_H hash queries and Q_ρ calls to O_rand has probability at most Q_H·Q_ρ·2^(−H∞(RandPK(vk, ρ))). or two recorded ρ give the same vk_ρ, which is at most Q_ρ²·2^(−H∞). outside these the map from A's query to the base query is injective, since first arguments other than vk and the recorded vk_ρ go to H(v, ·, ·) with v ≠ vk, which the base game never queries.
+fix the base oracle H, the coins of the base signer and the ρ that O_rand will return. let S be the final set of recorded ρ with ε, and φ the map that sends (vk_ρ, m, w) to (vk, ⟨m, ρ⟩, w) for ρ in S and fixes every other query. call the run good if
 
-advantage: ε_HRK(B) ≤ ε_UF-CMA(B + Δ) + (Q_H·Q_ρ + Q_ρ²)·2^(−H∞).
+1. no two ρ in S give the same vk_ρ, and
+2. A never queries H_A at a first argument vk_ρ before O_rand has returned that ρ.
+
+in a good run every answer of H_A is H∘φ at the query, since by 2 the recorded set at the time of a query decides the same branch as S does. by 1 φ is injective (`redirect_injective`), so H∘φ is a uniform function when H is, and it is independent of the ρ. every signature A receives is Sign(sk_ρ, μ) under H∘φ on the base signer's coins (`sign_sim`), and those coins are distributed as Sign's. so A's view in a good run is its view in the UF-CMA-HRK game with oracle H∘φ, and when A wins there B's output verifies and is fresh (`forgery_transfers`, `fresh`).
+
+a run fails 1 with probability at most (Q_ρ+1)²/2·2^(−H∞), where H∞ is the min-entropy of RandPK(vk, ρ) over ρ. it fails 2 with probability at most Q_H·Q_ρ·2^(−H∞): each ρ is drawn after the queries that precede it and independently of them, so it lands on a given earlier first argument with probability at most 2^(−H∞).
+
+advantage: ε_HRK(B) ≤ ε_UF-CMA(B + Δ) + (Q_H·Q_ρ + (Q_ρ+1)²/2)·2^(−H∞).
+
+the step from "the view is the same in good runs" to the inequality is the usual identical-until-bad argument and is not in lean.
 
 ## what this does not settle
 
