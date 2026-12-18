@@ -33,11 +33,21 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 the identical-until-bad step and the probability of the two bad events are by hand in the note. nobody else has read any of it.
 
+## the bound
+
+`raccoon_residual`: a forgery under the rerandomized key gives z' and u with A·z' + u − c·t = 2^νw·w and c the hash of w under the base key, and
+
+    ‖(z', u)‖ ≤ B + τ‖s'‖ + τ‖e'‖ + (τ·(2^(νt−1) + q mod 2^νt) + 2^(νw−1) + 2·(q mod 2^νw))·√(Nk)
+
+which is the vector the base proof hands to SelfTargetMSIS. `raccoon_forgery` goes through a base signature and pays for rounding again, which at the reference parameters puts the MSIS bound above q.
+
 ## at the reference parameters
 
-    q mod 2^nu_w = 17409, q mod 2^nu_t = 17409
-    B2,z 1.6016e+14 = 2^47.19, B_MSIS 4.4896e+14, B_MSIS/q 0.798, B_MSIS*sqrt(Nk)/q 38.28
-    any key: delta 1.4019e+14, B+delta 3.0035e+14, B_MSIS 7.2933e+14, B_MSIS/q 1.296
-    keys with no coefficient that wraps: delta 6.4321e+13, B+delta 2.2448e+14, B_MSIS 5.7760e+14, B_MSIS/q 1.026
+    $ python3 params.py
+    q 562949953438721 (49.00 bits), q mod 2^nu_w 17409, q mod 2^nu_t 17409
+    B2,z 1.6016e+14, tau(|s'|+|e'|) 1.148e+07
+      table 2, no rerandomized key     B_ST-MSIS 2.2448e+14  B_MSIS 4.4896e+14  B_MSIS/q 0.798  block 455, 133 bits
+      forgery_transfers then table 2   B_ST-MSIS 3.6467e+14  B_MSIS 7.2933e+14  B_MSIS/q 1.296  not hard: B_MSIS >= q
+      raccoon_residual                 B_ST-MSIS 1.8572e+14  B_MSIS 3.7144e+14  B_MSIS/q 0.660  block 462, 135 bits
 
-with Δ the msis bound exceeds q, so the proof ends at an instance that is not hard. this is about the proof and is not an attack.
+the estimate is core-SVP by the textbook formula and not the lattice estimator. `python3 params.py search` varies νt and νw.

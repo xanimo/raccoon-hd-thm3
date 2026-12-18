@@ -2,7 +2,7 @@
 
 answers the base oracle's hash for a rerandomized key instead of rehashing, so the converted forgery carries the same challenge c* and its hint differs from h* by a bounded term. written against the paper's text of 2026-02-23 and p-11/lattice-hd-wallets#2. not checked by anyone else.
 
-`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. `Concrete.lean` and `Poly.lean` build the vectors of (Z_q[x]/(x^N+1))^k with the centred norm and the reference rounding, and `raccoon_forgery` is the conversion there with no hypothesis left about the scheme. the probability argument under "what the simulation loses" is by hand.
+`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. `Concrete.lean` and `Poly.lean` build the vectors of (Z_q[x]/(x^N+1))^k with the centred norm and the reference rounding, and `raccoon_forgery` is the conversion there with no hypothesis left about the scheme. `raccoon_residual` is the tighter conversion of "paying for the rounding once", and is the one to use. the probability argument under "what the simulation loses" is by hand.
 
 ## notation
 
@@ -77,16 +77,38 @@ which moves Δ into B_ST-MSIS in table 2.
 
 `Concrete.lean` proves these for coefficient vectors over Z_q (`rndV_diff`, `rnd1_back`, `nrmSemi`, `pairSemi`). `Poly.lean` lets Z_q[x] act with x as the negacyclic shift, proves x^N + 1 acts as 0 (`X_pow_N`), that 2^νt acts on coefficients and that ±x^d keeps the norm, so a challenge that is a sum of τ terms ±x^d lengthens by at most τ (`chal_poly`). `raccoon_forgery` puts them together: for any Z_q[x]-linear A, a forgery that verifies under t_ρ with bound B converts to one that verifies under t with bound B + τ‖s'‖ + τ‖e'‖ + (3τ·2^νt + 2^(νw+1))·√(kN). its hypotheses are 2·mid = 2^νt, 2·2^νt ≤ q, the form of the challenge, t_ρ = t + A·s' + e' and the redirection of the hash.
 
+## paying for the rounding once
+
+the conversion above makes a base signature, and the base proof then turns a signature into a short vector for SelfTargetMSIS. each step pays for rounding, the key's three times over. the short vector can be taken from A's forgery directly. with w* the commitment the verifier rebuilds, z' = z* − c*·s', and u = 2^νw·w* − (A·z' − c*·t),
+
+    A·z' + u − c*·t = 2^νw·w*   and   c* = H(vk, ⟨μ*, ρ*⟩, w*),
+
+and since 2^νw·w* = X + g with g within 2^νw·|h*| + 2^(νw−1) + 2·(q mod 2^νw) per coefficient (`up_rnd1`), and A·z' − c*·t = X − c*·δ_ρ* + c*·e',
+
+    u = g − c*·e' + c*·δ_ρ*
+    ‖(z', u)‖_2 ≤ B + τ‖s'‖_2 + τ‖e'‖_2 + (τ·(2^(νt−1) + q mod 2^νt) + 2^(νw−1) + 2·(q mod 2^νw))·√(Nk).
+
+this is `raccoon_residual`, proved in (Z_q[x]/(x^N+1))^k with the reference rounding. δ of the base key does not appear, since the relation uses t and not t̂. (z', u, c*) is what the last step of the base proof extracts from a forgery, so the statement becomes
+
+    Raccoon-G is unforgeable when a forgery is checked by this relation with bound B*  ⇒  Raccoon-G with RandPK and bound B is UF-CMA-HRK,
+
+with B* the right side above. the base proof's hybrids change how signatures are made and not how a forgery is checked, so they apply to the relation as they do to Verify. that reading of [DKM+ 24] appendix C is from this paper's account of it and not from its text.
+
 ## at the parameters of the reference code
 
-`params.py` evaluates table 2 at the parameters of thrc_core.py (N 256, k = ℓ = 9, νt 35, νw 38, τ 23, σt 2^7, σw 2^40, n 1000, q 562949953438721):
+`params.py` evaluates the bounds at the parameters of thrc_core.py (N 256, k = ℓ = 9, νt 35, νw 38, τ 23, σt 2^7, σw 2^40, n 1000) with a core-SVP estimate of the MSIS instance [A | I | t] at B_MSIS = 2·B_ST-MSIS:
 
-    q mod 2^nu_w = 17409, q mod 2^nu_t = 17409
-    B2,z 1.6016e+14 = 2^47.19, B_MSIS 4.4896e+14, B_MSIS/q 0.798, B_MSIS*sqrt(Nk)/q 38.28
-    any key: delta 1.4019e+14, B+delta 3.0035e+14, B_MSIS 7.2933e+14, B_MSIS/q 1.296
-    keys with no coefficient that wraps: delta 6.4321e+13, B+delta 2.2448e+14, B_MSIS 5.7760e+14, B_MSIS/q 1.026
+    q 562949953438721 (49.00 bits), q mod 2^nu_w 17409, q mod 2^nu_t 17409
+    B2,z 1.6016e+14, tau(|s'|+|e'|) 1.148e+07
+      table 2, no rerandomized key     B_ST-MSIS 2.2448e+14  B_MSIS 4.4896e+14  B_MSIS/q 0.798  block 455, 133 bits
+      forgery_transfers then table 2   B_ST-MSIS 3.6467e+14  B_MSIS 7.2933e+14  B_MSIS/q 1.296  not hard: B_MSIS >= q
+      raccoon_residual                 B_ST-MSIS 1.8572e+14  B_MSIS 3.7144e+14  B_MSIS/q 0.660  block 462, 135 bits
 
-q is odd, so q is not 2^νw·q_w. without the slack B_MSIS·√(Nk) is 38 times q, so table 2's last row does not hold at these parameters whatever ω is. with the slack B_MSIS exceeds q, and MSIS with an ℓ2 bound of q or more has the solution (q, 0, ..., 0). so at these parameters the chain UF-CMA-HRK → UF-CMA at B + Δ → ST-MSIS → MSIS ends at an instance that is not hard. this is a statement about the proof and not an attack. Δ is a worst case over the adversary's forgery and almost all of it is rounding: the (s', e') part is 1.1e7.
+q is odd, so q is not 2^νw·q_w. going through a base signature ends at B_MSIS above q, where (q, 0, ..., 0) is a solution. going to the short vector directly ends below the bound table 2 gives for the base scheme with no rerandomized key, since table 2 charges τ·2^νt + 2^(νw+1) per coefficient for rounding where τ·(2^(νt−1) + 17409) + 2^(νw−1) + 34818 is enough. rerandomizing costs τ(‖s'‖ + ‖e'‖) which is 1.1e7 in 1.9e14.
+
+table 2's last row, q > B_MSIS·√(Nk)·ω(log(Nk)), holds for none of the three: B_MSIS·√(Nk) is 32 to 62 times q. that row is a sufficient condition of the worst-case reduction and the base scheme at these parameters does not meet it either.
+
+`params.py search` varies νt and νw with the rest fixed. B_MSIS stays below q for νt ≤ 35 with νw ≤ 38, and for νt ≤ 33 with νw ≤ 40. the estimate is the textbook one and not the lattice estimator, and MLWE and Hint-MLWE are not estimated.
 
 ## what the simulation loses
 
