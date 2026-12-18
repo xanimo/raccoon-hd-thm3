@@ -9,6 +9,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
     Game.lean            the adversary as a tree, and identical-until-bad
     params.py            table 2 at the reference parameters
+    estimate.py          core-svp estimates and a parameter search at a cap on signatures
 
 ## build
 
@@ -54,3 +55,26 @@ which is the vector the base proof hands to SelfTargetMSIS. `raccoon_forgery` go
       raccoon_residual                 B_ST-MSIS 1.8572e+14  B_MSIS 3.7144e+14  B_MSIS/q 0.660  block 462, 135 bits
 
 the estimate is core-SVP by the textbook formula and not the lattice estimator. `python3 params.py search` varies νt and νw.
+
+## fewer signatures
+
+the 49-bit modulus and the 9 by 9 matrix come from table 2 at Q = 2^60 signatures per base key. `estimate.py Q n bits` fixes σt, σw and τ by table 2 at a cap of 2^Q, and searches N, k, ℓ, q, νt and νw for the smallest spend with MLWE of the key, MLWE with hints and MSIS at the bound of `raccoon_residual` all at least `bits` of core-SVP. the spend is the rounded key with a seed and a hash of the full key, and the signature with z and h entropy-coded.
+
+    $ python3 estimate.py 20 1000 128
+    ml-dsa-44 mlwe block 424
+    reference: N 256 k 9 l 9 q 2^49.0 tau 23 nu_t 35 nu_w 38 Q 2^60 n 1000
+      mlwe key 679 (198 bits), mlwe with hints 645 (188 bits), msis 462 (135 bits)
+      on chain: key 4081 + signature 13456 = 17537 bytes
+    cap 2^20 signatures, depth 1000, at least 128 bits on all three:
+      candidate: N 256 k 5 l 4 q 2^30.0 tau 23 nu_t 16 nu_w 19 Q 2^20 n 1000
+      sigma_t 2^5.6 sigma_w 2^20.5 sigma 2^4.6  B2,z 2^27.4  B_MSIS/q 0.413
+      mlwe key 490 (143 bits), mlwe with hints 439 (128 bits), msis 441 (129 bits)
+      on chain: key 2289 + signature 3550 = 5839 bytes
+
+    cap    k l  q      key   signature  spend
+    2^16   5 4  2^30   2289  3145       5434
+    2^20   5 4  2^30   2289  3550       5839
+    2^30   6 5  2^33   2545  4574       7119
+    2^40   7 6  2^39   2961  6210       9171
+
+the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. q is 2^b + 1 as a stand-in and not a prime with x^N + 1 splitting. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. putting the rounded key on chain changes what the hash binds and the proof is not redone for it. nothing is implemented and no signature was made at these parameters.
