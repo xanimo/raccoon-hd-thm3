@@ -6,7 +6,7 @@ answers the base oracle's hash for a rerandomized key instead of rehashing, so t
 
 ## notation
 
-base key vk = (A, t) with t = As + e. for ρ, (s', e') = Sam(ρ), s_ρ = s + s', t_ρ = t + As' + e', vk_ρ = (A, t_ρ). write t̂ = ⌊t⌉_νt and 2^νt·t̂ = t − δ, and likewise 2^νt·t̂_ρ = t_ρ − δ_ρ, where every coefficient of δ and δ_ρ is at most 2^(νt−1) in absolute value. B is the verification bound of the scheme A attacks, and τ = ‖c‖_1.
+base key vk = (A, t) with t = As + e. for ρ, (s', e') = Sam(ρ), s_ρ = s + s', t_ρ = t + As' + e', vk_ρ = (A, t_ρ). write t̂ = ⌊t⌉_νt and 2^νt·t̂ = t − δ mod q, and likewise 2^νt·t̂_ρ = t_ρ − δ_ρ. rounding is the paper's ⌊x⌉_ν = ⌊x/2^ν⌉ mod ⌊q/2^ν⌋, which is `poly_rshift` in the reference code, and q is not a multiple of 2^ν. so a coefficient of δ is at most 2^(νt−1) in absolute value unless the rounded coefficient wraps to 0 or 1, and at most 3·2^(νt−1) if it does (`round_back`). B is the verification bound of the scheme A attacks, and τ = ‖c‖_1.
 
 the paper's proof names the rerandomized key t and the base key t'. here the base key is t and the rerandomized one is t_ρ.
 
@@ -46,23 +46,36 @@ let X = A·z* − 2^νt·c*·t̂_ρ* and X' = A·z' − 2^νt·c*·t̂. then
            = c*·A·s' − c*·(A·s' + e') + c*·(δ_ρ* − δ)
            = c*·(δ_ρ* − δ − e')
 
-and h' − h* = ⌊X⌉_νw − ⌊X'⌉_νw. each rounding moves a coefficient by at most 2^(νw−1) before scaling, so
+and h' − h* = ⌊X⌉_νw − ⌊X'⌉_νw mod ⌊q/2^νw⌋. per coefficient, 2^νw times the centred value of that difference is within 2^(νw+1) of the centred value of X − X' mod q (`round_diff`), which is the constant of the paper's appendix C.1, so by `l2_lift`
 
-    ‖2^νw·(h' − h*)‖_2 ≤ ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^νw·√(Nk)
-                       ≤ ‖c*·e'‖_2 + τ·2^νt·√(Nk) + 2^νw·√(Nk).
+    ‖2^νw·(h' − h*)‖_2 ≤ ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^(νw+1)·√(Nk)
+                       ≤ ‖c*·e'‖_2 + 3τ·2^νt·√(Nk) + 2^(νw+1)·√(Nk).
+
+the 3 is 1 when no coefficient of t̂ or t̂_ρ* wraps. ‖c·x‖_2 ≤ τ·‖x‖_2 since c is a sum of τ signed powers of x, and each of those permutes coefficients up to sign (`chal_norm`).
 
 with z' − z* = −c*·s' and the norm of a pair at most the sum of the norms of its halves,
 
-    ‖(z', 2^νw·h')‖_2 ≤ B + ‖c*·s'‖_2 + ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^νw·√(Nk)
-                      ≤ B + τ·(‖s'‖_2 + ‖e'‖_2) + (τ·2^νt + 2^νw)·√(Nk).
+    ‖(z', 2^νw·h')‖_2 ≤ B + ‖c*·s'‖_2 + ‖c*·e'‖_2 + ‖c*·(δ_ρ* − δ)‖_2 + 2^(νw+1)·√(Nk)
+                      ≤ B + τ·(‖s'‖_2 + ‖e'‖_2) + (3τ·2^νt + 2^(νw+1))·√(Nk).
 
-this is `forgery_transfers`, with κ for the rounding term. (s', e') comes from the truncated sampler, so ‖s'‖_2 + ‖e'‖_2 ≤ t_2·σ_t·(√(Nℓ) + √(Nk)) for one step, and √n times that at most for a chain of n. call everything after B on the last line Δ.
+this is `forgery_transfers`, with κ = 2^(νw+1)·√(Nk). (s', e') comes from the truncated sampler, so ‖s'‖_2 + ‖e'‖_2 ≤ t_2·σ_t·(√(Nℓ) + √(Nk)) for one step, and √n times that at most for a chain of n. call everything after B on the last line Δ.
 
 so the forgery B outputs verifies under the base scheme with bound B + Δ, not B. the paper's sentence "since B2,z is computed to accommodate n + 1 rerandomizations, z' is still bounded by B2,z" does not hold for a forgery: z* is the adversary's and may sit at the bound, and subtracting c*·s' can lengthen it. the statement that follows from this reduction is
 
     Raccoon-G with verification bound B + Δ is UF-CMA  ⇒  Raccoon-G with RandPK and bound B is UF-CMA-HRK,
 
 which moves Δ into B_ST-MSIS in table 2.
+
+## at the parameters of the reference code
+
+`params.py` evaluates table 2 at the parameters of thrc_core.py (N 256, k = ℓ = 9, νt 35, νw 38, τ 23, σt 2^7, σw 2^40, n 1000, q 562949953438721):
+
+    q mod 2^nu_w = 17409, q mod 2^nu_t = 17409
+    B2,z 1.6016e+14 = 2^47.19, B_MSIS 4.4896e+14, B_MSIS/q 0.798, B_MSIS*sqrt(Nk)/q 38.28
+    any key: delta 1.4019e+14, B+delta 3.0035e+14, B_MSIS 7.2933e+14, B_MSIS/q 1.296
+    keys with no coefficient that wraps: delta 6.4321e+13, B+delta 2.2448e+14, B_MSIS 5.7760e+14, B_MSIS/q 1.026
+
+q is odd, so q is not 2^νw·q_w. without the slack B_MSIS·√(Nk) is 38 times q, so table 2's last row does not hold at these parameters whatever ω is. with the slack B_MSIS exceeds q, and MSIS with an ℓ2 bound of q or more has the solution (q, 0, ..., 0). so at these parameters the chain UF-CMA-HRK → UF-CMA at B + Δ → ST-MSIS → MSIS ends at an instance that is not hard. this is a statement about the proof and not an attack. Δ is a worst case over the adversary's forgery and almost all of it is rounding: the (s', e') part is 1.1e7.
 
 ## what the simulation loses
 
@@ -84,5 +97,4 @@ the step from "the view is the same in good runs" to the inequality is the usual
 - figure 9's Sign has no norm check. if the base signer rejects on a bound, O's output is conditioned on it and the signing simulation is statistically close and not exact.
 - figure 7 writes sk' := RandSK(sk', ρ). the reduction above reads it as one step from the base key. a chain of steps needs ρ to stand for the path and (s', e') for the sum, which is where √n enters Δ.
 - H∞(RandPK(vk, ρ)) is not computed here. t_ρ − t = As' + e' with e' a discrete Gaussian of width σ_t, so it is at least the min-entropy of e'.
-- whether the parameters of table 2 still satisfy q > B_MSIS·√(Nk)·ω(log(Nk)) with Δ added is not checked.
 - the other three points of issue 2 (corollary 2's rényi bound, the σ_w·√n in C.2 hybrid 2, the depth limits in the repo) are untouched.
