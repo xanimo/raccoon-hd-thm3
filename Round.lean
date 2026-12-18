@@ -129,6 +129,90 @@ theorem centred_add (m a b c ca cb ka kb kc : ℤ) (hc : 2 * |c| ≤ m)
     |c| ≤ |ca| + |cb| :=
   (centred_min m c (ca + cb) (kc - ka - kb) hc (by rw [hab, ha, hb]; ring)).trans (abs_add_le _ _)
 
+/-- `round_back` with the remainder of q kept: the error is at most P/2 + q mod P. -/
+theorem round_back_tight (P q mid t : ℤ) (hP : 0 < P) (hmid : 2 * mid = P) (hq : 2 * P ≤ q)
+    (ht0 : 0 ≤ t) (htq : t < q) :
+    ∃ δ k, t - P * ((t + mid) / P % (q / P)) = δ + k * q ∧ |δ| ≤ mid + q % P := by
+  have et := Int.emod_add_mul_ediv (t + mid) P
+  have eq := Int.emod_add_mul_ediv q P
+  have lt := Int.emod_nonneg (t + mid) hP.ne'
+  have ut := Int.emod_lt_of_pos (t + mid) hP
+  have lq := Int.emod_nonneg q hP.ne'
+  have uq := Int.emod_lt_of_pos q hP
+  have hq' : 2 ≤ q / P := by
+    by_contra h
+    have : q / P ≤ 1 := by omega
+    nlinarith
+  have hr0 : 0 ≤ (t + mid) / P := Int.ediv_nonneg (by omega) hP.le
+  by_cases hr : (t + mid) / P < q / P
+  · refine ⟨t - P * ((t + mid) / P), 0, ?_, ?_⟩
+    · rw [Int.emod_eq_of_lt hr0 hr]; ring
+    · rw [abs_le]; constructor <;> nlinarith
+  · have hr2 : (t + mid) / P < q / P + 2 := by
+      by_contra h
+      have : q / P + 2 ≤ (t + mid) / P := by omega
+      nlinarith
+    have hmod : (t + mid) / P % (q / P) = (t + mid) / P - q / P := by
+      rw [Int.emod_eq_sub_self_emod, Int.emod_eq_of_lt (by omega) (by omega)]
+    refine ⟨t - P * ((t + mid) / P) + P * (q / P) - q, 1, ?_, ?_⟩
+    · rw [hmod]; ring
+    · rw [abs_le]; constructor <;> nlinarith
+
+/-- A commitment rebuilt from a rounding and a hint, scaled back, is the rounded value plus
+P times the centred hint, up to P/2 + 2·(q mod P). `hv` is the hint in [0, q/P) and `hc` its
+centred value. -/
+theorem up_round (P q mid x hv hc e : ℤ) (hP : 0 < P) (hmid : 2 * mid = P) (hq : 2 * P ≤ q)
+    (hx0 : 0 ≤ x) (hxq : x < q) (hv0 : 0 ≤ hv) (hvq : hv < q / P)
+    (hhc : hv = hc + e * (q / P)) (he0 : 0 ≤ e) (he1 : e ≤ 1) :
+    ∃ r k, P * (((x + mid) / P % (q / P) + hv) % (q / P)) - x = r + k * q
+      ∧ |r| ≤ P * |hc| + mid + 2 * (q % P) := by
+  have ex := Int.emod_add_mul_ediv (x + mid) P
+  have eq := Int.emod_add_mul_ediv q P
+  have lx := Int.emod_nonneg (x + mid) hP.ne'
+  have ux := Int.emod_lt_of_pos (x + mid) hP
+  have lq := Int.emod_nonneg q hP.ne'
+  have uq := Int.emod_lt_of_pos q hP
+  have hq' : 2 ≤ q / P := by
+    by_contra h
+    have : q / P ≤ 1 := by omega
+    nlinarith
+  have hq'0 : 0 < q / P := by omega
+  have hr0 : 0 ≤ (x + mid) / P := Int.ediv_nonneg (by omega) hP.le
+  have hr2 : (x + mid) / P < q / P + 2 := by
+    by_contra h
+    have : q / P + 2 ≤ (x + mid) / P := by omega
+    nlinarith
+  -- the first reduction takes off e1·q' and the second e2·q'
+  obtain ⟨e1, he1a, he1b, ha⟩ : ∃ e1 : ℤ, 0 ≤ e1 ∧ e1 ≤ 1 ∧
+      (x + mid) / P % (q / P) = (x + mid) / P - e1 * (q / P) := by
+    by_cases hr : (x + mid) / P < q / P
+    · exact ⟨0, le_rfl, by norm_num, by rw [Int.emod_eq_of_lt hr0 hr]; ring⟩
+    · exact ⟨1, by norm_num, le_rfl, by
+        rw [Int.emod_eq_sub_self_emod, Int.emod_eq_of_lt (by omega) (by omega)]; ring⟩
+  have la := Int.emod_nonneg ((x + mid) / P) hq'0.ne'
+  have ua := Int.emod_lt_of_pos ((x + mid) / P) hq'0
+  obtain ⟨e2, he2a, he2b, hs⟩ : ∃ e2 : ℤ, 0 ≤ e2 ∧ e2 ≤ 1 ∧
+      ((x + mid) / P % (q / P) + hv) % (q / P) = (x + mid) / P % (q / P) + hv - e2 * (q / P) := by
+    by_cases hr : (x + mid) / P % (q / P) + hv < q / P
+    · exact ⟨0, le_rfl, by norm_num, by rw [Int.emod_eq_of_lt (by omega) hr]; ring⟩
+    · exact ⟨1, by norm_num, le_rfl, by
+        rw [Int.emod_eq_sub_self_emod, Int.emod_eq_of_lt (by omega) (by omega)]; ring⟩
+  refine ⟨mid - (x + mid) % P + P * hc - (e - e1 - e2) * (q % P), e - e1 - e2, ?_, ?_⟩
+  · rw [hs, ha, hhc]
+    have : P * (q / P) = q - q % P := by linarith
+    linear_combination ex + (e - e1 - e2) * this
+  · have h1 := le_abs_self (P * hc)
+    have h2 := neg_abs_le (P * hc)
+    rw [abs_mul, abs_of_pos hP] at h1 h2
+    have hE1 : e1 = 0 ∨ e1 = 1 := by omega
+    have hE2 : e2 = 0 ∨ e2 = 1 := by omega
+    have hE : e = 0 ∨ e = 1 := by omega
+    rw [abs_le]
+    rcases hE1 with rfl | rfl <;> rcases hE2 with rfl | rfl <;> rcases hE with rfl | rfl <;>
+      constructor <;> nlinarith
+
+#print axioms round_back_tight
+#print axioms up_round
 #print axioms centred_min
 #print axioms round_diff
 #print axioms round_back

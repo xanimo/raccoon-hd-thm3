@@ -171,6 +171,18 @@ theorem forgery_transfers (H HA : M × Msg × W → R) (A : L →ₗ[R] M) (p : 
 
 end forgery
 
+section residual
+variable [AddCommGroup M] [Module R M] [AddCommGroup W]
+
+/-- The check the reduction to SelfTargetMSIS needs of a forgery: the challenge is the hash
+of the commitment w, and A·z − c·t is within B of w scaled back, with no rounding of t and
+no hint. `N` is the norm of the pair. -/
+def rverify (H : M × Msg × W → R) (A : L →ₗ[R] M) (up : W → M) (N : AddGroupSeminorm (L × M))
+    (B : ℝ) (t : M) (μ : Msg) (σ : R × L × W) : Prop :=
+  σ.1 = H (t, μ, σ.2.2) ∧ N (σ.2.1, up σ.2.2 - (A σ.2.1 - σ.1 • t)) ≤ B
+
+end residual
+
 #print axioms sign_sim
 #print axioms redirect_injective
 #print axioms forgery_transfers

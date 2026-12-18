@@ -107,11 +107,11 @@ theorem X_pow_N (v : MV q (Fin k × Fin N)) : (X ^ N + 1 : (ZMod q)[X]) • v = 
 the reference rounding, and a challenge that is a sum of τ terms ±x^d. -/
 theorem raccoon_forgery {ℓ Pt Pw midt midw : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
     {Msg ι : Type*}
-    (H HA : MV q (Fin k × Fin N) × Msg × (Fin k × Fin N → ZMod (q / Pw)) → (ZMod q)[X])
+    (H HA : MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q) (hPw : 0 < Pw)
     (t tρ e' : MV q (Fin k × Fin N)) (s' : MV q (Fin ℓ × Fin N)) (μ μρ : Msg)
-    (σ : (ZMod q)[X] × MV q (Fin ℓ × Fin N) × (Fin k × Fin N → ZMod (q / Pw)))
+    (σ : (ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))
     (s : Finset ι) (u : ι → (ZMod q)[X])
     (hu : ∀ i ∈ s, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) (hc : σ.1 = ∑ i ∈ s, u i)
     (htρ : tρ = t + A s' + e')
@@ -128,5 +128,34 @@ theorem raccoon_forgery {ℓ Pt Pw midt midw : ℕ} [NeZero (q / Pt)] [NeZero (q
     htρ hHA hv
   simpa using this
 
+/-- The tightened conversion in Z_q[x]/(x^N+1): a forgery under the rerandomized key gives
+z' and a residual for the base key within
+B + τ‖s'‖ + τ‖e'‖ + (τ·(2^(νt−1) + q mod 2^νt) + 2^(νw−1) + 2·(q mod 2^νw))·√(kN). -/
+theorem raccoon_residual {ℓ Pt Pw midt midw : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
+    {Msg ι : Type*}
+    (H HA : MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → (ZMod q)[X])
+    (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B : ℝ)
+    (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
+    (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
+    (t tρ e' : MV q (Fin k × Fin N)) (s' : MV q (Fin ℓ × Fin N)) (μ μρ : Msg)
+    (σ : (ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))
+    (s : Finset ι) (u : ι → (ZMod q)[X])
+    (hu : ∀ i ∈ s, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) (hc : σ.1 = ∑ i ∈ s, u i)
+    (htρ : tρ = t + A s' + e')
+    (hHA : ∀ w, HA (tρ, μ, w) = H (t, μρ, w))
+    (hv : verify HA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
+      (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B tρ μ σ) :
+    rverify H A (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one)
+      (B + s.card * ‖s'‖ + s.card * ‖e'‖
+        + (s.card * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
+      t μρ (σ.1, σ.2.1 - σ.1 • s',
+        commit A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) tρ σ) := by
+  have := concrete_residual H HA A (C (Pt : ZMod q)) (s.card : ℝ) B hPt hmidt hqt hPw hmidw hqw
+    (fun v => C_smul' _ v) t tρ e' s' μ μρ σ (Nat.cast_nonneg _)
+    (fun x => by rw [hc]; exact chal_poly s u hu x) (fun x => by rw [hc]; exact chal_poly s u hu x)
+    htρ hHA hv
+  simpa using this
+
+#print axioms raccoon_residual
 #print axioms X_pow_N
 #print axioms raccoon_forgery
