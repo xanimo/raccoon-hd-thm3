@@ -1,5 +1,5 @@
 name = "thm3"
-defaultTargets = ["Thm3", "Round", "Concrete", "Poly"]
+defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game"]
 
 [[require]]
 name = "mathlib"
@@ -17,3 +17,6 @@ name = "Concrete"
 
 [[lean_lib]]
 name = "Poly"
+
+[[lean_lib]]
+name = "Game"

@@ -2,7 +2,7 @@
 
 answers the base oracle's hash for a rerandomized key instead of rehashing, so the converted forgery carries the same challenge c* and its hint differs from h* by a bounded term. written against the paper's text of 2026-02-23 and p-11/lattice-hd-wallets#2. not checked by anyone else.
 
-`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. `Concrete.lean` and `Poly.lean` build the vectors of (Z_q[x]/(x^N+1))^k with the centred norm and the reference rounding, and `raccoon_forgery` is the conversion there with no hypothesis left about the scheme. `raccoon_residual` is the tighter conversion of "paying for the rounding once", and is the one to use. the probability argument under "what the simulation loses" is by hand.
+`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. `Concrete.lean` and `Poly.lean` build the vectors of (Z_q[x]/(x^N+1))^k with the centred norm and the reference rounding, and `raccoon_forgery` is the conversion there with no hypothesis left about the scheme. `raccoon_residual` is the tighter conversion of "paying for the rounding once", and is the one to use. `Game.lean` proves the identical-until-bad inequality for an adversary given as an interaction tree. the probabilities of the two bad events are by hand.
 
 ## notation
 
@@ -123,7 +123,13 @@ a run fails 1 with probability at most (Q_ρ+1)²/2·2^(−H∞), where H∞ is 
 
 advantage: ε_HRK(B) ≤ ε_UF-CMA(B + Δ) + (Q_H·Q_ρ + (Q_ρ+1)²/2)·2^(−H∞).
 
-the step from "the view is the same in good runs" to the inequality is the usual identical-until-bad argument and is not in lean.
+`Game.lean` has the step from good runs to the inequality. the adversary is a tree that stops, asks the hash, asks for a tweak or asks for a signature. `ident` proves by induction on the tree that the reduction's run with base oracle H is the real game's run with oracle H∘φ, unless a hash query is redirected differently when it is made than at the end or more tweaks are asked for than φ covers. `until_bad` counts over the oracle and the rest of the randomness:
+
+    #{real game won} ≤ #{reduction's transcript wins under H∘φ} + #{bad run} + #{φ not injective}
+
+using that G ↦ G∘φ⁻¹ is a bijection of oracles when φ is injective. dividing by the number of pairs gives the inequality above. the signers agree by `sign_sim_redirect`, and a win under H∘φ converts by `raccoon_residual` and `fresh`.
+
+not in lean: the two counts on the right, which are the Q_H·Q_ρ·2^(−H∞) and (Q_ρ+1)²/2·2^(−H∞) above, and the instance of `Sys` for the scheme, which would join `Game.lean` to `Poly.lean` in one statement.
 
 ## what this does not settle
 

@@ -7,6 +7,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Round.lean           the rounding of the reference code, per coefficient
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
+    Game.lean            the adversary as a tree, and identical-until-bad
     params.py            table 2 at the reference parameters
 
 ## build
@@ -23,6 +24,8 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 `sign_sim`: the simulated signature equals Sign(sk_ρ, μ) on the same coins. `redirect_injective`: the map from the adversary's hash queries to base queries is injective. `fresh` and `forgery_transfers`: the converted forgery was not asked of the base oracle and verifies under the base key with bound B + Δ.
 
+`ident`: the reduction's run with base oracle H is the real game's run with oracle H∘φ unless the run is bad. `until_bad`: real wins ≤ reduction wins + bad runs + runs where φ is not injective, counted over the oracle and the other randomness.
+
 `round_diff`, `round_back`, `centred_min`, `centred_add`, `l2_lift`, `chal_norm`: the bounds that Δ is made of, over the integers for the rounding `(x + 2^(ν−1)) >> ν mod (q >> ν)` with q not a multiple of 2^ν.
 
     Δ = τ·(‖s'‖ + ‖e'‖) + (3τ·2^νt + 2^(νw+1))·√(Nk)
@@ -31,7 +34,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 ## what is not
 
-the identical-until-bad step and the probability of the two bad events are by hand in the note. nobody else has read any of it.
+the probability of the two bad events (a hash query at a key not yet issued, two tweaks on one key) is by hand in the note. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
 
 ## the bound
 

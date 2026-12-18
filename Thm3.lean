@@ -105,6 +105,12 @@ theorem redirect_injective (lookup : M → Option Rho) (enc : Msg → Rho → Ms
     | none =>
       simpa [hv, hv'] using h
 
+/-- A query at a key the lookup knows goes to the base key with the tweak in the message. -/
+theorem redirect_apply {C : Type*} (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M)
+    (H : M × Msg × W → C) (v : M) (ρ : Rho) (hv : lookup v = some ρ) (m : Msg) (w : W) :
+    (H ∘ redirect lookup enc t) (v, m, w) = H (t, enc m ρ, w) := by
+  simp [redirect, hv]
+
 /-- The message of the converted forgery was not asked of the base signing oracle. -/
 theorem fresh (enc : Msg → Rho → Msg)
     (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
@@ -182,6 +188,16 @@ def rverify (H : M × Msg × W → R) (A : L →ₗ[R] M) (up : W → M) (N : Ad
   σ.1 = H (t, μ, σ.2.2) ∧ N (σ.2.1, up σ.2.2 - (A σ.2.1 - σ.1 • t)) ≤ B
 
 end residual
+
+/-- `sign_sim` for the redirected oracle: what `Game.ident` asks of the two signers. -/
+theorem sign_sim_redirect [AddCommGroup M] [Module R M] [AddCommGroup W]
+    (lookup : M → Option Rho) (enc : Msg → Rho → Msg)
+    (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (t tρ : M) (s s' : L) (μ : Msg) (ρ : Rho) (r : L) (e₂ : M) (hv : lookup tρ = some ρ) :
+    sign (H ∘ redirect lookup enc t) A p rt rnd tρ (s + s') μ r e₂
+      = conv A p rt rnd t tρ s' (sign H A p rt rnd t s (enc μ ρ) r e₂) :=
+  sign_sim H _ A p rt rnd t tρ s s' μ (enc μ ρ) r e₂
+    (fun w => redirect_apply lookup enc t H tρ ρ hv μ w)
 
 #print axioms sign_sim
 #print axioms redirect_injective
