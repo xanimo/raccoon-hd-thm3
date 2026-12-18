@@ -86,7 +86,7 @@ def min_tau(N, lam=128):
     return t
 
 
-def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigma_w=None, tau=None):
+def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigma_w=None, tau=None, tight=None):
     """Everything table 2 fixes from the free parameters, and the sizes."""
     q = q or 2 ** qbits
     tau = tau or min_tau(N, lam)
@@ -98,12 +98,16 @@ def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigm
     Nk, Nkl = sqrt(N * k), sqrt(N * (k + l))
     mt, mw = q % 2 ** nu_t, q % 2 ** nu_w
     B2 = exp(.25) * (sqrt(n + 1) * tau * sigma_t + sigma_w) * Nkl + (tau * 2 ** nu_t + 2 ** (nu_w + 1)) * Nk
-    se = tau * exp(.25) * sigma_t * sqrt(n) * (sqrt(N * l) + sqrt(N * k))
-    BST = B2 + se + (tau * (2 ** (nu_t - 1) + mt) + 2 ** (nu_w - 1) + 2 * mw) * Nk + sqrt(tau)
-    BM = 2 * BST
     sz = sqrt(sigma_w ** 2 + tau * sigma_t ** 2 * (n + 1))
     sh = sqrt(sz ** 2 + tau * 2 ** (2 * nu_t) / 12) / 2 ** nu_w
     sh = sqrt(sh ** 2 + 1 / 6)
+    if tight:
+        # the verifier's bound as a multiple of the root mean square norm of an honest
+        # signature at depth n, in place of table 2's worst case
+        B2 = tight * sqrt(N * l * sz ** 2 + 4 ** nu_w * N * k * sh ** 2)
+    se = tau * exp(.25) * sigma_t * sqrt(n) * (sqrt(N * l) + sqrt(N * k))
+    BST = B2 + se + (tau * (2 ** (nu_t - 1) + mt) + 2 ** (nu_w - 1) + 2 * mw) * Nk + sqrt(tau)
+    BM = 2 * BST
     key = ceil(N * k * max(1, log2(q) - nu_t) / 8) + 16 + 32
     sig = 32 + ceil(N * l * (entropy_rounded_normal(sz) + .25) / 8) + ceil(N * k * (entropy_rounded_normal(sh) + .25) / 8)
     return dict(q=q, tau=tau, sigma_t=sigma_t, sigma_w=sigma_w, sigma=sigma, B2=B2, BM=BM, key=key, sig=sig,
@@ -128,7 +132,7 @@ def show(name, p):
     print("  on chain: key %d + signature %d = %d bytes" % (p["key"], p["sig"], p["spend"]))
 
 
-def search(Q, n, target, lam=128):
+def search(Q, n, target, lam=128, tight=None):
     best = []
     for N in (256, 512):
         for k in range(2, 10):
@@ -141,7 +145,7 @@ def search(Q, n, target, lam=128):
                         continue
                     for nu_w in range(4, qbits - 2):
                         for nu_t in range(1, qbits - 2):
-                            p = derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam, q=q)
+                            p = derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam, q=q, tight=tight)
                             if p["BM"] >= q:
                                 break
                             bs = sis_block(N * k, N * (k + l + 1), q, p["BM"])
@@ -162,7 +166,8 @@ if __name__ == "__main__":
         bk, bh, bs = security(ref)
         target = float(sys.argv[3]) if len(sys.argv) > 3 else .292 * min(bk, bh, bs)
         print("\ncap 2^%d signatures, depth %d, at least %.0f bits on all three:" % (lq, n, target))
-        res = search(2 ** lq, n, target)
+        tight = float(sys.argv[4]) if len(sys.argv) > 4 else None
+        res = search(2 ** lq, n, target, tight=tight)
         seen = set()
         for p in res:
             key = (p["N"], p["k"], p["l"])
