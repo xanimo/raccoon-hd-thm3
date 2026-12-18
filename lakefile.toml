@@ -1,0 +1,10 @@
+name = "thm3"
+defaultTargets = ["Thm3"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "stable"
+
+[[lean_lib]]
+name = "Thm3"
