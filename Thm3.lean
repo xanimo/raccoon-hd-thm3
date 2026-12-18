@@ -144,7 +144,7 @@ theorem forgery_transfers (H HA : M × Msg × W → R) (A : L →ₗ[R] M) (p : 
     have hsplit : (z + c • -s', rnd X + h - rnd X')
         = (z, h) + (-(c • s'), (0 : W)) + ((0 : L), rnd X - rnd X') := by
       ext
-      · simp [smul_neg]; abel
+      · simp [smul_neg]
       · simp; abel
     have h1 : N (-(c • s'), (0 : W)) ≤ nL (c • s') := by
       have : (-(c • s'), (0 : W)) = -(c • s', (0 : W)) := by simp
