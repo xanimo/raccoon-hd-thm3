@@ -66,6 +66,17 @@ so the forgery B outputs verifies under the base scheme with bound B + Δ, not B
 
 which moves Δ into B_ST-MSIS in table 2.
 
+## the model
+
+`Thm3.lean` takes the scheme as hypotheses on abstract groups. an earlier version of it scaled a hint by 2^νw with an additive map, which needs q = 2^νw·q_w. q is an odd prime in the reference code and q mod 2^νw is 17409, so that assumption was false and is gone. what the hypotheses are now, checked against raccoon_primitives.py and thrc_core.py:
+
+- `hrnd`, a difference of two roundings is within κ of the difference of what was rounded, in the norm of 2^νw·h. `round_diff` gives a representative of the difference mod q_w within 2^(νw+1) per coefficient for `poly_rshift`, `centred_min` says the centred value the verifier takes is no longer, and `l2_lift` gives κ = 2^(νw+1)·√(Nk).
+- `hth` and `hthρ`, 2^νt·t̂ = t − δ. the signer and verifier compute t̂ inline with `vec_rshift(t, nu_t, q_t)` and scale with `vec_lshift`, and `round_back` bounds δ.
+- `N` is a group seminorm on (z, h). it is the ℓ2 norm of centred values mod q and mod q_w, with h centred mod q_w before `_check_bounds`, and `centred_add` is its triangle inequality per coefficient.
+- `sign` and `verify` are figure 9, and the code follows them. the code hashes μ = H(H(vk) ‖ msg) and not vk itself, so the hash of the model is that composition and two keys with one H(vk) are not told apart.
+
+not in lean: the groups are not built as (Z_q[x]/(x^N+1))^k, so the per-coefficient lemmas are not assembled into `hrnd` for that module, and that multiplying by ±x^i keeps the norm is not proved.
+
 ## at the parameters of the reference code
 
 `params.py` evaluates table 2 at the parameters of thrc_core.py (N 256, k = ℓ = 9, νt 35, νw 38, τ 23, σt 2^7, σw 2^40, n 1000, q 562949953438721):

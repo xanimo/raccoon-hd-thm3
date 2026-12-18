@@ -109,6 +109,27 @@ theorem chal_norm {R M ι : Type*} [Ring R] [SeminormedAddCommGroup M] [Module R
     _ ≤ ∑ _i ∈ s, ‖x‖ := Finset.sum_le_sum hu
     _ = s.card * ‖x‖ := by simp
 
+/-- The centred representative is the shortest: c with 2|c| ≤ m is no longer than any y ≡ c mod m. -/
+theorem centred_min (m c y k : ℤ) (hc : 2 * |c| ≤ m) (hy : c = y + k * m) : |c| ≤ |y| := by
+  have hm : 0 ≤ m := by have := abs_nonneg c; linarith
+  rcases lt_trichotomy k 0 with hk | rfl | hk
+  · have : k * m ≤ -m := by nlinarith
+    have h1 := le_abs_self y
+    have h2 := neg_abs_le c
+    linarith
+  · simp [hy]
+  · have : m ≤ k * m := by nlinarith
+    have h1 := neg_abs_le y
+    have h2 := le_abs_self c
+    linarith
+
+/-- So the centred absolute value mod m obeys the triangle inequality. -/
+theorem centred_add (m a b c ca cb ka kb kc : ℤ) (hc : 2 * |c| ≤ m)
+    (ha : ca = a + ka * m) (hb : cb = b + kb * m) (hab : c = a + b + kc * m) :
+    |c| ≤ |ca| + |cb| :=
+  (centred_min m c (ca + cb) (kc - ka - kb) hc (by rw [hab, ha, hb]; ring)).trans (abs_add_le _ _)
+
+#print axioms centred_min
 #print axioms round_diff
 #print axioms round_back
 #print axioms l2_lift
