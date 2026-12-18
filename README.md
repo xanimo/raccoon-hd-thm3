@@ -5,6 +5,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     theorem3-repair.md   the argument, the bound and what it does not settle
     Thm3.lean            the reduction for a fixed oracle and coins
     Round.lean           the rounding of the reference code, per coefficient
+    Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
+    Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
     params.py            table 2 at the reference parameters
 
 ## build
@@ -25,9 +27,11 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
     Δ = τ·(‖s'‖ + ‖e'‖) + (3τ·2^νt + 2^(νw+1))·√(Nk)
 
+`raccoon_forgery`: the same conversion in (Z_q[x]/(x^N+1))^k, for any Z_q[x]-linear A and a challenge that is a sum of τ terms ±x^d, with the centred ℓ2 norm and that rounding built and no hypothesis left about the scheme. `X_pow_N`: x^N + 1 acts as 0.
+
 ## what is not
 
-the identical-until-bad step and the probability of the two bad events are by hand in the note. the module (Z_q[x]/(x^N+1))^k is not built, so the per-coefficient lemmas are not assembled into the hypotheses of `forgery_transfers`. nobody else has read any of it.
+the identical-until-bad step and the probability of the two bad events are by hand in the note. nobody else has read any of it.
 
 ## at the reference parameters
 

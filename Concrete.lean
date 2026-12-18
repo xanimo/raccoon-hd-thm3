@@ -95,49 +95,49 @@ theorem rnd1_back (q P mid : ℕ) [NeZero q] [NeZero (q / P)] (hP : 0 < P) (hmid
     linarith
 
 section vectors
-variable {q n m : ℕ} [NeZero q]
+variable {q : ℕ} {ι κ : Type*} [Fintype ι] [Fintype κ] [NeZero q]
 
 /-- Coefficient vectors mod q, with the centred ℓ2 norm. -/
-def MV (q n : ℕ) := Fin n → ZMod q
+def MV (q : ℕ) (ι : Type*) := ι → ZMod q
 
-instance : AddCommGroup (MV q n) := inferInstanceAs (AddCommGroup (Fin n → ZMod q))
+instance : AddCommGroup (MV q ι) := inferInstanceAs (AddCommGroup (ι → ZMod q))
 
 /-- The centred ℓ2 norm. -/
-noncomputable def nrmSemi : AddGroupSeminorm (MV q n) where
+noncomputable def nrmSemi : AddGroupSeminorm (MV q ι) where
   toFun v := Real.sqrt (∑ i, cabs (v i) ^ 2)
   map_zero' := by
-    have : ∀ i : Fin n, cabs ((0 : MV q n) i) = 0 := fun i => cabs_zero
+    have : ∀ i : ι, cabs ((0 : MV q ι) i) = 0 := fun i => cabs_zero
     simp [this]
   add_le' a b := l2_tri _ _ _ (fun i => cabs_nonneg _) (fun i => cabs_add (a i) (b i))
   neg' a := by
-    have : ∀ i : Fin n, cabs ((-a) i) = cabs (a i) := fun i => cabs_neg (a i)
+    have : ∀ i : ι, cabs ((-a) i) = cabs (a i) := fun i => cabs_neg (a i)
     simp [this]
 
-noncomputable instance : SeminormedAddCommGroup (MV q n) :=
+noncomputable instance : SeminormedAddCommGroup (MV q ι) :=
   AddGroupSeminorm.toSeminormedAddCommGroup nrmSemi
 
-theorem norm_MV (v : MV q n) : ‖v‖ = Real.sqrt (∑ i, cabs (v i) ^ 2) := rfl
+theorem norm_MV (v : MV q ι) : ‖v‖ = Real.sqrt (∑ i, cabs (v i) ^ 2) := rfl
 
 /-- Coefficients each at most K give a norm of at most K·√n. -/
-theorem norm_le_of_coeff (v : MV q n) (K : ℝ) (hK : 0 ≤ K) (h : ∀ i, cabs (v i) ≤ K) :
-    ‖v‖ ≤ K * Real.sqrt n := by
+theorem norm_le_of_coeff (v : MV q ι) (K : ℝ) (hK : 0 ≤ K) (h : ∀ i, cabs (v i) ≤ K) :
+    ‖v‖ ≤ K * Real.sqrt (Fintype.card ι) := by
   rw [norm_MV]
-  have : ∑ i : Fin n, cabs (v i) ^ 2 ≤ n * K ^ 2 := by
-    calc ∑ i : Fin n, cabs (v i) ^ 2 ≤ ∑ _i : Fin n, K ^ 2 :=
+  have : ∑ i : ι, cabs (v i) ^ 2 ≤ Fintype.card ι * K ^ 2 := by
+    calc ∑ i : ι, cabs (v i) ^ 2 ≤ ∑ _i : ι, K ^ 2 :=
           Finset.sum_le_sum fun i _ => pow_le_pow_left₀ (cabs_nonneg _) (h i) 2
-      _ = n * K ^ 2 := by simp
-  calc Real.sqrt (∑ i, cabs (v i) ^ 2) ≤ Real.sqrt (n * K ^ 2) := Real.sqrt_le_sqrt this
-    _ = K * Real.sqrt n := by
-      rw [Real.sqrt_mul (Nat.cast_nonneg n), Real.sqrt_sq hK, mul_comm]
+      _ = Fintype.card ι * K ^ 2 := by simp
+  calc Real.sqrt (∑ i, cabs (v i) ^ 2) ≤ Real.sqrt (Fintype.card ι * K ^ 2) := Real.sqrt_le_sqrt this
+    _ = K * Real.sqrt (Fintype.card ι) := by
+      rw [Real.sqrt_mul (Nat.cast_nonneg _), Real.sqrt_sq hK, mul_comm]
 
 variable {q' : ℕ} [NeZero q']
 
 /-- The norm of (z, P·h): z centred mod q and h centred mod q'. -/
-noncomputable def pairSemi (P : ℝ) (hP : 0 ≤ P) : AddGroupSeminorm (MV q m × (Fin n → ZMod q')) where
-  toFun x := Real.sqrt (∑ i : Fin m ⊕ Fin n,
+noncomputable def pairSemi (P : ℝ) (hP : 0 ≤ P) : AddGroupSeminorm (MV q κ × (ι → ZMod q')) where
+  toFun x := Real.sqrt (∑ i : κ ⊕ ι,
     (Sum.elim (fun i => cabs (x.1 i)) (fun i => P * cabs (x.2 i)) i) ^ 2)
   map_zero' := by
-    have h1 : ∀ i : Fin m, cabs ((0 : MV q m) i) = 0 := fun i => cabs_zero
+    have h1 : ∀ i : κ, cabs ((0 : MV q κ) i) = 0 := fun i => cabs_zero
     simp [h1, cabs_zero]
   add_le' a b := by
     refine l2_tri _ _ _ ?_ ?_
@@ -149,30 +149,30 @@ noncomputable def pairSemi (P : ℝ) (hP : 0 ≤ P) : AddGroupSeminorm (MV q m �
       · simp only [Sum.elim_inr, Prod.snd_add, Pi.add_apply, ← mul_add]
         exact mul_le_mul_of_nonneg_left (cabs_add _ _) hP
   neg' a := by
-    have h1 : ∀ i : Fin m, cabs ((-a.1) i) = cabs (a.1 i) := fun i => cabs_neg (a.1 i)
+    have h1 : ∀ i : κ, cabs ((-a.1) i) = cabs (a.1 i) := fun i => cabs_neg (a.1 i)
     simp [h1, cabs_neg]
 
-theorem pairSemi_apply (P : ℝ) (hP : 0 ≤ P) (x : MV q m × (Fin n → ZMod q')) :
-    pairSemi P hP x = Real.sqrt (∑ i : Fin m, cabs (x.1 i) ^ 2 + ∑ i : Fin n, (P * cabs (x.2 i)) ^ 2) := by
+theorem pairSemi_apply (P : ℝ) (hP : 0 ≤ P) (x : MV q κ × (ι → ZMod q')) :
+    pairSemi P hP x = Real.sqrt (∑ i : κ, cabs (x.1 i) ^ 2 + ∑ i : ι, (P * cabs (x.2 i)) ^ 2) := by
   change Real.sqrt _ = _
   simp
 
-theorem pairSemi_left (P : ℝ) (hP : 0 ≤ P) (x : MV q m) :
-    pairSemi (n := n) (q' := q') P hP (x, 0) = ‖x‖ := by
+theorem pairSemi_left (P : ℝ) (hP : 0 ≤ P) (x : MV q κ) :
+    pairSemi (ι := ι) (q' := q') P hP (x, 0) = ‖x‖ := by
   rw [pairSemi_apply, norm_MV]
   simp [cabs_zero]
 
-theorem pairSemi_right (P : ℝ) (hP : 0 ≤ P) (h : Fin n → ZMod q') :
-    pairSemi (q := q) (m := m) P hP (0, h) = Real.sqrt (∑ i, (P * cabs (h i)) ^ 2) := by
-  have h1 : ∀ i : Fin m, cabs ((0 : MV q m) i) = 0 := fun i => cabs_zero
+theorem pairSemi_right (P : ℝ) (hP : 0 ≤ P) (h : ι → ZMod q') :
+    pairSemi (q := q) (κ := κ) P hP (0, h) = Real.sqrt (∑ i, (P * cabs (h i)) ^ 2) := by
+  have h1 : ∀ i : κ, cabs ((0 : MV q κ) i) = 0 := fun i => cabs_zero
   rw [pairSemi_apply]
   simp [h1]
 
 end vectors
 
 section assembled
-variable {q n m Pt Pw midt midw : ℕ} [NeZero q] [NeZero (q / Pt)] [NeZero (q / Pw)]
-variable {R Msg : Type*} [CommRing R] [Module R (MV q m)] [Module R (MV q n)]
+variable {q Pt Pw midt midw : ℕ} {ι κ : Type*} [Fintype ι] [Fintype κ] [NeZero q] [NeZero (q / Pt)] [NeZero (q / Pw)]
+variable {R Msg : Type*} [CommRing R] [Module R (MV q κ)] [Module R (MV q ι)]
 
 /-- A bound that verifies still verifies when raised. -/
 theorem verify_mono {L M W : Type*} [AddCommGroup L] [Module R L] [SeminormedAddCommGroup M]
@@ -182,48 +182,48 @@ theorem verify_mono {L M W : Type*} [AddCommGroup L] [Module R L] [SeminormedAdd
   ⟨h.1, h.2.trans hB⟩
 
 /-- Rounding of a key and of a commitment, as the reference code does them. -/
-def rtV (q Pt midt : ℕ) (t : MV q n) : MV q n := fun i => ((rnd1 q Pt midt (t i)).val : ZMod q)
-def rndV (q Pw midw : ℕ) (a : MV q n) : Fin n → ZMod (q / Pw) := fun i => rnd1 q Pw midw (a i)
+def rtV (q Pt midt : ℕ) (t : MV q ι) : MV q ι := fun i => ((rnd1 q Pt midt (t i)).val : ZMod q)
+def rndV (q Pw midw : ℕ) (a : MV q ι) : ι → ZMod (q / Pw) := fun i => rnd1 q Pw midw (a i)
 
 /-- The hint moves by at most 2^(νw+1)·√n more than what was rounded. -/
-theorem rndV_diff (hPw : 0 < Pw) (a b : MV q n) :
-    pairSemi (q := q) (m := m) (Pw : ℝ) (Nat.cast_nonneg _) (0, rndV q Pw midw a - rndV q Pw midw b)
-      ≤ ‖a - b‖ + 2 * Pw * Real.sqrt n := by
+theorem rndV_diff (hPw : 0 < Pw) (a b : MV q ι) :
+    pairSemi (q := q) (κ := κ) (Pw : ℝ) (Nat.cast_nonneg _) (0, rndV q Pw midw a - rndV q Pw midw b)
+      ≤ ‖a - b‖ + 2 * Pw * Real.sqrt (Fintype.card ι) := by
   rw [pairSemi_right, norm_MV]
-  have h := l2_tri (fun i : Fin n => (Pw : ℝ) * cabs (rndV q Pw midw a i - rndV q Pw midw b i))
+  have h := l2_tri (fun i : ι => (Pw : ℝ) * cabs (rndV q Pw midw a i - rndV q Pw midw b i))
     (fun i => cabs (a i - b i)) (fun _ => 2 * (Pw : ℝ))
     (fun i => mul_nonneg (Nat.cast_nonneg _) (cabs_nonneg _))
     (fun i => rnd1_diff q Pw midw hPw (a i) (b i))
-  have hc : Real.sqrt (∑ _i : Fin n, (2 * (Pw : ℝ)) ^ 2) = 2 * Pw * Real.sqrt n := by
-    rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
-      Real.sqrt_mul (Nat.cast_nonneg n), Real.sqrt_sq (by positivity), mul_comm]
+  have hc : Real.sqrt (∑ _i : ι, (2 * (Pw : ℝ)) ^ 2) = 2 * Pw * Real.sqrt (Fintype.card ι) := by
+    rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      Real.sqrt_mul (Nat.cast_nonneg _), Real.sqrt_sq (by positivity), mul_comm]
   rw [hc] at h
   exact h
 
 /-- Theorem 3's conversion for coefficient vectors mod q with the reference rounding.
 `hp` says p is 2^νt on coefficients, and `hcL`, `hcM` that the challenge lengthens a vector
 by at most τ. Both hold in Z_q[x]/(x^N+1) and are not proved here. -/
-theorem concrete_forgery (H HA : MV q n × Msg × (Fin n → ZMod (q / Pw)) → R)
-    (A : MV q m →ₗ[R] MV q n) (p : R) (τ B : ℝ)
+theorem concrete_forgery (H HA : MV q ι × Msg × (ι → ZMod (q / Pw)) → R)
+    (A : MV q κ →ₗ[R] MV q ι) (p : R) (τ B : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q) (hPw : 0 < Pw)
-    (hp : ∀ v : MV q n, p • v = fun i => (Pt : ZMod q) * v i)
-    (t tρ e' : MV q n) (s' : MV q m) (μ μρ : Msg) (σ : R × MV q m × (Fin n → ZMod (q / Pw)))
-    (hτ : 0 ≤ τ) (hcL : ∀ x : MV q m, ‖σ.1 • x‖ ≤ τ * ‖x‖) (hcM : ∀ x : MV q n, ‖σ.1 • x‖ ≤ τ * ‖x‖)
+    (hp : ∀ v : MV q ι, p • v = fun i => (Pt : ZMod q) * v i)
+    (t tρ e' : MV q ι) (s' : MV q κ) (μ μρ : Msg) (σ : R × MV q κ × (ι → ZMod (q / Pw)))
+    (hτ : 0 ≤ τ) (hcL : ∀ x : MV q κ, ‖σ.1 • x‖ ≤ τ * ‖x‖) (hcM : ∀ x : MV q ι, ‖σ.1 • x‖ ≤ τ * ‖x‖)
     (htρ : tρ = t + A s' + e')
     (hHA : ∀ w, HA (tρ, μ, w) = H (t, μρ, w))
     (hv : verify HA A p (rtV q Pt midt) (rndV q Pw midw)
       (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B tρ μ σ) :
     verify H A p (rtV q Pt midt) (rndV q Pw midw) (pairSemi (Pw : ℝ) (Nat.cast_nonneg _))
-      (B + τ * ‖s'‖ + τ * ‖e'‖ + (3 * τ * Pt + 2 * Pw) * Real.sqrt n) t μρ
+      (B + τ * ‖s'‖ + τ * ‖e'‖ + (3 * τ * Pt + 2 * Pw) * Real.sqrt (Fintype.card ι)) t μρ
       (conv A p (rtV q Pt midt) (rndV q Pw midw) tρ t (-s') σ) := by
-  have hex : ∃ δf : MV q n → MV q n, (∀ v i, (Pt : ZMod q) * ((rnd1 q Pt midt (v i)).val : ZMod q)
+  have hex : ∃ δf : MV q ι → MV q ι, (∀ v i, (Pt : ZMod q) * ((rnd1 q Pt midt (v i)).val : ZMod q)
       = v i - δf v i) ∧ ∀ v i, 2 * cabs (δf v i) ≤ 3 * Pt := by
-    choose δ0 h0 h0b using fun (v : MV q n) (i : Fin n) => rnd1_back q Pt midt hPt hmidt hqt (v i)
+    choose δ0 h0 h0b using fun (v : MV q ι) (i : ι) => rnd1_back q Pt midt hPt hmidt hqt (v i)
     exact ⟨δ0, h0, h0b⟩
   obtain ⟨δf, hδ, hδb⟩ := hex
-  have hth : ∀ v : MV q n, p • rtV q Pt midt v = v - δf v := by
+  have hth : ∀ v : MV q ι, p • rtV q Pt midt v = v - δf v := by
     intro v; rw [hp]; funext i; exact hδ v i
-  have hδn : ‖δf tρ - δf t‖ ≤ 3 * Pt * Real.sqrt n := by
+  have hδn : ‖δf tρ - δf t‖ ≤ 3 * Pt * Real.sqrt (Fintype.card ι) := by
     refine norm_le_of_coeff _ _ (by positivity) fun i => ?_
     have h1 := cabs_add (δf tρ i) (-(δf t i))
     rw [cabs_neg] at h1
@@ -233,7 +233,7 @@ theorem concrete_forgery (H HA : MV q n × Msg × (Fin n → ZMod (q / Pw)) → 
       change δf tρ i - δf t i = _; ring
     rw [this]; linarith
   have key := forgery_transfers H HA A p (rtV q Pt midt) (rndV q Pw midw)
-    (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) (fun x => ‖x‖) B (2 * Pw * Real.sqrt n)
+    (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) (fun x => ‖x‖) B (2 * Pw * Real.sqrt (Fintype.card ι))
     (fun x => (pairSemi_left _ _ x).le) (fun a b => rndV_diff hPw a b)
     t tρ (δf t) (δf tρ) e' s' μ μρ σ htρ (hth t) (hth tρ) hHA hv
   refine verify_mono H A p _ _ _ _ _ ?_ t μρ _ key

@@ -10,7 +10,7 @@ bad events, and the chance of those events, are argued in theorem3-repair.md.
 The scheme enters through hypotheses, which Round.lean proves per coefficient for the
 rounding of the reference code: `hrnd` is `round_diff` with `centred_min` and `l2_lift`,
 `hth` and `hthρ` with their δ are `round_back`, and `N` is a seminorm by `centred_add`.
-`M` and `W` are not built as (Z_q[x]/(x^N+1))^k here.
+Concrete.lean and Poly.lean build `M` and `W` as (Z_q[x]/(x^N+1))^k and discharge them.
 
 `L` holds s and z, `M` holds t, e and A·z, `W` holds commitments and hints.
 `p` is 2^νt, `rt` rounds t and `rnd` rounds a commitment. The key is (A, t) with A fixed,

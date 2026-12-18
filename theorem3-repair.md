@@ -2,7 +2,7 @@
 
 answers the base oracle's hash for a rerandomized key instead of rehashing, so the converted forgery carries the same challenge c* and its hint differs from h* by a bounded term. written against the paper's text of 2026-02-23 and p-11/lattice-hd-wallets#2. not checked by anyone else.
 
-`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. the probability argument under "what the simulation loses" is by hand.
+`Thm3.lean` machine-checks, for one fixed base oracle and fixed coins: the simulated signature equals Sign(sk_ρ, μ) on the same coins (`sign_sim`), the map from A's hash queries to base queries is injective (`redirect_injective`), the converted forgery is fresh (`fresh`) and it verifies under the base key with the larger bound (`forgery_transfers`). `lake build` passes on lean 4.37.0 with no sorry. `Concrete.lean` and `Poly.lean` build the vectors of (Z_q[x]/(x^N+1))^k with the centred norm and the reference rounding, and `raccoon_forgery` is the conversion there with no hypothesis left about the scheme. the probability argument under "what the simulation loses" is by hand.
 
 ## notation
 
@@ -75,7 +75,7 @@ which moves Δ into B_ST-MSIS in table 2.
 - `N` is a group seminorm on (z, h). it is the ℓ2 norm of centred values mod q and mod q_w, with h centred mod q_w before `_check_bounds`, and `centred_add` is its triangle inequality per coefficient.
 - `sign` and `verify` are figure 9, and the code follows them. the code hashes μ = H(H(vk) ‖ msg) and not vk itself, so the hash of the model is that composition and two keys with one H(vk) are not told apart.
 
-not in lean: the groups are not built as (Z_q[x]/(x^N+1))^k, so the per-coefficient lemmas are not assembled into `hrnd` for that module, and that multiplying by ±x^i keeps the norm is not proved.
+`Concrete.lean` proves these for coefficient vectors over Z_q (`rndV_diff`, `rnd1_back`, `nrmSemi`, `pairSemi`). `Poly.lean` lets Z_q[x] act with x as the negacyclic shift, proves x^N + 1 acts as 0 (`X_pow_N`), that 2^νt acts on coefficients and that ±x^d keeps the norm, so a challenge that is a sum of τ terms ±x^d lengthens by at most τ (`chal_poly`). `raccoon_forgery` puts them together: for any Z_q[x]-linear A, a forgery that verifies under t_ρ with bound B converts to one that verifies under t with bound B + τ‖s'‖ + τ‖e'‖ + (3τ·2^νt + 2^(νw+1))·√(kN). its hypotheses are 2·mid = 2^νt, 2·2^νt ≤ q, the form of the challenge, t_ρ = t + A·s' + e' and the redirection of the hash.
 
 ## at the parameters of the reference code
 
