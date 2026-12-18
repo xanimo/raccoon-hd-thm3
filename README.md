@@ -10,6 +10,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Game.lean            the adversary as a tree, and identical-until-bad
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
+    toy.py               a toy signer at the 2^20 candidate, to test it
 
 ## build
 
@@ -77,4 +78,16 @@ the 49-bit modulus and the 9 by 9 matrix come from table 2 at Q = 2^60 signature
     2^30   6 5  2^33   2545  4574       7119
     2^40   7 6  2^39   2961  6210       9171
 
-the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. q is 2^b + 1 as a stand-in and not a prime with x^N + 1 splitting. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. putting the rounded key on chain changes what the hash binds and the proof is not redone for it. nothing is implemented and no signature was made at these parameters.
+`toy.py` is keygen, RandPK, sign and verify at that candidate with the prime q = 2015·2^19 + 1 = 1056440321, which is 1 mod 512 and 1 mod 2^νt and 2^νw:
+
+    $ python3 toy.py 2000 20
+    q = 1056440321 = 2015 * 2^19 + 1, prime, q mod 512 = 1
+    mlwe key 491 (143 bits), mlwe with hints 440 (128 bits), msis 441 (129 bits), B_MSIS/q 0.420
+    2000/2000 signatures verify at depths 0..20, largest norm / B2,z 0.398
+    residual bound held on 2000/2000, largest lhs/rhs 0.662
+    z: deviation 2^20.45, 22.50 bits each. h: range -14..14, 3.52 bits each
+    on chain: key 2288 + signature 3548 = 5836 bytes (estimate.py: 2285 + 3550)
+
+`toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
+
+the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random, is not constant time, and encodes nothing: the sizes are entropies and not a codec. there is no C verifier.

@@ -129,6 +129,21 @@ def verify (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) 
     (N : AddGroupSeminorm (L × W)) (B : ℝ) (t : M) (μ : Msg) (σ : R × L × W) : Prop :=
   σ.1 = H (t, μ, commit A p rt rnd t σ) ∧ N (σ.2.1, σ.2.2) ≤ B
 
+/-- Verify as a chain would run it: from the rounded key `th` and an identifier `kid` of the
+full key, such as its hash, with no access to the full key. -/
+def verifyK {K : Type*} (H' : K × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rnd : M → W)
+    (N : AddGroupSeminorm (L × W)) (B : ℝ) (kid : K) (th : M) (μ : Msg) (σ : R × L × W) : Prop :=
+  σ.1 = H' (kid, μ, rnd (A σ.2.1 - (p * σ.1) • th) + σ.2.2) ∧ N (σ.2.1, σ.2.2) ≤ B
+
+/-- It is `verify` with the hash keyed by the identifier, so every statement about `verify`
+for an arbitrary hash covers it. What it adds is that two keys in play must not share an
+identifier, which `redirect_injective` asks of the lookup. -/
+theorem verifyK_iff {K : Type*} (H' : K × Msg × W → R) (κ : M → K) (A : L →ₗ[R] M) (p : R)
+    (rt : M → M) (rnd : M → W) (N : AddGroupSeminorm (L × W)) (B : ℝ) (t : M) (μ : Msg)
+    (σ : R × L × W) :
+    verifyK H' A p rnd N B (κ t) (rt t) μ σ
+      ↔ verify (fun x => H' (κ x.1, x.2)) A p rt rnd N B t μ σ := Iff.rfl
+
 /-- A forgery under the rerandomized key, converted, verifies under the base key for ⟨μ, ρ⟩
 with the bound raised by ‖c·s'‖ + ‖c·e'‖ + ‖c·(δ_ρ − δ)‖ + κ.
 `κ` is what a difference of two roundings adds, and `hN` says the norm of a pair is at most
