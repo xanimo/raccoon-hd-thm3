@@ -96,7 +96,7 @@ bytes. the key is a 16-byte seed for A, a 32-byte SHAKE256 of the full key and t
     $ g++ -O2 -o verify verify.cpp && ./verify vectors.txt
     54 vectors, 6 valid, 0 mismatches
 
-`verify.cpp` is a second implementation of the verifier, from bytes, with its own SHAKE256 and transform. each valid vector comes with eight that must fail: a bit flipped in the challenge hash, in z or h, in the padding, in the digest, in the seed and in the identifier, and the signature one byte short and one byte long. a flipped low bit of the rounded key is not among them, since it leaves the rebuilt commitment unchanged a few times in a hundred and the verifier then accepts: the signature binds the full key through the identifier and the rounded key only through what the output commits to.
+`verify.cpp` is a second implementation of the verifier, from bytes, with its own SHAKE256 and transform. each valid vector comes with eight that must fail: a bit flipped in the challenge hash, in z or h, in the padding, in the digest, in the seed and in the identifier, and the signature one byte short and one byte long. a flipped low bit of the rounded key is not among them, since it often leaves the rebuilt commitment unchanged and the verifier then accepts (92 of 1800 such keys over the 6 valid vectors): the signature binds the full key through the identifier and the rounded key only through what the output commits to.
 
 timing is not settled. on this machine while it was busy with other work, a verification took 430 to 740 us against 63 to 111 us for ECDSA in libsecp256k1 measured alongside, which is 6 to 12 times. half of it is expanding A with a plain SHAKE256.
 
