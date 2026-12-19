@@ -42,7 +42,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 ## what is not
 
-`Count.lean` proves the two counts behind the bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|) and `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|). they are not joined to `Game.lean`: the adversary there chooses its hash queries adaptively and the tweaks need not be uniform, so the step from these counts to the two bad events (a hash query at a key not yet issued, two tweaks on one key) is still by hand in the note. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
+`Count.lean` proves the counts behind the two bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|), `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|) and `adaptive_guess` (a guesser that is shown each value before it names more, and names q elements along any path, hits one of the m values still to come on at most q·m/|α| of them). they are not joined to `Game.lean`: mapping its adversary and `bad` onto a `Guesser`, with the signer's answers and the oracle in the view, is by hand in the note, and the tweaks are taken uniform where the note needs only min-entropy. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
 
 ## the bound
 
