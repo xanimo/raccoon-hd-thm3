@@ -207,7 +207,79 @@ theorem UntilBad.of_injective {S : Ω → Sys Q C Rho Sg Msg Coin} {N : ℕ}
     Fintype.card_eq_zero_iff.mpr ⟨fun p => p.2 (hi p.1.2)⟩
   omega
 
+/-- Runs the adversary wins in the real game, over the oracle and ω. -/
+noncomputable def realWins (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) : ℕ :=
+  Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a 0 0 [])}
+
+/-- Runs in which the reduction's transcript wins under the redirected oracle. -/
+noncomputable def simWins (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rho Sg Msg Out)
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) : ℕ :=
+  Fintype.card {p : (Q → C) × Ω // win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 [])}
+
+/-- All runs. -/
+noncomputable def allRuns (Q C Ω : Type) [Fintype Q] [Fintype C] [Fintype Ω] : ℕ :=
+  Fintype.card ((Q → C) × Ω)
+
+/-- When ω is a pair (ω', f), every run is good, and for each oracle and ω' the bad f number
+at most B/c of the |T| values of f, the real game is won at most B/(c·|T|) more often than
+the reduction wins. -/
+theorem UntilBad'.fiber {Ω' T : Type} [Fintype Ω'] [Fintype T]
+    {S : Ω' × T → Sys Q C Rho Sg Msg Coin} {N : ℕ} {a : Adv Q C Rho Sg Msg Out}
+    {win : (Q → C) → Ω' × T → Out × ℕ × List Msg → Prop} {good : Ω' × T → Prop}
+    (h : UntilBad' S N a win good) (hg : ∀ ω, good ω) (B c : ℕ)
+    (hb : ∀ (H : Q → C) (ω' : Ω'),
+      (Finset.univ.filter fun f : T => bad (S (ω', f)) N H a 0 0 []).card * c ≤ B) :
+    realWins S a win * (c * Fintype.card T)
+      ≤ simWins S N a win * (c * Fintype.card T) + B * allRuns Q C (Ω' × T) := by
+  unfold UntilBad' at h
+  unfold realWins simWins allRuns
+  have h0 : Fintype.card {p : (Q → C) × (Ω' × T) // ¬ good p.2} = 0 :=
+    Fintype.card_eq_zero_iff.mpr ⟨fun p => p.2 (hg p.1.2)⟩
+  let Bd := (Finset.univ : Finset ((Q → C) × (Ω' × T))).filter fun p => bad (S p.2) N p.1 a 0 0 []
+  have hBd : Fintype.card {p : (Q → C) × (Ω' × T) // bad (S p.2) N p.1 a 0 0 []} = Bd.card := by
+    rw [Fintype.card_subtype]
+  have hfib : ∀ x : (Q → C) × Ω', (Bd.filter fun p => (p.1, p.2.1) = x).card * c ≤ B := by
+    intro x
+    refine le_trans (Nat.mul_le_mul_right _ ?_) (hb x.1 x.2)
+    refine Finset.card_le_card_of_injOn (fun p => p.2.2) ?_ ?_
+    · intro p hp
+      have h1 := Finset.mem_filter.mp hp
+      have h2 := (Finset.mem_filter.mp h1.1).2
+      have e : p = (x.1, (x.2, p.2.2)) := by
+        rw [← h1.2]
+      refine Finset.mem_coe.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩)
+      rw [e] at h2
+      exact h2
+    · intro p hp p' hp' hpp
+      have h1 := (Finset.mem_filter.mp hp).2
+      have h1' := (Finset.mem_filter.mp hp').2
+      have e1 := congrArg Prod.fst (h1.trans h1'.symm)
+      have e2 := congrArg Prod.snd (h1.trans h1'.symm)
+      simp only at e1 e2 hpp
+      exact Prod.ext e1 (Prod.ext e2 hpp)
+  have hsum : Bd.card * c ≤ Fintype.card ((Q → C) × Ω') * B := by
+    rw [Finset.card_eq_sum_card_fiberwise (f := fun p : (Q → C) × (Ω' × T) => (p.1, p.2.1))
+      (t := Finset.univ) (fun _ _ => Finset.mem_univ _), Finset.sum_mul]
+    refine le_trans (Finset.sum_le_sum fun x _ => hfib x) ?_
+    simp
+  have hall : Fintype.card ((Q → C) × (Ω' × T)) = Fintype.card ((Q → C) × Ω') * Fintype.card T := by
+    simp only [Fintype.card_prod]; ring
+  rw [hBd, h0] at h
+  rw [hall]
+  generalize Fintype.card {p : (Q → C) × (Ω' × T) //
+    win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 [])} = X at h ⊢
+  generalize Fintype.card {p : (Q → C) × (Ω' × T) //
+    win p.1 p.2 (runReal (S p.2) p.1 a 0 0 [])} = Y at h ⊢
+  calc Y * (c * Fintype.card T) ≤ (X + Bd.card + 0) * (c * Fintype.card T) :=
+        Nat.mul_le_mul_right _ h
+    _ = X * (c * Fintype.card T) + Bd.card * c * Fintype.card T := by ring
+    _ ≤ X * (c * Fintype.card T) + Fintype.card ((Q → C) × Ω') * B * Fintype.card T :=
+        Nat.add_le_add_left (Nat.mul_le_mul_right _ hsum) _
+    _ = X * (c * Fintype.card T) + B * (Fintype.card ((Q → C) × Ω') * Fintype.card T) := by ring
+
 end counting
 
 #print axioms ident
 #print axioms until_bad
+#print axioms UntilBad'.fiber

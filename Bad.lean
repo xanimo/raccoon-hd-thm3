@@ -197,5 +197,38 @@ theorem bad_count (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
         Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _
           (toG_cost A p rt rnd enc t s ρ0 pk s' cs H hpk a q _ 0 0 hq))
 
+section counting
+variable {Ω' : Type} [Fintype Ω'] [Fintype M] [Fintype Msg] [Fintype W] [Fintype R]
+
+/-- The reduction for the scheme, counted. ω' carries the key pair, the key map and the coins,
+and the N tweaks are uniform and independent of it. If the encoding is injective, ρ0 gives the
+base key, no two tweaks give one key, and the adversary asks the hash at most q times and for
+at most N tweaks, then  Pr[real wins] ≤ Pr[reduction wins] + q·N/|Rho|,  with both sides
+multiplied by |Rho| · |Rho|^N · (number of oracles and ω'). -/
+theorem scheme_real_le (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (enc : Msg → Rho → Msg) (ρ0 : Rho) (t : Ω' → M) (s : Ω' → L) (pk : Ω' → Rho → M)
+    (s' : Ω' → Rho → L) (cs : Ω' → ℕ → L × M) (N q : ℕ)
+    (a : Adv (M × Msg × W) R Rho (R × L × W) Msg Out)
+    (win : (M × Msg × W → R) → Ω' × (Fin N → Rho) → Out × ℕ × List Msg → Prop)
+    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (hpk0 : ∀ ω, pk ω ρ0 = t ω) (hpk : ∀ ω, Function.Injective (pk ω))
+    (hfit : a.fits N) (hq : a.asks q) :
+    realWins (fun ω : Ω' × (Fin N → Rho) => schemeSys A p rt rnd enc (t ω.1) (s ω.1) ρ0 (pk ω.1)
+        (s' ω.1) (str ρ0 N ω.2) (cs ω.1)) a win
+        * (Fintype.card Rho * Fintype.card (Fin N → Rho))
+      ≤ simWins (fun ω : Ω' × (Fin N → Rho) => schemeSys A p rt rnd enc (t ω.1) (s ω.1) ρ0
+          (pk ω.1) (s' ω.1) (str ρ0 N ω.2) (cs ω.1)) N a win
+          * (Fintype.card Rho * Fintype.card (Fin N → Rho))
+        + q * N * Fintype.card Rho ^ N * allRuns (M × Msg × W) R (Ω' × (Fin N → Rho)) := by
+  have h := scheme_until_bad A p rt rnd enc ρ0 (fun ω : Ω' × (Fin N → Rho) => t ω.1)
+    (fun ω => s ω.1) (fun ω => pk ω.1) (fun ω => s' ω.1) (fun ω => str ρ0 N ω.2)
+    (fun ω => cs ω.1) N a win henc (fun ω => hpk0 ω.1)
+  refine h.fiber (fun ω => ⟨fun i _ j _ e => hpk ω.1 e, fun i _ e => hpk ω.1 (e.trans (hpk0 ω.1).symm)⟩) _ _ ?_
+  intro H ω'
+  exact bad_count A p rt rnd enc (t ω') (s ω') ρ0 (pk ω') (s' ω') (cs ω') H (hpk ω') N q a hfit hq
+
+end counting
+
 #print axioms bad_hit
+#print axioms scheme_real_le
 #print axioms bad_count
