@@ -14,6 +14,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     verify.cpp           a verifier from bytes, checked against toy.py's vectors
     params.h vectors.txt written by `toy.py emit`
     tight/               the same two files for the tight set
+    bench.cpp            the node's verifiers against ecdsa, for the comparison below
     tail.py              norm and length of honest signatures at depth 1000
 
 ## build
@@ -106,8 +107,17 @@ a fourth argument to `estimate.py` sets the verifier's bound to that multiple of
     $ g++ -O2 -DRG_PARAMS='"tight/params.h"' -o verify verify.cpp && ./verify tight/vectors.txt
     54 vectors, 6 valid, 0 mismatches
 
-timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five runs of 1800, 149.9 to 153.0 with one at 178.1) against 28.1 us for an ECDSA verification in libsecp256k1 built from the node's tree with the node's table sizes, which is 5.4 times. on a busy x86 laptop the same pair gave 6 to 12 times. about half the time is expanding A with a plain SHAKE256. the tight set takes 142 us there, 5.1 times.
+timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five runs of 1800, 149.9 to 153.0 with one at 178.1) against 28.1 us for an ECDSA verification in libsecp256k1 built from the node's tree with the node's table sizes, which is 5.4 times. on a busy x86 laptop the same pair gave 6 to 12 times. about half the time is expanding A with a plain SHAKE256. the tight set takes 142 us there, 5.1 times. `bench.cpp` times the node's own verifiers the same way on the same machine (portable SHA-256 and SHAKE, no hardware hashing):
+
+    ecdsa verify 28.18 us (best of 15 passes over 2000)
+    Falcon-512           n=40 mean     12.9 us min     12.4 max     13.5 | x ECDSA mean   0.46 max   0.48
+    ML-DSA-44            n=40 mean     46.0 us min     45.0 max     47.7 | x ECDSA mean   1.63 max   1.69
+    ML-DSA-87            n=40 mean    121.5 us min    117.4 max    125.2 | x ECDSA mean   4.31 max   4.44
+    SLH-DSA-SHA2-128s    n=40 mean    418.2 us min    381.4 max    465.3 | x ECDSA mean  14.84 max  16.51
+    SHRINCS stateless    n=40 mean    296.7 us min    265.2 max    337.6 | x ECDSA mean  10.53 max  11.98
+
+DIP-12's weights for the last four are 3, 8, 20 and 16, which is 1.2 to 1.8 times these ratios. raccoon-g at 5.1 to 5.4 sits between ML-DSA-87 and SHRINCS, and at ML-DSA's scaling that is a weight of 10. this is an inference from one arm64 machine and not a measurement on the x86 the weights were set on.
 
 `toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
 
-the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random and is not constant time. the verifier is not in the node. no weight is set: the one ratio measured on an idle machine is arm64 and the weights of the other algorithms were measured on x86.
+the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random and is not constant time. the verifier is not in the node. no weight is set.
