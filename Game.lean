@@ -188,6 +188,25 @@ theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rh
   simp only [Fintype.card_subtype]
   exact hcard.trans hu
 
+/-- The inequality without the runs where the redirection is not injective. -/
+def UntilBad' (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rho Sg Msg Out)
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) (good : Ω → Prop) : Prop :=
+  Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a 0 0 [])}
+    ≤ Fintype.card {p : (Q → C) × Ω //
+        win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 [])}
+      + Fintype.card {p : (Q → C) × Ω // bad (S p.2) N p.1 a 0 0 []}
+      + Fintype.card {p : (Q → C) × Ω // ¬ good p.2}
+
+theorem UntilBad.of_injective {S : Ω → Sys Q C Rho Sg Msg Coin} {N : ℕ}
+    {a : Adv Q C Rho Sg Msg Out} {win : (Q → C) → Ω → Out × ℕ × List Msg → Prop}
+    {good : Ω → Prop} (h : UntilBad S N a win good)
+    (hi : ∀ ω, Function.Injective ((S ω).φ N)) : UntilBad' S N a win good := by
+  unfold UntilBad at h
+  unfold UntilBad'
+  have h0 : Fintype.card {p : (Q → C) × Ω // ¬ Function.Injective ((S p.2).φ N)} = 0 :=
+    Fintype.card_eq_zero_iff.mpr ⟨fun p => p.2 (hi p.1.2)⟩
+  omega
+
 end counting
 
 #print axioms ident
