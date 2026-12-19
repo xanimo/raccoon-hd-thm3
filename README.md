@@ -8,6 +8,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
     Game.lean            the adversary as a tree, and identical-until-bad
+    Count.lean           birthday and guessing bounds for uniform tuples
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -41,7 +42,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 ## what is not
 
-the probability of the two bad events (a hash query at a key not yet issued, two tweaks on one key) is by hand in the note. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
+`Count.lean` proves the two counts behind the bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|) and `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|). they are not joined to `Game.lean`: the adversary there chooses its hash queries adaptively and the tweaks need not be uniform, so the step from these counts to the two bad events (a hash query at a key not yet issued, two tweaks on one key) is still by hand in the note. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
 
 ## the bound
 
