@@ -9,6 +9,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
     Game.lean            the adversary as a tree, and identical-until-bad
     Count.lean           birthday and guessing bounds for uniform tuples
+    Joined.lean          the game's system built from the scheme
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -42,7 +43,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
 ## what is not
 
-`Count.lean` proves the counts behind the two bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|), `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|) and `adaptive_guess` (a guesser that is shown each value before it names more, and names q elements along any path, hits one of the m values still to come on at most q·m/|α| of them). they are not joined to `Game.lean`: mapping its adversary and `bad` onto a `Guesser`, with the signer's answers and the oracle in the view, is by hand in the note, and the tweaks are taken uniform where the note needs only min-entropy. `Game.lean` is over an abstract `Sys` and is not instantiated with the scheme of `Poly.lean`, so there is no single statement from the game to the short vector. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
+`Count.lean` proves the counts behind the two bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|), `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|) and `adaptive_guess` (a guesser that is shown each value before it names more, and names q elements along any path, hits one of the m values still to come on at most q·m/|α| of them). they are not joined to `Game.lean`: mapping its adversary and `bad` onto a `Guesser`, with the signer's answers and the oracle in the view, is by hand in the note, and the tweaks are taken uniform where the note needs only min-entropy. `Joined.lean` builds the game's `Sys` from `sign`, `conv` and `redirect` of `Thm3.lean` and proves `scheme_until_bad`: real wins ≤ reduction wins + bad runs + runs where the final redirection is not injective + runs where two of the first N tweaks give one key. the signers agree by `sign_sim_redirect` outside that last set. what is not joined: the reduction's win is not carried on to the short vector of `raccoon_residual`, which is over the concrete module where this is over any module, and the three error sets are not bounded with `Count.lean`. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
 
 ## the bound
 

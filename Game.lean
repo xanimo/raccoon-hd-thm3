@@ -5,7 +5,8 @@ The reduction answers a hash query x made after n tweaks were issued with H (φ 
 φ n redirects the keys rerandomized by those n tweaks. The real game answers with one fixed
 oracle. `ident` says the two runs are the same run when the oracle is H ∘ φ N, unless a query
 is redirected differently at the time it is made than at the end. `until_bad` turns that into
-the counting inequality  real wins ≤ reduction wins + bad runs + runs where φ N is not injective.
+the counting inequality  real wins ≤ reduction wins + bad runs + runs where φ N is not injective
++ runs outside `good`, where `good` is where the two signers are known to agree.
 -/
 import Mathlib
 
@@ -95,18 +96,25 @@ theorem ident (S : Sys Q C Rho Sg Msg Coin) (N : ℕ) (H : Q → C)
 section counting
 variable {Ω : Type} [Fintype Ω] [Fintype Q] [Fintype C]
 
-/-- Counting form of identical-until-bad, over the oracle and the rest of the randomness ω.
-`win` is the real game's winning condition. The second set is the runs in which the
-reduction's transcript wins under H ∘ φ N, which is where the forgery is converted. -/
+/-- The counting inequality of identical-until-bad, over the oracle and the rest of the
+randomness ω. `win` is the real game's winning condition. The second set is the runs in which
+the reduction's transcript wins under H ∘ φ N, which is where the forgery is converted. -/
+def UntilBad (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rho Sg Msg Out)
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) (good : Ω → Prop) : Prop :=
+  Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a 0 0 [])}
+    ≤ Fintype.card {p : (Q → C) × Ω //
+        win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 [])}
+      + Fintype.card {p : (Q → C) × Ω // bad (S p.2) N p.1 a 0 0 []}
+      + Fintype.card {p : (Q → C) × Ω // ¬ Function.Injective ((S p.2).φ N)}
+      + Fintype.card {p : (Q → C) × Ω // ¬ good p.2}
+
+/-- It holds when the two signers agree on the runs in `good`. -/
 theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop)
-    (hsign : ∀ ω H, ∀ n ≤ N, ∀ ρ, (S ω).issued n ρ → ∀ μ c,
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) (good : Ω → Prop)
+    (hsign : ∀ ω, good ω → ∀ H, ∀ n ≤ N, ∀ ρ, (S ω).issued n ρ → ∀ μ c,
       (S ω).signR (H ∘ (S ω).φ N) ρ μ c = (S ω).signS H ρ μ c) :
-    Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a 0 0 [])}
-      ≤ Fintype.card {p : (Q → C) × Ω //
-          win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 [])}
-        + Fintype.card {p : (Q → C) × Ω // bad (S p.2) N p.1 a 0 0 []}
-        + Fintype.card {p : (Q → C) × Ω // ¬ Function.Injective ((S p.2).φ N)} := by
+    UntilBad S N a win good := by
+  unfold UntilBad
   -- send (G, ω) to (G ∘ φ⁻¹, ω) when φ N is injective, so that the image composed with φ is G
   let f : (Q → C) × Ω → (Q → C) × Ω := fun p =>
     if h : Function.Injective ((S p.2).φ N) then
@@ -147,11 +155,15 @@ theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rh
   let B2 := (Finset.univ : Finset ((Q → C) × Ω)).filter fun p => bad (S p.2) N p.1 a 0 0 []
   let B3 := (Finset.univ : Finset ((Q → C) × Ω)).filter
     fun p => ¬ Function.Injective ((S p.2).φ N)
-  have hmaps : ∀ p ∈ A, f p ∈ B1 ∪ B2 ∪ B3 := by
+  let B4 := (Finset.univ : Finset ((Q → C) × Ω)).filter fun p => ¬ good p.2
+  have hmaps : ∀ p ∈ A, f p ∈ B1 ∪ B2 ∪ B3 ∪ B4 := by
     intro p hp
     obtain ⟨G, ω⟩ := p
     simp only [A, Finset.mem_filter, Finset.mem_univ, true_and] at hp
-    simp only [B1, B2, B3, Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and]
+    simp only [B1, B2, B3, B4, Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and]
+    by_cases hg : good ω
+    swap
+    · exact Or.inr (by rw [hf2]; exact hg)
     by_cases hi : Function.Injective ((S ω).φ N)
     · have hfp : f (G, ω)
           = (G ∘ (Equiv.ofBijective _ (Finite.injective_iff_bijective.mp hi)).symm, ω) := by
@@ -159,19 +171,20 @@ theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rh
       rw [hfp]
       by_cases hb : bad (S ω) N (G ∘ (Equiv.ofBijective _
           (Finite.injective_iff_bijective.mp hi)).symm) a 0 0 []
-      · exact Or.inl (Or.inr hb)
-      · refine Or.inl (Or.inl ?_)
-        have := ident (S ω) N _ (hsign ω _) a 0 0 [] (Nat.zero_le N) hb
+      · exact Or.inl (Or.inl (Or.inr hb))
+      · refine Or.inl (Or.inl (Or.inl ?_))
+        have := ident (S ω) N _ (hsign ω hg _) a 0 0 [] (Nat.zero_le N) hb
         simp only
         rw [this, hcomp G ω hi]
         exact hp
     · have hfp : f (G, ω) = (G, ω) := by simp only [f]; rw [dif_neg hi]
       rw [hfp]
-      exact Or.inr hi
-  have hcard : A.card ≤ (B1 ∪ B2 ∪ B3).card :=
+      exact Or.inl (Or.inr hi)
+  have hcard : A.card ≤ (B1 ∪ B2 ∪ B3 ∪ B4).card :=
     Finset.card_le_card_of_injOn f hmaps (hfinj.injOn)
-  have hu : (B1 ∪ B2 ∪ B3).card ≤ B1.card + B2.card + B3.card :=
-    (Finset.card_union_le _ _).trans (Nat.add_le_add_right (Finset.card_union_le _ _) _)
+  have hu : (B1 ∪ B2 ∪ B3 ∪ B4).card ≤ B1.card + B2.card + B3.card + B4.card :=
+    (Finset.card_union_le _ _).trans (Nat.add_le_add_right ((Finset.card_union_le _ _).trans
+      (Nat.add_le_add_right (Finset.card_union_le _ _) _)) _)
   simp only [Fintype.card_subtype]
   exact hcard.trans hu
 
