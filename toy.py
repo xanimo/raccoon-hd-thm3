@@ -258,6 +258,17 @@ def entropy(xs):
 SIGLEN = 3600
 
 
+def pick():
+    """The candidate of RG_SET: table 2's verifier bound by default, or `tight` for 1.15 times
+    the root mean square honest norm. Returns the parameters, q and the padded signature size."""
+    if os.environ.get("RG_SET") == "tight":
+        q = find_q(29, 20)
+        Scheme.HK = int(os.environ.get("RG_HK", "0"))
+        return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=1.15), q, int(os.environ.get("RG_SIGLEN", "3480"))
+    q = find_q(30, 19)
+    return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
+
+
 def emit(S, rng, n, hpath, vpath):
     """Write the constants a verifier needs and test vectors: key, digest, signature, verdict."""
     q, R = S.q, S.R
@@ -299,24 +310,23 @@ def emit(S, rng, n, hpath, vpath):
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "emit":
         rng = random.Random(2)
-        q = find_q(30, 19)
-        S = Scheme(derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, rng)
+        p, q, SIGLEN = pick()
+        S = Scheme(p, q, rng)
         emit(S, rng, int(sys.argv[2]), sys.argv[3], sys.argv[4])
         sys.exit(0)
     runs = int(sys.argv[1]) if len(sys.argv) > 1 else 40
     depth = int(sys.argv[2]) if len(sys.argv) > 2 else 5
     step = int(sys.argv[3]) if len(sys.argv) > 3 else 1
     rng = random.Random(1)
-    q = find_q(30, 19)
-    p = derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q)
-    print("q = %d = %d * 2^19 + 1, prime, q mod 512 = %d" % (q, (q - 1) >> 19, q % 512))
+    p, q, SIGLEN = pick()
+    print("q = %d, prime, q mod 512 = %d, q mod 2^nu_w = %d" % (q, q % 512, q % 2 ** p["nu_w"]))
     bk, bh, bs = security(p)
     print("mlwe key %d (%.0f bits), mlwe with hints %d (%.0f bits), msis %d (%.0f bits), B_MSIS/q %.3f"
           % (bk, .292 * bk, bh, .292 * bh, bs, .292 * bs, p["BM"] / q))
     S = Scheme(p, q, rng)
     t0, s0 = S.keygen()
     ok = worst = 0
-    zs, hs, slack, lens = [], [], 0.0, []
+    zs, hs, slack, lens, nvs = [], [], 0.0, [], []
     Nk = sqrt(S.N * S.k)
     for i in range(runs):
         t, s, sp, ep = t0, s0, [[0] * S.N for _ in range(S.l)], [[0] * S.N for _ in range(S.k)]
@@ -332,6 +342,7 @@ if __name__ == "__main__":
         lens.append(len(S.enc_sig(sig)))
         nv = S.norm(z, h)
         worst = max(worst, nv / p["B2"])
+        nvs.append(nv / p["B2"])
         zs += [x for zi in z for x in zi]
         hs += [x for hi in h for x in hi]
         # the short vector for the base key t0, and the bound of raccoon_residual
@@ -354,3 +365,7 @@ if __name__ == "__main__":
     print("entropy: key %d + signature %.0f = %.0f bytes (estimate.py: %d + %d)" % (key, sigb, key + sigb, p["key"], p["sig"]))
     ml, sd = sum(lens) / len(lens), sqrt(sum(x * x for x in lens) / len(lens) - (sum(lens) / len(lens)) ** 2)
     print("encoded: key %d, signature %.0f bytes mean, %d to %d, deviation %.1f" % (len(S.enc_key(t0)), ml, min(lens), max(lens), sd))
+    nm = sum(nvs) / len(nvs)
+    nsd = sqrt(sum((x - nm) ** 2 for x in nvs) / len(nvs))
+    print("norm / B2,z: mean %.4f, deviation %.4f, the bound is %.1f deviations above the mean" % (nm, nsd, (1 - nm) / nsd))
+    print("padded to %d: %d of %d fit" % (SIGLEN, sum(x <= SIGLEN for x in lens), len(lens)))

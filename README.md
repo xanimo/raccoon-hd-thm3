@@ -13,6 +13,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     toy.py               a toy signer at the 2^20 candidate, to test it
     verify.cpp           a verifier from bytes, checked against toy.py's vectors
     params.h vectors.txt written by `toy.py emit`
+    tight/               the same two files for the tight set
+    tail.py              norm and length of honest signatures at depth 1000
 
 ## build
 
@@ -98,9 +100,13 @@ bytes. the key is a 16-byte seed for A, a 32-byte SHAKE256 of the full key and t
 
 `verify.cpp` is a second implementation of the verifier, from bytes, with its own SHAKE256 and transform. each valid vector comes with eight that must fail: a bit flipped in the challenge hash, in z or h, in the padding, in the digest, in the seed and in the identifier, and the signature one byte short and one byte long. a flipped low bit of the rounded key is not among them, since it often leaves the rebuilt commitment unchanged and the verifier then accepts (92 of 1800 such keys over the 6 valid vectors): the signature binds the full key through the identifier and the rounded key only through what the output commits to.
 
-a fourth argument to `estimate.py` sets the verifier's bound to that multiple of the root mean square norm of an honest signature at full depth, in place of table 2's worst case. `python3 estimate.py 20 1000 128 1.15` gives N 256, k 5, ℓ 4, q about 2^29, νt 17, νw 20 at key 1969 + signature 3402 = 5371 bytes, with 152, 136 and 129 bits. with the prime 531628033, 300/300 signatures verified at depths 0 and 1000 and the largest norm was 0.904 of the bound. this one is not encoded and has no vectors.
+a fourth argument to `estimate.py` sets the verifier's bound to that multiple of the root mean square norm of an honest signature at full depth, in place of table 2's worst case. `python3 estimate.py 20 1000 128 1.15` gives N 256, k 5, ℓ 4, q about 2^29, νt 17, νw 20 at key 1969 + signature 3402 = 5371 bytes, with 152, 136 and 129 bits. with the prime 531628033, 300/300 signatures verified at depths 0 and 1000 and the largest norm was 0.904 of the bound. `RG_SET=tight` selects it in `toy.py`. encoded with no low bits for h and padded to 3480 bytes, the key is 1968 bytes and a spend is 5448. over 3000 signatures at depth 1000 all verified, the norm was 0.869 of the bound at the mean with deviation 0.013 and 0.911 at most, which puts the bound 10.2 deviations up, and the unpadded length was 3427 at the mean with deviation 5.3 and 3444 at most, which puts 3480 ten deviations up. the deviations are measured and no tail bound is proved.
 
-timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five runs of 1800, 149.9 to 153.0 with one at 178.1) against 28.1 us for an ECDSA verification in libsecp256k1 built from the node's tree with the node's table sizes, which is 5.4 times. on a busy x86 laptop the same pair gave 6 to 12 times. about half the time is expanding A with a plain SHAKE256.
+    $ RG_SET=tight python3 toy.py emit 6 tight/params.h tight/vectors.txt
+    $ g++ -O2 -DRG_PARAMS='"tight/params.h"' -o verify verify.cpp && ./verify tight/vectors.txt
+    54 vectors, 6 valid, 0 mismatches
+
+timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five runs of 1800, 149.9 to 153.0 with one at 178.1) against 28.1 us for an ECDSA verification in libsecp256k1 built from the node's tree with the node's table sizes, which is 5.4 times. on a busy x86 laptop the same pair gave 6 to 12 times. about half the time is expanding A with a plain SHAKE256. the tight set takes 142 us there, 5.1 times.
 
 `toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
 

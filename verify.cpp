@@ -12,7 +12,10 @@
 #include <string>
 #include <vector>
 
-#include "params.h"
+#ifndef RG_PARAMS
+#define RG_PARAMS "params.h"
+#endif
+#include RG_PARAMS
 
 typedef uint64_t u64;
 typedef int64_t i64;
