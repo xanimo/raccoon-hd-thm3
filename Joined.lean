@@ -12,7 +12,7 @@ import Game
 
 open Classical
 
-variable {R L M W Msg Rho : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- ρ0 for the base key, else the first of the first n tweaks whose key is v. -/
@@ -87,58 +87,59 @@ theorem scheme_redirect_injective (enc : Msg → Rho → Msg) (pk : Rho → M) (
   redirect_injective _ enc t pk henc (lookupN_pk pk t ρ0 ρs n hpk0) (by simp [lookupN])
 
 /-- The game's system for the scheme: `pk ρ` and `s + s' ρ` are the key pair a tweak gives,
-the real signer signs with them, and the reduction converts a base signature on ⟨μ, ρ⟩. -/
-noncomputable def schemeSys (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+the real signer signs with them, and the reduction converts a base signature on ⟨μ, ρ⟩.
+The oracle's range is a type Ch of challenges that `ch` puts in the ring. -/
+noncomputable def schemeSys (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
-    (ρs : ℕ → Rho) (cs : ℕ → L × M) : Sys (M × Msg × W) R Rho (R × L × W) Msg (L × M) where
+    (ρs : ℕ → Rho) (cs : ℕ → L × M) : Sys (M × Msg × W) Ch Rho (R × L × W) Msg (L × M) where
   ρs := ρs
   cs := cs
   issued n ρ := ∃ i, i < n ∧ ρs i = ρ
   φ n := redirect (lookupN pk t ρ0 ρs n) enc t
-  signR G ρ μ c := sign G A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2
-  signS H ρ μ c := conv A p rt rnd t (pk ρ) (s' ρ) (sign H A p rt rnd t s (enc μ ρ) c.1 c.2)
+  signR G ρ μ c := sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2
+  signS H ρ μ c := conv A p rt rnd t (pk ρ) (s' ρ) (sign (ch ∘ H) A p rt rnd t s (enc μ ρ) c.1 c.2)
 
 /-- The two signers agree when the keys are distinct. -/
-theorem scheme_hsign (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+theorem scheme_hsign (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (ρs : ℕ → Rho) (cs : ℕ → L × M) (N : ℕ) (hd : distinctKeys pk t ρ0 ρs N)
-    (H : M × Msg × W → R) :
-    ∀ n ≤ N, ∀ ρ, (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).issued n ρ → ∀ μ c,
-      (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).signR
-          (H ∘ (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).φ N) ρ μ c
-        = (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).signS H ρ μ c := by
+    (H : M × Msg × W → Ch) :
+    ∀ n ≤ N, ∀ ρ, (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).issued n ρ → ∀ μ c,
+      (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).signR
+          (H ∘ (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ N) ρ μ c
+        = (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).signS H ρ μ c := by
   rintro n hn ρ ⟨i, hi, rfl⟩ μ c
-  exact sign_sim_redirect _ enc H A p rt rnd t (pk (ρs i)) s (s' (ρs i)) μ (ρs i) c.1 c.2
+  exact sign_sim_redirect _ enc (ch ∘ H) A p rt rnd t (pk (ρs i)) s (s' (ρs i)) μ (ρs i) c.1 c.2
     (lookupN_issued pk t ρ0 ρs N hd i (lt_of_lt_of_le hi hn))
 
 /-- A hash query is redirected differently when made than at the end only if it is at a key
 that a tweak not yet issued gives: this is the event `bad` counts. -/
-theorem scheme_bad_query (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+theorem scheme_bad_query (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (ρs : ℕ → Rho) (cs : ℕ → L × M) (n N : ℕ) (hn : n ≤ N) (x : M × Msg × W)
-    (h : (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).φ n x
-      ≠ (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).φ N x) :
+    (h : (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ n x
+      ≠ (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ N x) :
     ∃ i, n ≤ i ∧ i < N ∧ pk (ρs i) = x.1 := by
   refine lookupN_change pk t ρ0 ρs n N hn x.1 fun he => h ?_
   simp only [schemeSys, redirect, he]
 
 section counting
-variable {Ω Out : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype R]
+variable {Ω Out : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
 
 /-- The counting inequality for the scheme. ω carries the key pair, the tweaks and the
 signer's coins. The message encoding is injective and ρ0 gives the base key. -/
-theorem scheme_until_bad (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+theorem scheme_until_bad (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (ρ0 : Rho) (t : Ω → M) (s : Ω → L) (pk : Ω → Rho → M)
     (s' : Ω → Rho → L) (ρs : Ω → ℕ → Rho) (cs : Ω → ℕ → L × M) (N : ℕ)
-    (a : Adv (M × Msg × W) R Rho (R × L × W) Msg Out)
-    (win : (M × Msg × W → R) → Ω → Out × ℕ × List Msg → Prop)
+    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
+    (win : (M × Msg × W → Ch) → Ω → Out × ℕ × List Msg → Prop)
     (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (hpk0 : ∀ ω, pk ω ρ0 = t ω) :
     UntilBad'
-      (fun ω => schemeSys A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω)) N a win
+      (fun ω => schemeSys ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω)) N a win
       (fun ω => distinctKeys (pk ω) (t ω) ρ0 (ρs ω) N) :=
   (until_bad _ N a win _ fun ω hg H =>
-    scheme_hsign A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω) N hg H).of_injective
+    scheme_hsign ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω) N hg H).of_injective
     fun ω => scheme_redirect_injective enc (pk ω) (t ω) ρ0 (ρs ω) N henc (hpk0 ω)
 
 end counting

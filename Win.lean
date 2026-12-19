@@ -8,10 +8,10 @@ import Joined
 
 open Classical
 
-variable {R L M W Msg Rho : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [SeminormedAddCommGroup M] [Module R M] [AddCommGroup W]
 
-theorem win_transfers (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
+theorem win_transfers (ch : Ch → R) (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
     (rnd : M → W) (Nrm : AddGroupSeminorm (L × W)) (nL : L → ℝ) (B κ : ℝ)
     (hNL : ∀ x : L, Nrm (x, 0) ≤ nL x)
     (hrnd : ∀ a b : M, Nrm (0, rnd a - rnd b) ≤ ‖a - b‖ + κ)
@@ -20,8 +20,8 @@ theorem win_transfers (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt 
     (δ : M) (δρ e' : Rho → M) (hkey : ∀ ρ, pk ρ = t + A (s' ρ) + e' ρ)
     (hth : p • rt t = t - δ) (hthρ : ∀ ρ, p • rt (pk ρ) = pk ρ - δρ ρ)
     (μ : Msg) (ρ : Rho) (σ : R × L × W)
-    (hiss : (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).issued N ρ)
-    (hv : verify (H ∘ (schemeSys A p rt rnd enc t s ρ0 pk s' ρs cs).φ N) A p rt rnd Nrm B
+    (hiss : (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).issued N ρ)
+    (hv : verify (H ∘ (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ N) A p rt rnd Nrm B
       (pk ρ) μ σ) :
     verify H A p rt rnd Nrm (B + nL (σ.1 • s' ρ) + ‖σ.1 • e' ρ‖ + ‖σ.1 • (δρ ρ - δ)‖ + κ) t
       (enc μ ρ) (conv A p rt rnd (pk ρ) t (-(s' ρ)) σ) := by

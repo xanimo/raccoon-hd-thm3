@@ -221,6 +221,15 @@ noncomputable def simWins (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Ad
 noncomputable def allRuns (Q C Ω : Type) [Fintype Q] [Fintype C] [Fintype Ω] : ℕ :=
   Fintype.card ((Q → C) × Ω)
 
+/-- Runs with a property. -/
+noncomputable def countRuns (P : (Q → C) × Ω → Prop) : ℕ := Fintype.card {p : (Q → C) × Ω // P p}
+
+theorem simWins_le (S : Ω → Sys Q C Rho Sg Msg Coin) (N : ℕ) (a : Adv Q C Rho Sg Msg Out)
+    (win : (Q → C) → Ω → Out × ℕ × List Msg → Prop) (P : (Q → C) × Ω → Prop)
+    (h : ∀ p : (Q → C) × Ω, win (p.1 ∘ (S p.2).φ N) p.2 (runSim (S p.2) p.1 a 0 0 []) → P p) :
+    simWins S N a win ≤ countRuns P :=
+  Fintype.card_subtype_mono _ _ h
+
 /-- When ω is a pair (ω', f), every run is good, and for each oracle and ω' the bad f number
 at most B/c of the |T| values of f, the real game is won at most B/(c·|T|) more often than
 the reduction wins. -/
