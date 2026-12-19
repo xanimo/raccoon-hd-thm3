@@ -117,7 +117,7 @@ timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five ru
     SLH-DSA-SHA2-128s    n=40 mean    418.2 us min    381.4 max    465.3 | x ECDSA mean  14.84 max  16.51
     SHRINCS stateless    n=40 mean    296.7 us min    265.2 max    337.6 | x ECDSA mean  10.53 max  11.98
 
-DIP-12's weights for the last four are 3, 8, 20 and 16, which is 1.2 to 1.8 times these ratios. raccoon-g at 5.1 to 5.4 sits between ML-DSA-87 and SHRINCS, and at ML-DSA's scaling that is a weight of 10. this is an inference from one arm64 machine and not a measurement on the x86 the weights were set on.
+on the x86 laptop the weights were set on, with tests of another build running beside it, three runs gave ecdsa 46 to 59 us, ML-DSA-44 2.1 to 2.7 times, ML-DSA-87 5.7 to 7.3, SLH-DSA 12.8 to 17.0, SHRINCS 9.6 to 13.0 and raccoon-g 284 to 313 us, which is 4.8 to 6.8 times. DIP-12's weights for those four are 3, 8, 20 and 16. raccoon-g costs what ML-DSA-87 costs on x86 and a little more on arm64, so the same rule gives it 8. the x86 runs were not on an idle machine.
 
 `toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
 
