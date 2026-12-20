@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-# Evaluates the bounds of tailbound.md for the tight set: the chance that an honest signature
-# fails the norm check or does not fit the padded length, for a key within the thresholds TH.
+# Evaluates the bounds of tailbound.md for the tight set, or the margin set with RG_SET=margin:
+# the chance that an honest signature fails the norm check or does not fit the padded length,
+# for a key within the thresholds TH.
 #   python3 tailbound.py            the bounds
 #   python3 tailbound.py keys 400   how often keys at depth 0 and 1000 meet TH (needs numpy)
 #   python3 tailbound.py check 20   the identities the proof uses, on real signatures
@@ -8,18 +9,22 @@ import os
 import sys
 from math import ceil, erfc, exp, log, log1p, pi, sqrt
 
-os.environ["RG_SET"] = "tight"
+SET = os.environ.setdefault("RG_SET", "tight")
+assert SET in ("tight", "margin")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from estimate import derive, security  # noqa: E402
 from toy import Scheme, find_q, pick  # noqa: E402
 
 # key thresholds: |s|, kappa_s, |s|_inf, |x|/2^nu_w, kappa_x, |x|_inf with x = e + delta
-TH = dict(s2=55000.0, ks=0.20, sinf=10000, x2=1.38, kx=0.16, xinf=75000)
+TH = dict(s2=55000.0, ks=0.20, sinf=10000, x2=1.38, kx=0.16, xinf=75000 if SET == "tight" else 26000)
 LN2 = log(2)
-pick()  # sets the encoding constants of the tight set
+pick()  # sets the encoding constants of the set
 
 
 def params(f):
+    if SET == "margin":  # table 2's bound, no factor
+        q = find_q(29, 18)
+        return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q), q
     q = find_q(29, 20)
     return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q
 
@@ -99,7 +104,7 @@ def length_bound(f, siglen, th=TH, verbose=False):
     N, k, l, tau = p["N"], p["k"], p["l"], p["tau"]
     P, sw = 1 << p["nu_w"], p["sigma_w"]
     ZK, HK, ZMAX, HMAX = Scheme.ZK, Scheme.HK, Scheme.ZMAX, Scheme.HMAX
-    assert HK == 0 and ZK == p["nu_w"]
+    assert ZK >= p["nu_w"]  # the unary part of z is at most |z| / P, of h at most |h|
     nz, nh = N * l, N * k
     fixed = nz * (2 + ZK) + nh * (2 + HK)
     budget = 8 * (siglen - 32) - fixed
@@ -138,14 +143,14 @@ def length_bound(f, siglen, th=TH, verbose=False):
         for mi, bm in enumerate(beta):
             for j in range((a0 - bm - 1 + P // 2) // P, (a1 + bm + 1 + P // 2) // P + 1):
                 if j not in mg:
-                    mg[j] = [sum(a_ * exp(t * abs(n - j)) + s_ * exp(t * max(abs(n - j), abs(n + 1 - j)))
+                    mg[j] = [sum(a_ * exp(t * (abs(n - j) >> HK)) + s_ * exp(t * (max(abs(n - j), abs(n + 1 - j)) >> HK))
                                  for n, a_, s_ in rows) for t in ts]
                 G[mi] = [max(x, y) for x, y in zip(G[mi], mg[j])]
 
     best = (0.0, 0, 0, 0, 0, 0)
     for ti, t in enumerate(ts):
         mz = sum(pj * exp(t * j) for j, pj in enumerate(pz))
-        T = one_sided(lambda x: -max(x - .5, 0) ** 2 / (2 * sw ** 2) + t * (x + b) / P + 2 * t, sw, P, 60 * sw)
+        T = one_sided(lambda x: -max(x - .5, 0) ** 2 / (2 * sw ** 2) + (t * (x + b) / P + 2 * t) / 2 ** HK, sw, P, 60 * sw)
         g = [log(G[mi][ti] + T) for mi in range(len(beta))]
         # g(|v_i|) <= A + C v_i^2 with A = g[m0], so the sum over coefficients is at most
         # nh A + C |v|^2; the best m0 is taken
@@ -161,7 +166,7 @@ def length_bound(f, siglen, th=TH, verbose=False):
         if e < best[0]:
             best = (e, t, mz, exp(g[0]), T, hv[0] - nh * g[0])
     # out of range coefficients
-    rng = nz * 2 * Phi(-((ZMAX + 1) * Z - minf - .5) / sw) + nh * 2 * Phi(-((HMAX - 2) * P - b - .5) / sw)
+    rng = nz * 2 * Phi(-((ZMAX + 1) * Z - minf - .5) / sw) + nh * 2 * Phi(-((((HMAX + 1) << HK) - 3) * P - b - .5) / sw)
     tot_p = exp(best[0]) + rng
     if verbose:
         print("  fixed bits %d, unary budget at %d bytes %d, deterministic cap %d bytes" % (fixed, siglen, budget, cap))
@@ -270,6 +275,15 @@ if __name__ == "__main__":
         keys(int(sys.argv[2]))
         sys.exit(0)
     print("thresholds", TH)
+    if SET == "margin":
+        print("norm check at table 2's bound:")
+        norm_bound(1.0, verbose=True)
+        norm_bound(1.0, model=True, verbose=True)
+        print("length:")
+        for L in (3720, 3736, 3752, 3768):
+            lp, cap = length_bound(1.0, L, verbose=(L == 3752))
+            print("  padded to %d: log2 Pr[does not encode] <= %.1f" % (L, lp))
+        sys.exit(0)
     p0, _ = params(1.15)
     P0 = 2.0 ** p0["nu_w"]
     vz = p0["sigma_w"] ** 2 + p0["tau"] * p0["sigma_t"] ** 2 * 1001

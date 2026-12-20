@@ -83,6 +83,16 @@ deterministic cap: the squares of the unary values floor(|z_i|/P) and |h_i| sum 
 
 chernoff: r_i is symmetric with one peak, so floor(|m + r_i|/P) is largest in law at |m| = |c s|_inf, and its moment generating function there is a finite sum of normal tail differences. h_i = J - J2 plus at most 1 on the wrap event, J = floor((a + e' + P/2)/P), J2 an integer within (|v_i| + 1 + P/2)/P of a/P. shifting a by multiples of P changes nothing, so a ranges over [0, P), cut into 512 buckets. on a bucket J lies between its values at the two ends, so E exp(t |J - J2|) is at most the expectation of the larger of the two, maximised over the bucket and over every J2 that a given bound beta on |v_i| allows. this gives g(beta), a step function bounding the log moment generating function, and constants A, C with g(beta) <= A + C beta^2 on the steps, so the sum over coefficients is at most Nk A + C |v|^2. the wrap event is added as for the norm. coefficients beyond the encoder's range (|z_i| >= 16 P or |h_i| > 31) add 2^-89.3 by a union bound. result: 2^-4.6 at 3480, 2^-50.3 at 3512, 2^-68.8 at 3520, 2^-86.9 at 3528.
 
+## the margin set
+
+`RG_SET=margin python3 -I tailbound.py` runs the same bounds for the margin set (q 536608769, nu_t 15, nu_w 18, table 2's bound, z with 20 low bits and h with 2). the unary part of z is floor(|z_i|/2^20) and of h is floor(|h_i|/4), so the moment generating functions are taken of those, and the threshold on |x|_inf is 26000 since delta is at most 2^14 + 1. 400 of 400 keys met the thresholds at depths 0 and 1000 (`keys 400`) and the identities held on 20 signatures (`check 20`).
+
+      padded to 3720: log2 Pr[does not encode] <= -26.7
+      padded to 3736: log2 Pr[does not encode] <= -60.4
+      padded to 3752: log2 Pr[does not encode] <= -89.3
+
+the norm check fails with chance at most 2^-2493 since the bound is about twice the honest norm. at the committed 3752 bytes the length term is 2^-103.8 and the 2^-89.3 is the union bound on coefficients beyond the encoder's range.
+
 ## what is and is not proved
 
 proved, given the random oracle model for c and a key within the thresholds: the two inequalities above. numeric: their evaluation in double precision, the two one-dimensional integrals behind T by the trapezoid rule, the grid over lam and t (which only costs tightness), and sums over J truncated at 16 P, which drops mass below 1e-30. measured only: how often keys meet the thresholds. model only: the 2^-54.2 line and the other lines marked model.
