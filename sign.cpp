@@ -23,7 +23,11 @@
 #define RG_PARAMS "params.h"
 #endif
 #include RG_PARAMS
+#ifdef RG_LGS2T
+#include "ctgauss/ctgauss.h"
+#else
 #include "cdt.h"
+#endif
 
 #ifdef CTGRIND
 #include <valgrind/memcheck.h>
@@ -209,6 +213,32 @@ static void intt(u64* a)
 
 // ---- gaussians
 
+#ifdef RG_LGS2T
+// Rounded gaussians of variance 2^lg from ctgauss, 16 bytes of the stream an attempt. Whether
+// an attempt is accepted is public, as in ctgauss_from_stream.
+static void gauss_ct(Shake256& g, i64* out, unsigned int lg)
+{
+    for (int i = 0; i < N; i += 2) {
+        for (;;) {
+            unsigned char b[16];
+            int64_t a[2] = {0, 0}, v[2];
+            g.squeeze(b, 16);
+            for (int j = 0; j < 8; j++) {
+                a[0] |= (int64_t)((u64)b[j] << (8 * j));
+                a[1] |= (int64_t)((u64)b[8 + j] << (8 * j));
+            }
+            int ok = ctgauss_pair(a[0], a[1], lg, v);
+            PUBLIC(&ok, sizeof(ok));
+            if (!ok) continue;
+            out[i] = v[0];
+            out[i + 1] = v[1];
+            break;
+        }
+    }
+}
+static void gauss_t(Shake256& g, i64* out) { gauss_ct(g, out, RG_LGS2T); }
+static void gauss_w(Shake256& g, i64* out) { gauss_ct(g, out, RG_LGS2W); }
+#else
 // 1 if a < b
 static inline u64 lt64(u64 a, u64 b) { return ((~a & b) | ((~a | b) & (a - b))) >> 63; }
 
@@ -243,6 +273,7 @@ static void gauss_w(Shake256& g, i64* out)
         out[i] = z;
     }
 }
+#endif
 
 // ---- keys
 
@@ -619,13 +650,13 @@ int main(int argc, char** argv)
         printf(" %d\n", tries);
         return 0;
     }
-    if (mode == "dudect" && (argc == 3 || (argc == 4 && !strcmp(argv[3], "rnd")))) {
+    if (mode == "dudect" && (argc == 3 || ((argc == 4 || argc == 5) && !strcmp(argv[3], "rnd")))) {
         // Welch's t over signing time: one fixed key against a fresh key each time, in random
         // order. With rnd: one key, fixed signing randomness against fresh.
         int n = atoi(argv[2]);
-        bool byrnd = argc == 4;
+        bool byrnd = argc >= 4;
         unsigned char rnd0[32];
-        memset(rnd0, 9, 32);
+        memset(rnd0, argc == 5 ? atoi(argv[4]) : 9, 32); // the fixed randomness, by its fill byte
         static Key fixed;
         std::vector<double> v[2];
         memset(seedA, 1, 16);
@@ -666,6 +697,6 @@ int main(int argc, char** argv)
         printf("fixed n=%zu mean %.1f us, random n=%zu mean %.1f us, t %.2f\n", v[0].size(), m[0], v[1].size(), m[1], t);
         return 0;
     }
-    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n [rnd]\n");
+    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n [rnd [byte]]\n");
     return 2;
 }

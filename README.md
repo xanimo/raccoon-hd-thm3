@@ -30,6 +30,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     tight/               the same two files for the tight set
     proved/              the same for the tight set at the bound and padding tailbound.md proves
     margin/              the same for table 2's bound with room for the estimator's bdd attack
+    pow2/                the margin set with widths ctgauss samples
+    ctgauss/             xanimo/ctgauss at f243bc3: ctgauss.c, ctgauss.h, recip_table.h
     sign.cpp             a signer in integers with constant-time sampling
     cdt.py cdt.h         its 128-bit tables
     test_sign.py         its output against toy.py
@@ -169,6 +171,22 @@ pinned to one core of the same laptop (i5-10300H, a browser running), five runs 
     $ ./sign vec 240 3 1 v.txt f.txt && ./verify v.txt && python3 test_sign.py v.txt f.txt
 
 240 signatures a set at depths 0 to 3 and 8 a set at depths 0 and 1000 verify in `verify.cpp` and `toy.py` and re-encode to the same bytes. over 512000 samples the deviations are 1.0003 and 0.9993 of their targets. under valgrind with the seed, the tweak and the signing randomness marked undefined (`./sign ct`), memcheck reports no branch or index that depends on them, on both sets with gcc 13 at -O2, and reports 2 when the accept bit is left marked. signing takes about 20 ms on the laptop and 6.7 ms on the M2. `./sign dudect 4000` times signing under one fixed key against a fresh key each time in random order, drops the slowest tenth and prints Welch's t: on the idle M2 with clang, three runs a set gave t of -2.56, 1.60 and 1.45 on the first set and -2.96, 3.50 and 1.85 on the tight set, with means within 0.2 percent, under the 4.5 that test takes as a leak. sign wipes its randomness and its copy of the secret on return. clang 18 at -O2 and -O3 on the first, tight and margin sets and gcc at -O3 report nothing under the same valgrind run. division and remainder in the source are by constants or in the public table setup. `wipe_key` zeroes a key's secret, and keygen and tweak wipe their gaussians and their stream. `./sign dudect 4000 rnd` holds the key and times fixed signing randomness against fresh: on the M2 with a node and a VM running (load 4), three runs a set gave t of 0.40, -0.30 and 1.65 on the first set and -1.55, 0.02 and -0.07 on the tight set. with these changes valgrind still reports nothing on the first, tight and margin sets (gcc -O2) and 40/40 signatures verify in both verifiers. not done: the commitment and challenge of a rejected attempt are treated as public, and `tweak` takes ρ as a seed for s' and e' which is this repo's derivation and not the paper's.
+
+## ctgauss
+
+the scheme samples rounded gaussians, `toy.py` rounds python's float gaussian, and `sign.cpp` above replaces that with a discrete gaussian from tables which is a different distribution. `ctgauss` computes the rounded gaussian itself in constant time for σ² a power of two, so `RG_SET=pow2` is the margin set with σt² = 2^12 and σw² = 2^41 in place of table 2's minima 48 and 1438693, and `params.h` then carries `RG_LGS2T` and `RG_LGS2W`, which make `sign.cpp` draw every gaussian from `ctgauss_pair` on 16 bytes of the SHAKE256 stream an attempt.
+
+    $ RG_SET=pow2 python3 toy.py emit 6 pow2/params.h pow2/vectors.txt
+    $ cc -O2 -c ctgauss/ctgauss.c
+    $ g++ -O2 -DRG_PARAMS='"pow2/params.h"' -o sign sign.cpp ctgauss.o
+    $ g++ -O2 -DRG_PARAMS='"pow2/params.h"' -o verify verify.cpp && ./verify pow2/vectors.txt
+    54 vectors, 6 valid, 0 mismatches
+
+`estimate.py` gives key 549 blocks (160 bits), hints 477 (139) and msis 439 (128). the signature is 3698 bytes at the mean with deviation 4.8, padded to 3768, so a spend is 6056 bytes. `RG_SET=pow2 python3 -I tailbound.py` proves the padding fails with chance at most 2^-82.8 and the norm check at most 2^-2491, and its model is the rounded gaussian that ctgauss computes. 40/40 signatures at depths 0 to 3 and 8/8 at depths up to 7000 verify in `verify.cpp` and `toy.py`. over 512000 samples the deviations are 1.0004 and 0.9988 of their targets. valgrind `ct` reports nothing (gcc -O2), with the accept bit of an attempt declared public. signing takes 38 ms with gcc and 28 ms with clang on the laptop and 21 ms on the M2 under load, against 20 and 6.7 for the table sampler.
+
+`./sign dudect 2000 rnd` gives |t| up to 24 on this build: one fixed seed has one fixed number of rejected attempts, and over six fixed seeds the mean ran from 19927 to 20938 us around 20400 for fresh seeds, in both directions. the number of attempts is public in ctgauss and independent of the accepted samples. `dudect 2000` over the key gave t 1.23.
+
+not done: the upstream estimator was not run on this set. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer, and the distance of that formula on 64-bit inputs from a rounded gaussian is not bounded here. binsec was run on ctgauss alone and not on this signer.
 
 ## tail
 

@@ -10,13 +10,15 @@ import sys
 from math import ceil, erfc, exp, log, log1p, pi, sqrt
 
 SET = os.environ.setdefault("RG_SET", "tight")
-assert SET in ("tight", "margin")
+assert SET in ("tight", "margin", "pow2")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from estimate import derive, security  # noqa: E402
 from toy import Scheme, find_q, pick  # noqa: E402
 
 # key thresholds: |s|, kappa_s, |s|_inf, |x|/2^nu_w, kappa_x, |x|_inf with x = e + delta
 TH = dict(s2=55000.0, ks=0.20, sinf=10000, x2=1.38, kx=0.16, xinf=75000 if SET == "tight" else 26000)
+if SET == "pow2":  # sigma_t is 64 where the others have 48
+    TH.update(s2=73400.0, sinf=13400, xinf=28000)
 LN2 = log(2)
 pick()  # sets the encoding constants of the set
 
@@ -25,6 +27,9 @@ def params(f):
     if SET == "margin":  # table 2's bound, no factor
         q = find_q(29, 18)
         return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q), q
+    if SET == "pow2":
+        q = find_q(29, 18)
+        return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q
     q = find_q(29, 20)
     return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q
 
@@ -275,12 +280,12 @@ if __name__ == "__main__":
         keys(int(sys.argv[2]))
         sys.exit(0)
     print("thresholds", TH)
-    if SET == "margin":
+    if SET in ("margin", "pow2"):
         print("norm check at table 2's bound:")
         norm_bound(1.0, verbose=True)
         norm_bound(1.0, model=True, verbose=True)
         print("length:")
-        for L in (3720, 3736, 3752, 3768):
+        for L in (3736, 3752, 3768, 3784):
             lp, cap = length_bound(1.0, L, verbose=(L == 3752))
             print("  padded to %d: log2 Pr[does not encode] <= %.1f" % (L, lp))
         sys.exit(0)

@@ -275,6 +275,12 @@ def pick():
         q = find_q(29, 18)
         Scheme.HK = int(os.environ.get("RG_HK", "2"))
         return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q), q, int(os.environ.get("RG_SIGLEN", "3752"))
+    if os.environ.get("RG_SET") == "pow2":
+        # the margin set with sigma_t^2 = 2^12 and sigma_w^2 = 2^41, the widths ctgauss samples
+        q = find_q(29, 18)
+        Scheme.HK = int(os.environ.get("RG_HK", "2"))
+        return (derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q,
+                int(os.environ.get("RG_SIGLEN", "3768")))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 
@@ -290,6 +296,9 @@ def emit(S, rng, n, hpath, vpath):
                         ("B2SQ", S.b2sq), ("ZK", S.ZK), ("HK", S.HK), ("ZMAX", S.ZMAX), ("HMAX", S.HMAX),
                         ("KEYLEN", keylen), ("SIGLEN", SIGLEN), ("WEIGHT", WEIGHT)):
             f.write("#define RG_%s %dULL\n" % (name, v))
+        lg = [2 * log2(S.p[nm]) for nm in ("sigma_t", "sigma_w")]
+        if all(abs(x - round(x)) < 1e-9 for x in lg):  # log2 of sigma^2, when both are integers
+            f.write("#define RG_LGS2T %dU\n#define RG_LGS2W %dU\n" % (round(lg[0]), round(lg[1])))
     t0, s0 = S.keygen()
     out = []
     for i in range(n):
