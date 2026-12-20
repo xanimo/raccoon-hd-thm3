@@ -49,12 +49,13 @@ noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W
 
 theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
-    (ρs : ℕ → Rho) (cs : ℕ → L × M) (N' : ℕ) (G : (M × Msg) × (W ⊕ Fin N') → Ch)
+    (ρs : ℕ → Rho) {Coin : Type} (γ : Coin → L × M) (cs : ℕ → Coin) (N' : ℕ)
+    (G : (M × Msg) × (W ⊕ Fin N') → Ch)
     (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (n j n' : ℕ) (ML Ml' : List Msg) :
-    (runReal (progSys (fun μ => (t, μ)) (fun c : L × M => rnd (A c.1 + c.2))
-        (baseSg ch A p rt rnd t s) N' cs) G
+    (runReal (progSys (fun μ => (t, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
+        (fun c => baseSg ch A p rt rnd t s (γ c)) N' cs) G
         ((toSA A p rt rnd enc t ρ0 pk s' ρs a n ML).lift N') n' j Ml').1
-      = runSim (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs)
+      = runSim (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs fun i => γ (cs i))
           (fun x => G ((x.1, x.2.1), .inl x.2.2)) a n j ML := by
   induction a generalizing n j n' ML Ml' with
   | done o => rfl
@@ -154,22 +155,23 @@ end counting
 theorem link_count {Ω : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
     (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : Ω → M) (s : Ω → L) (ρ0 : Rho) (pk : Ω → Rho → M)
-    (s' : Ω → Rho → L) (ρs : Ω → ℕ → Rho) (cs : Ω → ℕ → L × M) (N' : ℕ)
+    (s' : Ω → Rho → L) (ρs : Ω → ℕ → Rho) {Coin : Type} (γ : Coin → L × M)
+    (cs : Ω → ℕ → Coin) (N' : ℕ)
     (a : Ω → Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
     (P : (M × Msg × W → Ch) → Ω → Out × ℕ × List Msg → Prop) :
     Fintype.card {y : ((M × Msg) × (W ⊕ Fin N') → Ch) × Ω //
         P (fun x => y.1 ((x.1, x.2.1), .inl x.2.2)) y.2
-          (runReal (progSys (fun μ => (t y.2, μ)) (fun c : L × M => rnd (A c.1 + c.2))
-            (baseSg ch A p rt rnd (t y.2) (s y.2)) N' (cs y.2)) y.1
+          (runReal (progSys (fun μ => (t y.2, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
+            (fun c => baseSg ch A p rt rnd (t y.2) (s y.2) (γ c)) N' (cs y.2)) y.1
             ((toSA A p rt rnd enc (t y.2) ρ0 (pk y.2) (s' y.2) (ρs y.2) (a y.2) 0 []).lift N')
             0 0 []).1}
       = Fintype.card {y : (M × Msg × W → Ch) × Ω //
           P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
-            (ρs y.2) (cs y.2)) y.1 (a y.2) 0 0 [])}
+            (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) 0 0 [])}
         * Fintype.card ((M × Msg) × Fin N' → Ch) := by
   have h := inl_count N' (fun y : (M × Msg × W → Ch) × Ω =>
     P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
-      (ρs y.2) (cs y.2)) y.1 (a y.2) 0 0 []))
+      (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) 0 0 []))
   refine Eq.trans ?_ h
   refine Fintype.card_congr (Equiv.subtypeEquivRight fun y => ?_)
   rw [toSA_run]
