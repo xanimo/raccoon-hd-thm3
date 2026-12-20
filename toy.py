@@ -258,13 +258,18 @@ def entropy(xs):
 SIGLEN = 3600
 
 
+# Sigop weight by the rule of DIP-12: verification costs what ML-DSA-87 costs, see the readme.
+WEIGHT = 8
+
+
 def pick():
     """The candidate of RG_SET: table 2's verifier bound by default, or `tight` for 1.15 times
     the root mean square honest norm. Returns the parameters, q and the padded signature size."""
     if os.environ.get("RG_SET") == "tight":
         q = find_q(29, 20)
         Scheme.HK = int(os.environ.get("RG_HK", "0"))
-        return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=1.15), q, int(os.environ.get("RG_SIGLEN", "3480"))
+        f = float(os.environ.get("RG_TIGHT", "1.15"))
+        return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q, int(os.environ.get("RG_SIGLEN", "3480"))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 
@@ -278,7 +283,7 @@ def emit(S, rng, n, hpath, vpath):
                         ("IPSI", pow(R.psi, q - 2, q)), ("NINV", pow(S.N, q - 2, q)), ("NU_T", S.nt),
                         ("NU_W", S.nw), ("TAU", S.tau), ("QT", S.qt), ("QW", S.qw), ("QTBITS", (S.qt - 1).bit_length()),
                         ("B2SQ", S.b2sq), ("ZK", S.ZK), ("HK", S.HK), ("ZMAX", S.ZMAX), ("HMAX", S.HMAX),
-                        ("KEYLEN", keylen), ("SIGLEN", SIGLEN)):
+                        ("KEYLEN", keylen), ("SIGLEN", SIGLEN), ("WEIGHT", WEIGHT)):
             f.write("#define RG_%s %dULL\n" % (name, v))
     t0, s0 = S.keygen()
     out = []

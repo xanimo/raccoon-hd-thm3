@@ -19,3 +19,4 @@
 #define RG_HMAX 31ULL
 #define RG_KEYLEN 1968ULL
 #define RG_SIGLEN 3480ULL
+#define RG_WEIGHT 8ULL
