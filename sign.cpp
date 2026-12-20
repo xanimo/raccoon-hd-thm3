@@ -15,6 +15,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <cmath>
+#include <algorithm>
 #include <vector>
 
 #ifndef RG_PARAMS
@@ -381,6 +383,13 @@ static inline void measure(i64 x, int k, u64 top, u64& bits, u64& over)
 }
 
 /** Signs the 32-byte mu. rnd is the signer's randomness. Returns the number of attempts. */
+// Volatile so the store is not removed as dead.
+static void wipe(void* p, size_t n)
+{
+    volatile unsigned char* v = (volatile unsigned char*)p;
+    while (n--) *v++ = 0;
+}
+
 static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[32],
                 unsigned char sig[RG_SIGLEN], u64* normsq)
 {
@@ -475,6 +484,11 @@ static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[3
                 w.bit(0);
             }
         }
+        wipe(r, sizeof(r));
+        wipe(e2, sizeof(e2));
+        wipe(S, sizeof(S));
+        wipe(T, sizeof(T));
+        wipe(&g, sizeof(g));
         return (int)ctr + 1;
     }
 }
@@ -596,6 +610,46 @@ int main(int argc, char** argv)
         printf(" %d\n", tries);
         return 0;
     }
-    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct\n");
+    if (mode == "dudect" && argc == 3) {
+        // Welch's t over signing time: one fixed key against a fresh key each time, in random order
+        int n = atoi(argv[2]);
+        static Key fixed;
+        std::vector<double> v[2];
+        memset(seedA, 1, 16);
+        memset(seed, 2, 32);
+        memset(mu, 5, 32);
+        keygen(fixed, seedA, seed, 32);
+        for (int i = 0; i < n; i++) {
+            unsigned char cls;
+            entropy(&cls, 1);
+            cls &= 1;
+            entropy(rnd, 32);
+            if (cls) {
+                entropy(seed, 32);
+                keygen(cur, seedA, seed, 32);
+            }
+            const Key& k = cls ? cur : fixed;
+            auto t0 = std::chrono::steady_clock::now();
+            int tries = sign(k, mu, rnd, sigb, NULL);
+            auto t1 = std::chrono::steady_clock::now();
+            if (tries == 1) v[cls].push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+        }
+        // drop the slowest tenth of each class, which is the scheduler's
+        double m[2], var[2];
+        for (int c = 0; c < 2; c++) {
+            std::sort(v[c].begin(), v[c].end());
+            v[c].resize(v[c].size() * 9 / 10);
+            m[c] = 0;
+            for (double x : v[c]) m[c] += x;
+            m[c] /= v[c].size();
+            var[c] = 0;
+            for (double x : v[c]) var[c] += (x - m[c]) * (x - m[c]);
+            var[c] /= v[c].size() - 1;
+        }
+        double t = (m[0] - m[1]) / sqrt(var[0] / v[0].size() + var[1] / v[1].size());
+        printf("fixed n=%zu mean %.1f us, random n=%zu mean %.1f us, t %.2f\n", v[0].size(), m[0], v[1].size(), m[1], t);
+        return 0;
+    }
+    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n\n");
     return 2;
 }
