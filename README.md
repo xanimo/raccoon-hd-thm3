@@ -15,6 +15,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     End.lean             the same in Z_q[x]/(x^N+1), giving the short vector
     Weak.lean            the reduction for any tweak distribution, key map and tweak size
     Msis.lean            the short vector as SelfTargetMSIS, two forks as MSIS, forking counted
+    Fork.lean            forking for an algorithm that only asks the hash, and a fork as MSIS
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -63,7 +64,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
     Pr[real game won] ≤ Pr[short vector] + Pr[an issued tweak is larger than bs or be] + (Q_H + 2(Q_ρ+1))·m·Q_ρ/|S|
 
-`big_runs` bounds the middle term by Q_ρ·D/|Ω'| when each tweak is large for at most D of the ω'. `Msis.lean`: `rverify_iff_stmsis` restates the short vector as a SelfTargetMSIS solution for [A | I | −t], `fork_msis` turns two of them with one commitment and different challenges into a nonzero (z, u, c) with A·z + u − c·t = 0 within twice the bound, and `fork_one` and `fork_family` count the forking lemma. not in lean: the gaussian tail behind D, and the split of a `Game.Adv` run into the prefix and suffix the forking count takes, so the forking count stands beside the reduction and is not composed with it.
+`big_runs` bounds the middle term by Q_ρ·D/|Ω'| when each tweak is large for at most D of the ω'. `Msis.lean`: `rverify_iff_stmsis` restates the short vector as a SelfTargetMSIS solution for [A | I | −t], `fork_msis` turns two of them with one commitment and different challenges into a nonzero (z, u, c) with A·z + u − c·t = 0 within twice the bound, and `fork_one` and `fork_family` count the forking lemma. `Fork.lean` has an algorithm that only asks the hash as a tree `HA`, with the i-th query answered by the i-th of q uniform answers. `fork_index`: with acc the runs that win at some query and the answer at that query redrawn, frk ≥ acc·(acc/q − 1/|C|), counted. `fork_pair_msis`: a forking pair asked the same query there (`HA.query_prefix`), so its two outputs share the commitment and `fork_msis` applies, for challenges that the answers map to injectively. not in lean: the gaussian tail behind D, the base proof's step from the game with a signer to an `HA` (simulating signatures by programming the oracle), and the move from an oracle that is a function to one that is a list of answers.
 
 ## the bound
 
