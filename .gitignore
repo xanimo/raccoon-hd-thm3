@@ -1,3 +1,6 @@
 .lake/
 verify
 __pycache__/
+sign
+sign_t
+verify_t
