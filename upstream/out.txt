@@ -1,0 +1,45 @@
+== paper my blocks [491, 440, 441]
+-- lwe key sigma 48.0
+bkw                  :: rop: ≈2^408.4, m: ≈2^394.2, mem: ≈2^395.2, b: 13, t1: 7, t2: 38, ℓ: 12, #cod: 890, #top: 0, #test: 43, tag: coded-bkw
+usvp                 :: rop: ≈2^169.0, red: ≈2^169.0, δ: 1.003448, β: 491, d: 2284, tag: usvp
+bdd                  :: rop: ≈2^166.6, red: ≈2^166.2, svp: ≈2^164.6, β: 481, η: 513, d: 2301, tag: bdd
+dual                 :: rop: ≈2^173.4, mem: ≈2^113.8, m: 1280, β: 503, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^177.8, red: ≈2^177.5, guess: ≈2^175.3, β: 519, p: 136, ζ: 0, t: 20, β': 519, N: ≈2^107.6, m: 1024
+-- lwe hint sigma 24.0
+bkw                  :: rop: ≈2^378.2, m: ≈2^364.1, mem: ≈2^365.1, b: 12, t1: 0, t2: 41, ℓ: 11, #cod: 975, #top: 0, #test: 50, tag: coded-bkw
+usvp                 :: rop: ≈2^154.8, red: ≈2^154.8, δ: 1.003726, β: 440, d: 2264, tag: usvp
+bdd                  :: rop: ≈2^152.7, red: ≈2^152.4, svp: ≈2^150.4, β: 431, η: 462, d: 2300, tag: bdd
+dual                 :: rop: ≈2^158.3, mem: ≈2^103.0, m: 1280, β: 449, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^160.6, red: ≈2^160.5, guess: ≈2^156.9, β: 457, p: 79, ζ: 0, t: 20, β': 462, N: ≈2^94.1, m: 1024
+-- sis bound 443297420.6608243
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
+== tight my blocks [523, 467, 440]
+-- lwe key sigma 48.0
+bkw                  :: rop: ≈2^424.1, m: ≈2^410.1, mem: ≈2^411.1, b: 14, t1: 1, t2: 38, ℓ: 13, #cod: 963, #top: 0, #test: 48, tag: coded-bkw
+usvp                 :: rop: ≈2^177.9, red: ≈2^177.9, δ: 1.003296, β: 523, d: 2288, tag: usvp
+bdd                  :: rop: ≈2^175.4, red: ≈2^174.8, svp: ≈2^173.8, β: 512, η: 546, d: 2301, tag: bdd
+dual                 :: rop: ≈2^182.5, mem: ≈2^120.3, m: 1280, β: 536, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^186.9, red: ≈2^186.7, guess: ≈2^183.7, β: 552, p: 179, ζ: 0, t: 20, β': 550, N: ≈2^113.5, m: 1024
+-- lwe hint sigma 24.0
+bkw                  :: rop: ≈2^395.1, m: ≈2^381.1, mem: ≈2^382.1, b: 13, t1: 0, t2: 38, ℓ: 12, #cod: 974, #top: 0, #test: 52, tag: coded-bkw
+usvp                 :: rop: ≈2^162.1, red: ≈2^162.1, δ: 1.003578, β: 466, d: 2304, tag: usvp
+bdd                  :: rop: ≈2^160.1, red: ≈2^159.6, svp: ≈2^158.2, β: 457, η: 490, d: 2303, tag: bdd
+dual                 :: rop: ≈2^166.1, mem: ≈2^108.5, m: 1280, β: 477, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^168.0, red: ≈2^167.8, guess: ≈2^164.9, β: 484, p: 103, ζ: 0, t: 20, β': 486, N: ≈2^99.9, m: 1024
+-- sis bound 314825707.68702006
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
+== proved my blocks [523, 467, 438]
+-- lwe key sigma 48.0
+bkw                  :: rop: ≈2^424.1, m: ≈2^410.1, mem: ≈2^411.1, b: 14, t1: 1, t2: 38, ℓ: 13, #cod: 963, #top: 0, #test: 48, tag: coded-bkw
+usvp                 :: rop: ≈2^177.9, red: ≈2^177.9, δ: 1.003296, β: 523, d: 2288, tag: usvp
+bdd                  :: rop: ≈2^175.4, red: ≈2^174.8, svp: ≈2^173.8, β: 512, η: 546, d: 2301, tag: bdd
+dual                 :: rop: ≈2^182.5, mem: ≈2^120.3, m: 1280, β: 536, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^186.9, red: ≈2^186.7, guess: ≈2^183.7, β: 552, p: 179, ζ: 0, t: 20, β': 550, N: ≈2^113.5, m: 1024
+-- lwe hint sigma 24.0
+bkw                  :: rop: ≈2^395.1, m: ≈2^381.1, mem: ≈2^382.1, b: 13, t1: 0, t2: 38, ℓ: 12, #cod: 974, #top: 0, #test: 52, tag: coded-bkw
+usvp                 :: rop: ≈2^162.1, red: ≈2^162.1, δ: 1.003578, β: 466, d: 2304, tag: usvp
+bdd                  :: rop: ≈2^160.1, red: ≈2^159.6, svp: ≈2^158.2, β: 457, η: 490, d: 2303, tag: bdd
+dual                 :: rop: ≈2^166.1, mem: ≈2^108.5, m: 1280, β: 477, d: 2304, ↻: 1, tag: dual
+dual_hybrid          :: rop: ≈2^168.0, red: ≈2^167.8, guess: ≈2^164.9, β: 484, p: 103, ζ: 0, t: 20, β': 486, N: ≈2^99.9, m: 1024
+-- sis bound 328179983.0144581
+lattice  :: rop: ≈2^154.2, red: ≈2^154.2, δ: 1.003744, β: 437, d: 2560, tag: euclidean
