@@ -299,6 +299,13 @@ static void identifier(Key& k)
     h.squeeze(k.tr, 32);
 }
 
+// Volatile so the store is not removed as dead.
+static void wipe(void* p, size_t n)
+{
+    volatile unsigned char* v = (volatile unsigned char*)p;
+    while (n--) *v++ = 0;
+}
+
 // t += A s2 + e2 and s += s2, with s2 and e2 from the stream g. Keygen is this from zero.
 static void add_key(Key& k, Shake256& g)
 {
@@ -314,7 +321,13 @@ static void add_key(Key& k, Shake256& g)
         for (int n = 0; n < N; n++) k.s[j][n] += s2[j][n];
     PUBLIC(k.t, sizeof(k.t));
     identifier(k);
+    wipe(s2, sizeof(s2));
+    wipe(e2, sizeof(e2));
+    wipe(as, sizeof(as));
 }
+
+/** Zeroes the secret of a key that is no longer needed. */
+static void wipe_key(Key& k) { wipe(k.s, sizeof(k.s)); }
 
 static void keygen(Key& k, const unsigned char seedA[16], const unsigned char* seed, size_t n)
 {
@@ -328,6 +341,7 @@ static void keygen(Key& k, const unsigned char seedA[16], const unsigned char* s
     g.absorb(seed, n);
     g.absorb(&d, 1);
     add_key(k, g);
+    wipe(&g, sizeof(g));
 }
 
 static void tweak(Key& k, const unsigned char* rho, size_t n)
@@ -337,6 +351,7 @@ static void tweak(Key& k, const unsigned char* rho, size_t n)
     g.absorb(rho, n);
     g.absorb(&d, 1);
     add_key(k, g);
+    wipe(&g, sizeof(g));
 }
 
 struct BitW {
@@ -383,13 +398,6 @@ static inline void measure(i64 x, int k, u64 top, u64& bits, u64& over)
 }
 
 /** Signs the 32-byte mu. rnd is the signer's randomness. Returns the number of attempts. */
-// Volatile so the store is not removed as dead.
-static void wipe(void* p, size_t n)
-{
-    volatile unsigned char* v = (volatile unsigned char*)p;
-    while (n--) *v++ = 0;
-}
-
 static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[32],
                 unsigned char sig[RG_SIGLEN], u64* normsq)
 {
@@ -606,13 +614,18 @@ int main(int argc, char** argv)
         tweak(base_key, rho, 32);
         int tries = sign(base_key, mu, rnd, sigb, NULL);
         enc_key(base_key, keyb);
+        wipe_key(base_key);
         hex(stdout, sigb, 32);
         printf(" %d\n", tries);
         return 0;
     }
-    if (mode == "dudect" && argc == 3) {
-        // Welch's t over signing time: one fixed key against a fresh key each time, in random order
+    if (mode == "dudect" && (argc == 3 || (argc == 4 && !strcmp(argv[3], "rnd")))) {
+        // Welch's t over signing time: one fixed key against a fresh key each time, in random
+        // order. With rnd: one key, fixed signing randomness against fresh.
         int n = atoi(argv[2]);
+        bool byrnd = argc == 4;
+        unsigned char rnd0[32];
+        memset(rnd0, 9, 32);
         static Key fixed;
         std::vector<double> v[2];
         memset(seedA, 1, 16);
@@ -624,11 +637,12 @@ int main(int argc, char** argv)
             entropy(&cls, 1);
             cls &= 1;
             entropy(rnd, 32);
-            if (cls) {
+            if (byrnd && !cls) memcpy(rnd, rnd0, 32);
+            if (cls && !byrnd) {
                 entropy(seed, 32);
                 keygen(cur, seedA, seed, 32);
             }
-            const Key& k = cls ? cur : fixed;
+            const Key& k = cls && !byrnd ? cur : fixed;
             auto t0 = std::chrono::steady_clock::now();
             int tries = sign(k, mu, rnd, sigb, NULL);
             auto t1 = std::chrono::steady_clock::now();
@@ -647,9 +661,11 @@ int main(int argc, char** argv)
             var[c] /= v[c].size() - 1;
         }
         double t = (m[0] - m[1]) / sqrt(var[0] / v[0].size() + var[1] / v[1].size());
+        wipe_key(fixed);
+        wipe_key(cur);
         printf("fixed n=%zu mean %.1f us, random n=%zu mean %.1f us, t %.2f\n", v[0].size(), m[0], v[1].size(), m[1], t);
         return 0;
     }
-    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n\n");
+    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n [rnd]\n");
     return 2;
 }
