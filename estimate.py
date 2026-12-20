@@ -132,6 +132,11 @@ def show(name, p):
     print("  on chain: key %d + signature %d = %d bytes" % (p["key"], p["sig"], p["spend"]))
 
 
+# Blocks the lattice estimator's bdd attack takes off the usvp estimate at these sizes: it gave
+# 9 to 11 on the three sets in upstream/out.txt.
+BDD = 10
+
+
 def search(Q, n, target, lam=128, tight=None):
     best = []
     for N in (256, 512):
@@ -141,7 +146,7 @@ def search(Q, n, target, lam=128, tight=None):
                     # one representative q per size: 2^qbits + 1 has remainder 1 at every nu
                     q = 2 ** qbits + 1
                     base = derive(N, k, l, qbits, 4, 4, Q, n, lam, q=q)
-                    if lwe_block(N * l, N * k, q, base["sigma"]) * .292 < target:
+                    if (lwe_block(N * l, N * k, q, base["sigma"]) - BDD) * .292 < target:
                         continue
                     for nu_w in range(4, qbits - 2):
                         for nu_t in range(1, qbits - 2):

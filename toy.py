@@ -270,6 +270,11 @@ def pick():
         Scheme.HK = int(os.environ.get("RG_HK", "0"))
         f = float(os.environ.get("RG_TIGHT", "1.15"))
         return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q, int(os.environ.get("RG_SIGLEN", "3480"))
+    if os.environ.get("RG_SET") == "margin":
+        # table 2's bound again, with the hint estimate ten blocks up for the estimator's bdd attack
+        q = find_q(29, 18)
+        Scheme.HK = int(os.environ.get("RG_HK", "2"))
+        return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q), q, int(os.environ.get("RG_SIGLEN", "3752"))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 
