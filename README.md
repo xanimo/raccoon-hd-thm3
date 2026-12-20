@@ -18,6 +18,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Fork.lean            forking for an algorithm that only asks the hash, and a fork as MSIS
     Lazy.lean            a function oracle against a list of answers, for that algorithm
     Prog.lean            programming the oracle for the base signer
+    Comp.lean            the programmed game as a hash-only algorithm
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -71,7 +72,7 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 
     Pr[real game won] ≤ Pr[won with the signer's challenges drawn at dummy points] + q·N·m/|Coin|
 
-not in lean: the gaussian tail behind D, and the two hops after programming that rest on assumptions, which are answering signatures without the secret (Hint-MLWE) and a uniform key (MLWE). after those the adversary and signer together are an `HA` and `Fork.lean` applies. that composition is not built.
+not in lean: the gaussian tail behind D, and the two hops after programming that rest on assumptions, which are answering signatures without the secret (Hint-MLWE) and a uniform key (MLWE). `comp_count` in `Comp.lean` joins the programmed game to `Fork.lean`: for fixed coins the adversary and the programmed signer are one `HA` over the widened oracle, `HA.memo` answers a repeated query from a table so no point is asked twice, and by `lazy_count` the run over a uniform oracle has the law of that algorithm's output on q + N uniform answers. it counts a property of the run's end only, so a win that reads the oracle at the forgery's point needs that point asked before stopping. the two assumption hops are not stated as games, and no single theorem carries the bound from the hd game to msis.
 
 ## the bound
 
