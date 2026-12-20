@@ -135,7 +135,13 @@ using that G ↦ G∘φ⁻¹ is a bijection of oracles when φ is injective. the
 
 for tweaks uniform on a finite set Rho and independent of the keys and coins, and a key map that is injective. `raccoon_reduction` in `End.lean` composes it with `raccoon_residual` and `fresh` over Z_q[x]/(x^N+1): the win on the right becomes ⟨μ, ρ⟩ not asked of the base signer and (z', u) for the base key and base oracle within the bound of "paying for the rounding once", with ‖s'‖ and ‖e'‖ replaced by bounds bs and be on every tweak.
 
-between that statement and the advantage line above: lean has 1/|Rho| where the line has 2^(−H∞), no collision term since it takes the key map injective, and fixed bounds on s' and e' where they are gaussian. each is a stronger hypothesis than the scheme gives and none is proved from the scheme. the step from the residual to SelfTargetMSIS is the base proof's and is not in lean.
+`raccoon_reduction_weak` in `Weak.lean` drops the three hypotheses. tweaks are g of uniform seeds in a finite S, m bounds the seeds whose tweak gives one key (so m/|S| ≥ 2^(−H∞) of the key, and it also covers two tweaks with one key), and nothing bounds s' and e':
+
+    Pr[real game won] ≤ Pr[short vector] + Pr[an issued tweak has ‖s'‖ > bs or ‖e'‖ > be] + (Q_H + 2(Q_ρ+1))·m·Q_ρ/|S|
+
+`big_runs` bounds the middle term by Q_ρ·D/|Ω'| when each tweak is large for at most D of the keys and coins. the gaussian tail that gives D is not in lean. the collision term is twice the note's since lean counts the colliding runs once in the game hop and once in the conversion.
+
+`Msis.lean` has the step after the residual. `rverify_iff_stmsis`: the short vector is a SelfTargetMSIS solution for [A | I | −t]. `fork_msis`: two solutions with one commitment and different challenges give (z, u, c) with A·z + u − c·t = 0, c ≠ 0 and ‖(z, u)‖ within twice the bound. `fork_one` and `fork_family`: the forking lemma as a count over prefix, answer and suffix, which is frk ≥ acc·(acc/Q_H − 1/|C|) over the Q_H places a fork can be. not in lean: building that prefix and suffix from `Game.Adv`, so the forking count is not composed with `raccoon_reduction_weak`, and MSIS for [A | I | −t] with t a key is the base proof's assumption.
 
 ## what this does not settle
 

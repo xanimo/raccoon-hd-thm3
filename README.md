@@ -13,12 +13,20 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Bad.lean             the bad runs are hits of an adaptive guesser, and their count
     Win.lean             the reduction's win converts to a base forgery, over any module
     End.lean             the same in Z_q[x]/(x^N+1), giving the short vector
+    Weak.lean            the reduction for any tweak distribution, key map and tweak size
+    Msis.lean            the short vector as SelfTargetMSIS, two forks as MSIS, forking counted
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
     verify.cpp           a verifier from bytes, checked against toy.py's vectors
     params.h vectors.txt written by `toy.py emit`
     tight/               the same two files for the tight set
+    proved/              the same for the tight set at the bound and padding tailbound.md proves
+    sign.cpp             a signer in integers with constant-time sampling
+    cdt.py cdt.h         its 128-bit tables
+    test_sign.py         its output against toy.py
+    tailbound.md         the chance an honest signature fails the norm check or the padding
+    tailbound.py         the numbers in it
     bench.cpp            the node's verifiers against ecdsa, for the comparison below
     tail.py              norm and length of honest signatures at depth 1000
 
@@ -47,6 +55,14 @@ lean 4.37.0 and mathlib `stable`, pinned in `lean-toolchain` and `lake-manifest.
 ## what is not
 
 `Count.lean` proves the counts behind the two bad events for uniform tuples: `birthday` (not injective, at most C(n,2)/|α|), `guess` (one coordinate in a set fixed beforehand, at most |S|/|α|) and `adaptive_guess` (a guesser that is shown each value before it names more, and names q elements along any path, hits one of the m values still to come on at most q·m/|α| of them). they are not joined to `Game.lean`: mapping its adversary and `bad` onto a `Guesser`, with the signer's answers and the oracle in the view, is by hand in the note, and the tweaks are taken uniform where the note needs only min-entropy. `Joined.lean` builds the game's `Sys` from `sign`, `conv` and `redirect` of `Thm3.lean`, with a query at the base key carrying an identity tweak ρ0, and proves `scheme_until_bad`: real wins ≤ reduction wins + bad runs + runs where two of the first N tweaks, or one of them and ρ0, give one key. the redirection is injective at every step (`scheme_redirect_injective`) and the signers agree outside the last set by `sign_sim_redirect`. `scheme_bad_query` says a run is bad only through a hash query at a key that a tweak not yet issued gives. `Bad.lean` turns the adversary, with the oracle, keys and coins fixed, into a `Guesser` of tweaks (`toG`), proves a bad run is a hit (`bad_hit`) and counts them with `adaptive_guess`: `bad_count` says an adversary that asks the hash q times and for at most N tweaks is bad on at most q·N/|Rho| of the N-tuples of uniform tweaks, when no two tweaks give one key. `scheme_real_le` sums it into the inequality: with the N tweaks uniform and independent of the keys and coins, the encoding injective, ρ0 giving the base key and no two tweaks giving one key, Pr[real wins] ≤ Pr[reduction wins] + q·N/|Rho|, stated as counts. `win_transfers` and `raccoon_win_residual` say what a win of the reduction is worth: a forgery that verifies in the reduction's transcript under a key an issued tweak gives converts to one for the base key and base oracle on ⟨μ, ρ⟩, and in Z_q[x]/(x^N+1) to z' and a residual within the bound of `raccoon_residual`. `raccoon_reduction` in `End.lean` is the two composed into one statement over Z_q[x]/(x^N+1): the adversary outputs (μ, ρ, σ) and wins if ρ was issued, μ was not signed and σ verifies under the key ρ gives, and the runs it wins number at most the runs in which the reduction holds ⟨μ, ρ⟩ not asked of the base signer and a σ' passing `rverify` for the base key and base oracle within B + τ·bs + τ·be + (τ·(2^(νt−1) + q mod 2^νt) + 2^(νw−1) + 2·(q mod 2^νw))·√(kN), plus q_h·n/|Rho| of all runs. the oracle's range is a finite type of challenges that are sums of τ signed monomials. it takes the tweaks uniform over a finite set and independent of the keys and coins, the key map injective, and bounds bs and be on every tweak's secret and error, where the scheme's keys come from a hash, its secrets are gaussian and the note needs only min-entropy. freshness is of the message alone, as in the game of `Game.lean`. the base proof's own steps, from the relation to SelfTargetMSIS and MSIS, are not here. nobody else has read any of it.
+
+## without the three assumptions
+
+`raccoon_reduction_weak` in `Weak.lean` is `raccoon_reduction` with tweaks g of uniform seeds in S, a bound m on the seeds whose tweak gives one key in place of an injective key map, and no bound on the tweaks' secrets and errors:
+
+    Pr[real game won] ≤ Pr[short vector] + Pr[an issued tweak is larger than bs or be] + (Q_H + 2(Q_ρ+1))·m·Q_ρ/|S|
+
+`big_runs` bounds the middle term by Q_ρ·D/|Ω'| when each tweak is large for at most D of the ω'. `Msis.lean`: `rverify_iff_stmsis` restates the short vector as a SelfTargetMSIS solution for [A | I | −t], `fork_msis` turns two of them with one commitment and different challenges into a nonzero (z, u, c) with A·z + u − c·t = 0 within twice the bound, and `fork_one` and `fork_family` count the forking lemma. not in lean: the gaussian tail behind D, and the split of a `Game.Adv` run into the prefix and suffix the forking count takes, so the forking count stands beside the reduction and is not composed with it.
 
 ## the bound
 
@@ -123,6 +139,28 @@ timing. on an idle Apple M2 with clang -O2, a verification takes 150 us (five ru
 
 on the x86 laptop the weights were set on, with tests of another build running beside it, three runs gave ecdsa 46 to 59 us, ML-DSA-44 2.1 to 2.7 times, ML-DSA-87 5.7 to 7.3, SLH-DSA 12.8 to 17.0, SHRINCS 9.6 to 13.0 and raccoon-g 284 to 313 us, which is 4.8 to 6.8 times. DIP-12's weights for those four are 3, 8, 20 and 16. raccoon-g costs what ML-DSA-87 costs on x86 and a little more on arm64, so the same rule gives it 8. the x86 runs were not on an idle machine.
 
+pinned to one core of the same laptop (i5-10300H, a browser running), five runs gave ecdsa 45.1 to 49.7 us, ML-DSA-87 6.2 to 7.0 times, raccoon-g 311 to 349 us which is 6.4 to 7.4 times, and the tight set 301 to 336 us which is 6.3 to 7.1 times. `toy.py emit` writes the weight as `RG_WEIGHT 8`.
+
+## signer
+
+`sign.cpp` makes keys from a seed, adds a tweak and signs, in integers, with randomness from SHAKE256. σt 48 is a 630-entry table scanned in full with 128-bit comparisons. σw 1438693.4 is the chain z ← 13z + y run four times over a 659-entry table at σ0 50.2234, whose variance is σw² to 40 digits, with smoothing ε 2^-211 a step. reductions are branch-free and the binary has no div instruction.
+
+    $ python3 cdt.py > cdt.h
+    $ g++ -O2 -o sign sign.cpp && g++ -O2 -o verify verify.cpp
+    $ ./sign vec 240 3 1 v.txt f.txt && ./verify v.txt && python3 test_sign.py v.txt f.txt
+
+240 signatures a set at depths 0 to 3 and 8 a set at depths 0 and 1000 verify in `verify.cpp` and `toy.py` and re-encode to the same bytes. over 512000 samples the deviations are 1.0003 and 0.9993 of their targets. under valgrind with the seed, the tweak and the signing randomness marked undefined (`./sign ct`), memcheck reports no branch or index that depends on them, on both sets with gcc 13 at -O2, and reports 2 when the accept bit is left marked. signing takes about 20 ms on the laptop and 6.7 ms on the M2. not done: the clang build was not run under valgrind, no statistical timing test was run, buffers holding secrets are not wiped, the commitment and challenge of a rejected attempt are treated as public, and `tweak` takes ρ as a seed for s' and e' which is this repo's derivation and not the paper's.
+
+## tail
+
+`tailbound.md` bounds the chance that an honest signature of the tight set fails the norm check or the padding, over the signing coins, for a key within six thresholds that 400 of 400 keys met at depths 0 and 1000. at the tight set's 1.15 and 3480 bytes the proof gives 2^-9.7 and 2^-4.6. at 1.244 and 3520 bytes it gives 2^-64 and 2^-68.8, the spend is 5488 bytes, and `estimate.py` puts msis at 128 bits against 129. `proved/` holds that set:
+
+    $ RG_SET=tight RG_TIGHT=1.244 RG_SIGLEN=3520 python3 toy.py emit 6 proved/params.h proved/vectors.txt
+    $ g++ -O2 -DRG_PARAMS='"proved/params.h"' -o verify verify.cpp && ./verify proved/vectors.txt
+    54 vectors, 6 valid, 0 mismatches
+
+a failed check costs the signer a retry. if the rounding error of A·r − c·x is taken uniform, which is a model and not proved, 1.15 gives 2^-54. any signature that passes the norm check encodes in 3613 bytes.
+
 `toy.py 22 10 100` gives 22/22 at depths 0 to 1000. the residual line evaluates both sides of `raccoon_residual` on each signature made under a rerandomized key. the largest norm is 0.40 of B2,z, so table 2's bound for the verifier is loose here and a tighter one would lower B_MSIS. `verifyK_iff` in Thm3.lean says a verifier given the rounded key and an identifier of the full key is `verify` with the hash keyed by the identifier.
 
-the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random and is not constant time. the verifier is not in the node. no weight is set.
+the ml-dsa-44 line is calibration: its specification gives block 423. not done: the lattice estimator was not run, and there is no dual or hybrid attack here. the search uses q = 2^b + 1 as a stand-in, and only the 2^20 candidate has been redone with a prime. σt is table 2's minimum where the reference code takes 2^7. B_H-MLWE is table 2's formula as printed. the cap counts every signature under one base key, across all keys derived from it. the toy signer uses floating-point gaussians and python's random and is not constant time, `sign.cpp` below is the one that is. the verifier is not in the node, and the weight of 8 is a constant in `params.h` that no node reads.
