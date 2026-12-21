@@ -2,13 +2,13 @@
 The forking count down to MSIS.
 
 `fork_count` joins `fork_index` and `fork_pair_msis`. For a hash-only algorithm that asks no
-point twice, a run wins at no more than one query (`HA.query_inj`), so the places add up, and
-each forking pair is a run whose key has an MSIS solution together with one redrawn answer. `e` places (key, message, commitment)
-among the algorithm's hash points, so the points may be wider than those three, and may
-depend on ω.
-With acc the fraction of winning runs over the key part and q uniform answers, and sol the
-fraction of runs whose key has a solution of norm 2B for [A | I | −t]:
-  acc² ≤ q·(sol + acc/|C|)
+point twice, a run wins at no more than one query (`HA.query_inj`), so the places add up. The
+extractor runs the algorithm, finds the query it won at, redraws that answer, runs again and
+subtracts the two outputs. `e` places (key, message, commitment) among the algorithm's hash
+points and may depend on ω. With acc the fraction of winning runs over the key part and q
+uniform answers, and ext the fraction of (run, redrawn answer) for which the extractor's
+output is an MSIS solution of norm 2B for [A | I | −t] (`forkSol`):
+  acc² ≤ q·(ext + acc/|C|)
 -/
 import Lazy
 
@@ -59,6 +59,16 @@ variable {R L M W Msg Ω : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [Inhabited C] [Fintype Ω] [Fintype C] [DecidableEq Ω]
   [DecidableEq C] {q : ℕ}
 
+omit [Fintype Ω] [Fintype C] [DecidableEq Ω] [Inhabited C] in
+theorem upd_eq (i : Fin q) (x x' : Ω × (Fin q → C)) (hoff : offAt i x = offAt i x') :
+    (x.1, Function.update x.2 i (x'.2 i)) = x' := by
+  refine offAt_inj i _ _ (Eq.trans ?_ hoff) (Function.update_self _ _ _)
+  unfold offAt
+  exact Prod.ext rfl (funext fun j => Function.update_of_ne j.2 _ _)
+
+/-- The forking lemma for the extractor that runs the algorithm, finds the query it won at,
+redraws that answer, runs again and subtracts. Its successes are counted over a run and one
+redrawn answer. -/
 theorem fork_count {Qx : Type} (e : Ω → M × Msg × W → Qx)
     (he : ∀ ω x y, e ω x = e ω y → x.2.2 = y.2.2)
     (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
@@ -67,14 +77,13 @@ theorem fork_count {Qx : Type} (e : Ω → M × Msg × W → Qx)
     (univ.filter fun x : Ω × (Fin q → C) => ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card ^ 2
         * Fintype.card C
       ≤ q * (Fintype.card (Ω × (Fin q → C))
-        * ((univ.filter fun x : Ω × (Fin q → C) => ∃ (z : L) (u : M) (c : R),
-              A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B).card * Fintype.card C
+        * ((univ.filter fun y : (Ω × (Fin q → C)) × C => ∃ i : Fin q,
+              winsAt e a t ch A up Nm B i y.1 ∧
+              forkSol a t ch A Nm B i y.1 (y.1.1, Function.update y.1.2 i y.2)).card
           + (univ.filter fun x : Ω × (Fin q → C) =>
               ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card)) := by
   let acc : Fin q → Finset (Ω × (Fin q → C)) := fun i =>
     univ.filter fun x => winsAt e a t ch A up Nm B i x
-  let Sol : Finset (Ω × (Fin q → C)) := univ.filter fun x => ∃ (z : L) (u : M) (c : R),
-    A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B
   have hone : ∀ x i j, x ∈ acc i → x ∈ acc j → i = j := by
     intro x i j hi hj
     have h1 := (mem_filter.mp hi).2.1
@@ -90,20 +99,25 @@ theorem fork_count {Qx : Type} (e : Ω → M × Msg × W → Qx)
     · intro i _ j _ hij
       exact disjoint_left.mpr fun x hi hj => hij (hone x i j hi hj)
   have hfp : ∑ i, (forkPairs (offAt i) (fun x : Ω × (Fin q → C) => x.2 i) (acc i)).card
-      ≤ Sol.card * Fintype.card C := by
+      ≤ (univ.filter fun y : (Ω × (Fin q → C)) × C => ∃ i : Fin q,
+          winsAt e a t ch A up Nm B i y.1 ∧
+          forkSol a t ch A Nm B i y.1 (y.1.1, Function.update y.1.2 i y.2)).card := by
     have e1 : ∑ i, (forkPairs (offAt i) (fun x : Ω × (Fin q → C) => x.2 i) (acc i)).card
         = ((univ : Finset (Fin q)).sigma fun i =>
             forkPairs (offAt i) (fun x : Ω × (Fin q → C) => x.2 i) (acc i)).card :=
       (card_sigma _ _).symm
-    rw [e1, ← card_univ (α := C), ← card_product]
+    rw [e1]
     refine card_le_card_of_injOn (fun s => (s.2.1, s.2.2.2 s.1)) ?_ ?_
     · rintro ⟨i, x, x'⟩ hs
       have hm := (mem_sigma.mp hs).2
       obtain ⟨hp, hoff, hne⟩ := mem_filter.mp hm
       have hx := (mem_filter.mp (mem_product.mp hp).1).2
       have hx' := (mem_filter.mp (mem_product.mp hp).2).2
-      exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_univ _,
-        fork_pair_msis e he a t ch hch A up Nm B i x x' hx hx' hoff hne⟩, mem_univ _⟩
+      simp only at hoff hne hx hx'
+      refine mem_filter.mpr ⟨mem_univ _, i, hx, ?_⟩
+      show forkSol a t ch A Nm B i x (x.1, Function.update x.2 i (x'.2 i))
+      rw [upd_eq i x x' hoff]
+      exact fork_pair_msis e he a t ch hch A up Nm B i x x' hx hx' hoff hne
     · rintro ⟨i, x, x'⟩ hs ⟨j, y, y'⟩ hs' e
       have hm := (mem_sigma.mp (mem_coe.mp hs)).2
       have hm' := (mem_sigma.mp (mem_coe.mp hs')).2

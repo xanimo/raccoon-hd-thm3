@@ -180,14 +180,26 @@ def winsAt (e : Ω → M × Msg × W → Qx) (a : Ω → HA Qx C (Msg × W × L 
       = up ((a x.1).out (strm x.2)).2.1
     ∧ Nm (((a x.1).out (strm x.2)).2.2.1, ((a x.1).out (strm x.2)).2.2.2) ≤ B
 
-/-- A forking pair gives an MSIS solution for [A | I | −t]. -/
+/-- The difference of two runs' outputs is an MSIS solution for [A | I | −t], with the
+difference of the challenges at place i. -/
+def forkSol (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R) (A : L →ₗ[R] M)
+    (Nm : AddGroupSeminorm (L × M)) (B : ℝ) (i : Fin q) (x x' : Ω × (Fin q → C)) : Prop :=
+  A (((a x.1).out (strm x.2)).2.2.1 - ((a x'.1).out (strm x'.2)).2.2.1)
+      + (((a x.1).out (strm x.2)).2.2.2 - ((a x'.1).out (strm x'.2)).2.2.2)
+      - (ch (x.2 i) - ch (x'.2 i)) • t x.1 = 0
+    ∧ ch (x.2 i) - ch (x'.2 i) ≠ 0
+    ∧ Nm (((a x.1).out (strm x.2)).2.2.1 - ((a x'.1).out (strm x'.2)).2.2.1,
+        ((a x.1).out (strm x.2)).2.2.2 - ((a x'.1).out (strm x'.2)).2.2.2) ≤ B + B
+
+/-- For a forking pair that difference is a solution. -/
 theorem fork_pair_msis (e : Ω → M × Msg × W → Qx)
     (hinj : ∀ ω x y, e ω x = e ω y → x.2.2 = y.2.2)
     (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
     (hch : Function.Injective ch) (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M))
     (B : ℝ) (i : Fin q) (x x' : Ω × (Fin q → C)) (hw : winsAt e a t ch A up Nm B i x)
     (hw' : winsAt e a t ch A up Nm B i x') (hoff : offAt i x = offAt i x') (hne : x.2 i ≠ x'.2 i) :
-    ∃ (z : L) (u : M) (c : R), A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B := by
+    forkSol a t ch A Nm B i x x' := by
+  unfold forkSol
   obtain ⟨ω, h⟩ := x
   obtain ⟨ω', h'⟩ := x'
   simp only [offAt, Prod.mk.injEq] at hoff
@@ -210,7 +222,7 @@ theorem fork_pair_msis (e : Ω → M × Msg × W → Qx)
     ((a ω).out (strm h)).2.2.1 ((a ω).out (strm h')).2.2.1
     ((a ω).out (strm h)).2.2.2 ((a ω).out (strm h')).2.2.2 ((a ω).out (strm h)).2.1
     ⟨rfl, he, hn⟩ ⟨rfl, he', hn'⟩ (fun e => hne (hch e))
-  exact ⟨_, _, _, h1, h2, h3⟩
+  exact ⟨h1, h2, h3⟩
 
 end msis
 
