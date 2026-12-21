@@ -26,6 +26,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Forked.lean          the forking count down to msis, one inequality
     Asked.lean           an algorithm that asks the point its output depends on
     Bridge.lean          from a property of the run's end to the wins the forking count takes
+    Inst.lean            the programmed game in the terms of the forking count
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -105,7 +106,9 @@ the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` an
 
 `acc_bridge` in `Bridge.lean` is `asked_count` in the terms of `fork_count`. algorithms a ω end in o, `sol ω o` is a candidate (message, commitment, z, u) and `cR ω o` the challenge it was made for, with A z + u − cR·t = up w. the fraction of uniform oracles under which cR is the oracle's challenge at the candidate's point and (z, u) is within B is at most the fraction of n + 1 uniform answers that `winsAt` some query, for the algorithm that asks the candidate's point before stopping, asks no point twice and outputs the candidate. with `fork_count` that is ext ≥ acc·(acc/(n+1) − 1/|C|) for acc the first fraction. with the real key t = A s + e the extractor's task is no problem at all, since (c·s, c·e, c) is a solution, so the chain means something only after the key is replaced by a uniform one, which is the MLWE hop.
 
-between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games. `acc_bridge` is not instantiated with the programmed game: that needs `toHA` of `toSA` for a ω, `shortEv` unfolded into cR and sol, and the widened point of the forgery for e. no single theorem carries the bound from the hd game to msis.
+`Inst.lean` instantiates it for the programmed game with any key, signer and adversary. `eW` is where (key, message, commitment) is hashed there, the commitment sent through the exchange, and `bW` is the adversary with the programmed signer that asks the candidate's point before it stops, asks no point twice (`bW_noRep`) and outputs the candidate. `short_acc`: the runs of the programmed game that end in `shortEv` are, as a fraction, at most the runs of `bW` over q + N + 1 uniform answers that win at a query. `fork_count` then applies to `bW` with `eW_inj`.
+
+so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. they are not multiplied into one inequality, and as a chain they are for the real key and the real signer, where the extractor's task is trivial. the two assumption hops that make it non-trivial (answering signatures without the secret under Hint-MLWE, then a uniform key under MLWE) are not stated as games. `short_acc` and `fork_count` hold for any key and signer, so they apply unchanged after the hops.
 
 ## the bound
 
