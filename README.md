@@ -25,6 +25,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Final.lean           the hd game against the programmed base game, one inequality
     Forked.lean          the forking count down to msis, one inequality
     Asked.lean           an algorithm that asks the point its output depends on
+    Bridge.lean          from a property of the run's end to the wins the forking count takes
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -100,7 +101,9 @@ which is sol ≥ acc·(acc/q − 1/|C|). sol counts keys that have a solution, w
 
 the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` and `hd_le_prog` is `shortEv`, which names the vector: for a forgery (μ, ρ, σ) it is (c, z − c·s'_ρ, the commitment of σ under vk_ρ) on the message ⟨μ, ρ⟩, where the statements had an existential. `winsAt`, `fork_pair_msis` and `fork_count` take a map e that places (key, message, commitment) among the algorithm's hash points and may depend on the randomness, so the widened points of the programmed game fit.
 
-between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games. `asked_count` is not instantiated with the programmed game's algorithm and the short-vector event, whose oracle is on the widened points where `fork_count` has the plain ones. no single theorem carries the bound from the hd game to msis.
+`acc_bridge` in `Bridge.lean` is `asked_count` in the terms of `fork_count`. algorithms a ω end in o, `sol ω o` is a candidate (message, commitment, z, u) and `cR ω o` the challenge it was made for, with A z + u − cR·t = up w. the fraction of uniform oracles under which cR is the oracle's challenge at the candidate's point and (z, u) is within B is at most the fraction of n + 1 uniform answers that `winsAt` some query, for the algorithm that asks the candidate's point before stopping, asks no point twice and outputs the candidate. with `fork_count` that is sol ≥ acc·(acc/(n+1) − 1/|C|) for acc the first fraction.
+
+between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games. `acc_bridge` is not instantiated with the programmed game: that needs `toHA` of `toSA` for a ω, `shortEv` unfolded into cR and sol, and the widened point of the forgery for e. no single theorem carries the bound from the hd game to msis.
 
 ## the bound
 
