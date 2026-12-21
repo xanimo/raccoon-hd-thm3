@@ -253,7 +253,9 @@ the scheme samples rounded gaussians, `toy.py` rounds python's float gaussian, a
 
 `./sign dudect 2000 rnd` gives |t| up to 24 on this build: one fixed seed has one fixed number of rejected attempts, and over six fixed seeds the mean ran from 19927 to 20938 us around 20400 for fresh seeds, in both directions. the number of attempts is public in ctgauss and independent of the accepted samples. `dudect 2000` over the key gave t 1.23.
 
-not done: the upstream estimator was not run on this set. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer, and the distance of that formula on 64-bit inputs from a rounded gaussian is not bounded here. binsec was run on ctgauss alone and not on this signer.
+the upstream estimator at 6876cd0 was run on this set (`upstream/sets-pow2.json`, output in `upstream/out-pow2.txt`): usvp blocks 548 for the key and 477 for the hints against 549 and 477 here, SIS block 439 against 439, and bdd, its best attack on MLWE, at 538 and 467, which at 0.292 a block is 136 bits for the hints. SIS at 439 is 128 bits.
+
+not done: ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer, and the distance of that formula on 64-bit inputs from a rounded gaussian is not bounded here. binsec was run on ctgauss alone and not on this signer.
 
 ## tail
 
