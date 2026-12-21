@@ -3,7 +3,9 @@ The forking count down to MSIS.
 
 `fork_count` joins `fork_index` and `fork_pair_msis`. For a hash-only algorithm that asks no
 point twice, a run wins at no more than one query (`HA.query_inj`), so the places add up, and
-each forking pair is a run whose key has an MSIS solution together with one redrawn answer.
+each forking pair is a run whose key has an MSIS solution together with one redrawn answer. `e` places (key, message, commitment)
+among the algorithm's hash points, so the points may be wider than those three, and may
+depend on ω.
 With acc the fraction of winning runs over the key part and q uniform answers, and sol the
 fraction of runs whose key has a solution of norm 2B for [A | I | −t]:
   acc² ≤ q·(sol + acc/|C|)
@@ -57,18 +59,20 @@ variable {R L M W Msg Ω : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [Inhabited C] [Fintype Ω] [Fintype C] [DecidableEq Ω]
   [DecidableEq C] {q : ℕ}
 
-theorem fork_count (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
+theorem fork_count {Qx : Type} (e : Ω → M × Msg × W → Qx)
+    (he : ∀ ω x y, e ω x = e ω y → x.2.2 = y.2.2)
+    (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
     (hch : Function.Injective ch) (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M))
     (B : ℝ) (hrep : ∀ ω, (a ω).noRep) :
-    (univ.filter fun x : Ω × (Fin q → C) => ∃ i : Fin q, winsAt a t ch A up Nm B i x).card ^ 2
+    (univ.filter fun x : Ω × (Fin q → C) => ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card ^ 2
         * Fintype.card C
       ≤ q * (Fintype.card (Ω × (Fin q → C))
         * ((univ.filter fun x : Ω × (Fin q → C) => ∃ (z : L) (u : M) (c : R),
               A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B).card * Fintype.card C
           + (univ.filter fun x : Ω × (Fin q → C) =>
-              ∃ i : Fin q, winsAt a t ch A up Nm B i x).card)) := by
+              ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card)) := by
   let acc : Fin q → Finset (Ω × (Fin q → C)) := fun i =>
-    univ.filter fun x => winsAt a t ch A up Nm B i x
+    univ.filter fun x => winsAt e a t ch A up Nm B i x
   let Sol : Finset (Ω × (Fin q → C)) := univ.filter fun x => ∃ (z : L) (u : M) (c : R),
     A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B
   have hone : ∀ x i j, x ∈ acc i → x ∈ acc j → i = j := by
@@ -78,7 +82,7 @@ theorem fork_count (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : �
     exact Fin.ext (HA.query_inj _ (hrep x.1) _ _ _ _ h1 h2)
   have hW : ∑ i, (acc i).card
       = (univ.filter fun x : Ω × (Fin q → C) =>
-          ∃ i : Fin q, winsAt a t ch A up Nm B i x).card := by
+          ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card := by
     rw [← card_biUnion]
     · congr 1
       ext x
@@ -99,7 +103,7 @@ theorem fork_count (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : �
       have hx := (mem_filter.mp (mem_product.mp hp).1).2
       have hx' := (mem_filter.mp (mem_product.mp hp).2).2
       exact mem_product.mpr ⟨mem_filter.mpr ⟨mem_univ _,
-        fork_pair_msis a t ch hch A up Nm B i x x' hx hx' hoff hne⟩, mem_univ _⟩
+        fork_pair_msis e he a t ch hch A up Nm B i x x' hx hx' hoff hne⟩, mem_univ _⟩
     · rintro ⟨i, x, x'⟩ hs ⟨j, y, y'⟩ hs' e
       have hm := (mem_sigma.mp (mem_coe.mp hs)).2
       have hm' := (mem_sigma.mp (mem_coe.mp hs')).2
@@ -122,7 +126,7 @@ theorem fork_count (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : �
     _ = q * (Fintype.card (Ω × (Fin q → C))
         * (∑ i, (forkPairs (offAt i) (fun x : Ω × (Fin q → C) => x.2 i) (acc i)).card
           + (univ.filter fun x : Ω × (Fin q → C) =>
-              ∃ i : Fin q, winsAt a t ch A up Nm B i x).card)) := by rw [sum_add_distrib, hW]
+              ∃ i : Fin q, winsAt e a t ch A up Nm B i x).card)) := by rw [sum_add_distrib, hW]
     _ ≤ _ := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ (Nat.add_le_add_right hfp _))
 
 end count

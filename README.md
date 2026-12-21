@@ -98,6 +98,8 @@ mc bounds the signer seeds that give one commitment and m the tweak seeds that g
 
 which is sol ≥ acc·(acc/q − 1/|C|). sol counts keys that have a solution, where the reduction finds one by running the algorithm twice. `asked_count` in `Asked.lean` is the step from a property of the run's end to a win at a query. `HA.final pt` asks the oracle at the point of the output before stopping and returns the output with the answer, and after `HA.memo` no point is asked twice. for an algorithm of at most n queries and any property V of the output and the oracle's value at its point, the fraction of uniform oracles under which V holds is at most the fraction of n + 1 uniform answers under which V holds of the output and the answer at a place where the point was asked, which is the shape of `winsAt`.
 
+the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` and `hd_le_prog` is `shortEv`, which names the vector: for a forgery (μ, ρ, σ) it is (c, z − c·s'_ρ, the commitment of σ under vk_ρ) on the message ⟨μ, ρ⟩, where the statements had an existential. `winsAt`, `fork_pair_msis` and `fork_count` take a map e that places (key, message, commitment) among the algorithm's hash points and may depend on the randomness, so the widened points of the programmed game fit.
+
 between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games. `asked_count` is not instantiated with the programmed game's algorithm and the short-vector event, whose oracle is on the widened points where `fork_count` has the plain ones. no single theorem carries the bound from the hd game to msis.
 
 ## the bound

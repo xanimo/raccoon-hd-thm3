@@ -129,14 +129,14 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
         * (Fintype.card S * Fintype.card (Fin n → S))
       ≤ Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
             × (Ω' × (Fin n → S)) //
-          ∃ μ ρ σ', (∀ m ∈ (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
-                (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
-                (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 []).2.2,
-                ∀ ρ', enc μ ρ ≠ enc m ρ') ∧
-            rverify (ch ∘ p.1) A (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-              (B + τ * bs + τ * be
-                + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-              (t p.2.1) (enc μ ρ) σ'}
+          shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
+            (pairSemi (q' := q) (1 : ℝ) zero_le_one)
+            (B + τ * bs + τ * be
+              + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
+            enc (t p.2.1) (pk p.2.1) (s' p.2.1) p.1
+            (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
+              (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
+              (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 [])}
           * (Fintype.card S * Fintype.card (Fin n → S))
         + Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
             × (Ω' × (Fin n → S)) //
@@ -154,14 +154,14 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
           (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) (str ρ0 n (g ∘ p.2.2)) (cs p.2.1))
             p.1 (a p.2.1) 0 0 []))
-    (fun p => ∃ μ ρ σ', (∀ m ∈ (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
-                (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
-                (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 []).2.2,
-                ∀ ρ', enc μ ρ ≠ enc m ρ') ∧
-            rverify (ch ∘ p.1) A (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-              (B + τ * bs + τ * be
-                + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-              (t p.2.1) (enc μ ρ) σ')
+    (fun p => shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
+            (pairSemi (q' := q) (1 : ℝ) zero_le_one)
+            (B + τ * bs + τ * be
+              + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
+            enc (t p.2.1) (pk p.2.1) (s' p.2.1) p.1
+            (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
+              (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
+              (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 []))
     (fun p => ∃ i : Fin n, bs < ‖s' p.2.1 (g (p.2.2 i))‖ ∨ be < ‖e' p.2.1 (g (p.2.2 i))‖)
     (Fintype.card S * Fintype.card (Fin n → S))
     (qh * m * n * Fintype.card S ^ n + 2 * ((n + 1) * m * n * Fintype.card S ^ n))

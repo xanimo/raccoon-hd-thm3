@@ -165,25 +165,28 @@ theorem HA.query_prefix (a : HA Q C Out) (h h' : ℕ → C) (n : ℕ) (hp : ∀ 
 def strm [Inhabited C] {q : ℕ} (h : Fin q → C) (n : ℕ) : C := if hn : n < q then h ⟨n, hn⟩ else default
 
 section msis
-variable {R L M W Msg Ω : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg Ω Qx : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [Inhabited C] {q : ℕ}
 
 /-- The run wins at query i: the i-th query was the key, the output's message and its
-commitment, and the output is a short vector for the challenge that query was answered. -/
-def winsAt (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
+commitment, and the output is a short vector for the challenge that query was answered.
+`e` places (key, message, commitment) among the algorithm's hash points, and may depend on ω. -/
+def winsAt (e : Ω → M × Msg × W → Qx) (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
     (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (B : ℝ) (i : Fin q)
     (x : Ω × (Fin q → C)) : Prop :=
   (a x.1).query (strm x.2) i
-      = some (t x.1, ((a x.1).out (strm x.2)).1, ((a x.1).out (strm x.2)).2.1)
+      = some (e x.1 (t x.1, ((a x.1).out (strm x.2)).1, ((a x.1).out (strm x.2)).2.1))
     ∧ A ((a x.1).out (strm x.2)).2.2.1 + ((a x.1).out (strm x.2)).2.2.2 - ch (x.2 i) • t x.1
       = up ((a x.1).out (strm x.2)).2.1
     ∧ Nm (((a x.1).out (strm x.2)).2.2.1, ((a x.1).out (strm x.2)).2.2.2) ≤ B
 
 /-- A forking pair gives an MSIS solution for [A | I | −t]. -/
-theorem fork_pair_msis (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
+theorem fork_pair_msis (e : Ω → M × Msg × W → Qx)
+    (hinj : ∀ ω x y, e ω x = e ω y → x.2.2 = y.2.2)
+    (a : Ω → HA Qx C (Msg × W × L × M)) (t : Ω → M) (ch : C → R)
     (hch : Function.Injective ch) (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M))
-    (B : ℝ) (i : Fin q) (x x' : Ω × (Fin q → C)) (hw : winsAt a t ch A up Nm B i x)
-    (hw' : winsAt a t ch A up Nm B i x') (hoff : offAt i x = offAt i x') (hne : x.2 i ≠ x'.2 i) :
+    (B : ℝ) (i : Fin q) (x x' : Ω × (Fin q → C)) (hw : winsAt e a t ch A up Nm B i x)
+    (hw' : winsAt e a t ch A up Nm B i x') (hoff : offAt i x = offAt i x') (hne : x.2 i ≠ x'.2 i) :
     ∃ (z : L) (u : M) (c : R), A z + u - c • t x.1 = 0 ∧ c ≠ 0 ∧ Nm (z, u) ≤ B + B := by
   obtain ⟨ω, h⟩ := x
   obtain ⟨ω', h'⟩ := x'
@@ -200,8 +203,7 @@ theorem fork_pair_msis (a : Ω → HA (M × Msg × W) C (Msg × W × L × M)) (t
     exact congrFun e2 ⟨⟨m, hmq⟩, fun e => by rw [← e] at hm; exact lt_irrefl _ hm⟩
   rw [HA.query_prefix (a ω) (strm h) (strm h') i hpre, hq'] at hq
   have hwEq : ((a ω).out (strm h')).2.1 = ((a ω).out (strm h)).2.1 := by
-    have := Option.some.inj hq
-    exact congrArg (fun p : M × Msg × W => p.2.2) this
+    exact hinj _ _ _ (Option.some.inj hq)
   rw [hwEq] at he'
   obtain ⟨h1, h2, h3⟩ := fork_msis (fun _ => ch (h i)) (fun _ => ch (h' i)) A up Nm B B (t ω)
     ((a ω).out (strm h)).1 ((a ω).out (strm h')).1 (ch (h i)) (ch (h' i))
