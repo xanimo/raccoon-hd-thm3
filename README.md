@@ -24,6 +24,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Chain.lean           short-vector runs of the hd theorem against the programmed game
     Final.lean           the hd game against the programmed base game, one inequality
     Forked.lean          the forking count down to msis, one inequality
+    Asked.lean           an algorithm that asks the point its output depends on
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -95,7 +96,9 @@ mc bounds the signer seeds that give one commitment and m the tweak seeds that g
 
     acc² ≤ q·(sol + acc/|C|)
 
-which is sol ≥ acc·(acc/q − 1/|C|). sol counts keys that have a solution, where the reduction finds one by running the algorithm twice. between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games, and the step from a short vector at the end of a run to a win at a query, which needs the adversary to ask the forgery's point before it stops. no single theorem carries the bound from the hd game to msis.
+which is sol ≥ acc·(acc/q − 1/|C|). sol counts keys that have a solution, where the reduction finds one by running the algorithm twice. `asked_count` in `Asked.lean` is the step from a property of the run's end to a win at a query. `HA.final pt` asks the oracle at the point of the output before stopping and returns the output with the answer, and after `HA.memo` no point is asked twice. for an algorithm of at most n queries and any property V of the output and the oracle's value at its point, the fraction of uniform oracles under which V holds is at most the fraction of n + 1 uniform answers under which V holds of the output and the answer at a place where the point was asked, which is the shape of `winsAt`.
+
+between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games. `asked_count` is not instantiated with the programmed game's algorithm and the short-vector event, whose oracle is on the widened points where `fork_count` has the plain ones. no single theorem carries the bound from the hd game to msis.
 
 ## the bound
 
