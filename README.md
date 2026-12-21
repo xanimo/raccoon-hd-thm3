@@ -23,6 +23,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Link.lean            the hd reduction as an adversary against the base signer
     Chain.lean           short-vector runs of the hd theorem against the programmed game
     Final.lean           the hd game against the programmed base game, one inequality
+    Forked.lean          the forking count down to msis, one inequality
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -90,7 +91,11 @@ not in lean: the gaussian tail behind D, and the two hops after programming that
         + q_h·ns·mc/|Coin| + Pr[an issued tweak has ‖s'‖ > bs or ‖e'‖ > be]
         + (q_h + 2(n+1))·m·n/|S|
 
-mc bounds the signer seeds that give one commitment and m the tweak seeds that give one key. the first term on the right is a game in which the signer's challenges are oracle values at points no hash query reaches, and nothing after it is in this statement. the two assumption hops are not stated as games, and no single theorem carries the bound from the hd game to msis.
+mc bounds the signer seeds that give one commitment and m the tweak seeds that give one key. the first term on the right is a game in which the signer's challenges are oracle values at points no hash query reaches, and nothing after it is in this statement. `fork_count` in `Forked.lean` is the other end as one inequality. for a hash-only algorithm that asks no point twice a run wins at one query at most (`HA.query_inj`), so the q places add up, and each forking pair is a run whose key has an msis solution together with one redrawn answer. with acc the fraction of winning runs over the key part and q uniform answers, and sol the fraction of runs whose key has a solution of norm 2B for [A | I | −t],
+
+    acc² ≤ q·(sol + acc/|C|)
+
+which is sol ≥ acc·(acc/q − 1/|C|). sol counts keys that have a solution, where the reduction finds one by running the algorithm twice. between `hd_le_prog` and `fork_count` are the two assumption hops, which are not stated as games, and the step from a short vector at the end of a run to a win at a query, which needs the adversary to ask the forgery's point before it stops. no single theorem carries the bound from the hd game to msis.
 
 ## the bound
 
