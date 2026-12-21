@@ -170,15 +170,27 @@ section hint
 variable {R L M Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
+/-- The programmed game with key u and a hint oracle: signature n asks the oracle once, at its
+coin and its challenge, and uses nothing else of the secret. -/
+noncomputable def hintGame (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (hint : Coin → Ch → L × M) (N : ℕ) (w0 : W) (cs : ℕ → Coin) (u : M)
+    (H : (M × Msg) × (W ⊕ Fin N) → Ch) (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
+    Out × ℕ × List Msg :=
+  runH (fun μ => (u, μ))
+    (fun c x => rnd (A (hint c x).1 - ch x • u + (hint c x).2))
+    (fun c x => hintSg A p rt rnd u (ch x) (hint c x).1 (hint c x).2)
+    N w0 cs H a 0 (fun _ => w0) []
+
+/-- The hint of Hint-MLWE on the secret (s, e) with coins γ c and challenge x. -/
+def hintOf (ch : Ch → R) (s : L) (e : M) (γ : Coin → L × M) (c : Coin) (x : Ch) : L × M :=
+  (ch x • s + (γ c).1, ch x • e + (γ c).2)
+
 /-- The programmed game with key u, signed from hints on (s, e) alone. -/
 noncomputable def hintRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (s : L) (e : M) (γ : Coin → L × M) (N : ℕ) (w0 : W) (cs : ℕ → Coin) (u : M)
     (H : (M × Msg) × (W ⊕ Fin N) → Ch) (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
     Out × ℕ × List Msg :=
-  runH (fun μ => (u, μ))
-    (fun c x => rnd (A (ch x • s + (γ c).1) - ch x • u + (ch x • e + (γ c).2)))
-    (fun c x => hintSg A p rt rnd u (ch x) (ch x • s + (γ c).1) (ch x • e + (γ c).2))
-    N w0 cs H a 0 (fun _ => w0) []
+  hintGame ch A p rt rnd (hintOf ch s e γ) N w0 cs u H a
 
 /-- With the real key it is the programmed game with the base signer. -/
 theorem hintRun_real (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
@@ -200,7 +212,8 @@ theorem hintRun_real (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) 
       = fun c => baseSg ch A p rt rnd t s (γ c) := by
     funext c x
     exact (baseSg_hint ch A p rt rnd t s e hkey (γ c).1 (γ c).2 x).symm
-  unfold hintRun
+  unfold hintRun hintGame
+  simp only [hintOf]
   rw [e1, e2]
 
 end hint

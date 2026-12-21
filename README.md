@@ -28,6 +28,9 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Bridge.lean          from a property of the run's end to the wins the forking count takes
     Inst.lean            the programmed game in the terms of the forking count
     Hint.lean            signatures from hints, and the forking bound solved for acc
+    Hop.lean             the programmed game with a commitment that may depend on the challenge
+    Top.lean             the hd game against the hint-form game in one inequality
+    CompH.lean           the hint-form game as a hash-only algorithm
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -111,9 +114,20 @@ the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` an
 
 so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. they are not multiplied into one inequality, and as a chain they are for the real key and the real signer, where the extractor's task is trivial. the step that makes it non-trivial replaces the key by a uniform one while the signer keeps answering, under Hint-MLWE, and it is not stated as a game. `short_acc` and `fork_count` hold for any key and signer, so they apply unchanged after it.
 
-`Hint.lean` has two pieces toward that step. `baseSg_hint`: with t = A s + e, a signature on coins (r, e₂) and challenge c is a function of the key and the hint (c, c·s + r, c·e + e₂), with commitment round(A z − c·t + y), so the programmed signer needs the secret only through the sample Hint-MLWE gives. what is missing is the game after the step: there the commitment round(A z − c·u + y) depends on the challenge, and `progSys` takes the commitment as a function of the coins alone, so `Prog.lean` has to be generalised before the step can be written. `fork_count_prob` is `fork_count` as fractions, solved for acc:
+`Hint.lean` has two pieces toward that step. `baseSg_hint`: with t = A s + e, a signature on coins (r, e₂) and challenge c is a function of the key and the hint (c, c·s + r, c·e + e₂), with commitment round(A z − c·t + y), so the programmed signer needs the secret only through the sample Hint-MLWE gives. `fork_count_prob` is `fork_count` as fractions, solved for acc:
 
     Pr[a run wins] ≤ q/|C| + √(q·Pr[the extractor's output is an msis solution])
+
+after the step the commitment round(A z − c·u + y) depends on the challenge, and `progSys` takes the commitment as a function of the coins alone. `Hop.lean` has the game in a form that allows it. `runH`: signature n takes its challenge c at a dummy point and then enters its commitment Wh coin c in the table hash queries are sent through. `runH_eq`: for a commitment that does not depend on the challenge, and no two of the N coins on one commitment, it is `runSim` of `progSys`. `comm_col_count` bounds the other coins by N²·mc/|Coin| and `prog_le_runH` is the count. `hintGame` is `runH` with key u and a hint oracle that signature n asks once at its coin and its challenge, `hintRun` is `hintGame` with the oracle (c·s + r, c·e + e₂), and `hintRun_real` shows that at u = A s + e it is `runH` with the base signer.
+
+`hd_le_hint` in `Top.lean` multiplies these into `hd_le_prog`, for a key t = A sk + e0:
+
+    Pr[hd game won] ≤ Pr[short vector in hintRun at the real key]
+        + ns²·mc/|Coin| + q_h·ns·mc/|Coin| + Pr[an issued tweak is large] + (q_h + 2(n+1))·m·n/|S|
+
+the two worlds of Hint-MLWE are `hintRun` at t and at a uniform u. `comp_countH` in `CompH.lean` is `comp_count` for `runH` with any key, commitment and signer, so the game at a uniform u is also a hash-only algorithm on q + N uniform answers.
+
+what is not done between `hd_le_hint` and `fork_count_prob`: the event in `hd_le_hint` sends the forgery's commitment through the exchange for all ns coins, which uses coins of signatures that were not issued and so is not a function of the key, the hints and the oracle; it has to be moved to the table of issued commitments, at the cost of one more guessing term. `short_acc` is for `progSys`, and its counterpart for `runH` needs the forgery's hash point taken from the table at the end of the run, which `winsAt` does not allow since its point is a function of ω and the forgery alone. the Hint-MLWE advantage itself is not defined.
 
 ## the bound
 
