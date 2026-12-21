@@ -14,8 +14,8 @@ variable {Kq W C Sg Msg Coin Out : Type}
 noncomputable def toHAh (key : Msg → Kq) (Wh : Coin → C → W) (sgh : Coin → C → Sg) (N : ℕ)
     (w0 : W) (cs : ℕ → Coin) :
     SA Kq W C Sg Msg Out → ℕ → (ℕ → W) → List Msg
-      → HA (Kq × (W ⊕ Fin N)) C (Out × ℕ × List Msg)
-  | .done o, n, _, M => .done (o, n, M)
+      → HA (Kq × (W ⊕ Fin N)) C ((Out × ℕ × List Msg) × (ℕ → W))
+  | .done o, n, wc, M => .done ((o, n, M), wc)
   | .hash κ w k, n, wc, M =>
     .ask (κ, swp wc N n (.inl w)) fun c => toHAh key Wh sgh N w0 cs (k c) n wc M
   | .sign μ k, n, wc, M =>
@@ -59,7 +59,7 @@ theorem toHAh_fitsQ (key : Msg → Kq) (Wh : Coin → C → W) (sgh : Coin → C
 /-- The hint-form game over a uniform oracle against q + N uniform answers. -/
 theorem comp_countH [Fintype Kq] [Fintype W] [Fintype C] [Inhabited C] (key : Msg → Kq)
     (Wh : Coin → C → W) (sgh : Coin → C → Sg) (N q : ℕ) (w0 : W) (cs : ℕ → Coin)
-    (a : SA Kq W C Sg Msg Out) (P : Out × ℕ × List Msg → Prop) (hq : a.asks q)
+    (a : SA Kq W C Sg Msg Out) (P : (Out × ℕ × List Msg) × (ℕ → W) → Prop) (hq : a.asks q)
     (hf : a.fits N) :
     (univ.filter fun H : Kq × (W ⊕ Fin N) → C =>
         P (runH key Wh sgh N w0 cs H a 0 (fun _ => w0) [])).card

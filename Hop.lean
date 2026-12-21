@@ -1,7 +1,7 @@
 /-
 The programmed game in a form the Hint-MLWE step can change.
 
-`runH` is the programmed base game with a signer whose commitment may depend on the
+`runH` is the programmed base game (it returns the run's end and the table of commitments) with a signer whose commitment may depend on the
 challenge: signature n takes its challenge c at the dummy point n, then its commitment
 Wh coin c is entered in the table hash queries are sent through. `runH_eq`: with a commitment
 that does not depend on the challenge and no two of the N coins on one commitment it is
@@ -32,8 +32,8 @@ def dpt (N : ℕ) (w0 : W) (n : ℕ) : W ⊕ Fin N := if h : n < N then .inr ⟨
 number of signatures, the commitments so far and the messages asked. -/
 noncomputable def runH (key : Msg → Kq) (Wh : Coin → C → W) (sgh : Coin → C → Sg) (N : ℕ)
     (w0 : W) (cs : ℕ → Coin) (H : Kq × (W ⊕ Fin N) → C) :
-    SA Kq W C Sg Msg Out → ℕ → (ℕ → W) → List Msg → Out × ℕ × List Msg
-  | .done o, n, _, M => (o, n, M)
+    SA Kq W C Sg Msg Out → ℕ → (ℕ → W) → List Msg → (Out × ℕ × List Msg) × (ℕ → W)
+  | .done o, n, wc, M => ((o, n, M), wc)
   | .hash κ w k, n, wc, M =>
     runH key Wh sgh N w0 cs H (k (H (κ, swp wc N n (.inl w)))) n wc M
   | .sign μ k, n, wc, M =>
@@ -46,7 +46,7 @@ theorem runH_eq (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (N
     (a : SA Kq W C Sg Msg Out) (m n : ℕ) (wc : ℕ → W) (M : List Msg) (hN : n + m ≤ N)
     (hfit : a.fits m) (hwc : ∀ i < n, wc i = Wf (cs i)) :
     runSim (progSys key Wf sg N cs) H (a.lift N) n n M
-      = runH key (fun c _ => Wf c) sg N w0 cs H a n wc M := by
+      = (runH key (fun c _ => Wf c) sg N w0 cs H a n wc M).1 := by
   induction a generalizing m n wc M with
   | done o => rfl
   | hash κ w k ih =>
@@ -122,8 +122,8 @@ theorem prog_le_runH (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
         P p.1 p.2 (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
           ((a p.2.1).lift N) 0 0 [])).card * Fintype.card Coin
       ≤ (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
-          P p.1 p.2 (runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
-            p.1 (a p.2.1) 0 (fun _ => w0) [])).card * Fintype.card Coin
+          P p.1 p.2 ((runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
+            p.1 (a p.2.1) 0 (fun _ => w0) []).1)).card * Fintype.card Coin
         + N * m * N * Fintype.card Coin ^ N
           * (Fintype.card (Kq × (W ⊕ Fin N) → C) * Fintype.card Ω') := by
   let Bd : Finset ((Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin))) :=
@@ -133,8 +133,8 @@ theorem prog_le_runH (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
         P p.1 p.2 (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
           ((a p.2.1).lift N) 0 0 []))
       ⊆ (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
-          P p.1 p.2 (runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
-            p.1 (a p.2.1) 0 (fun _ => w0) [])) ∪ Bd := by
+          P p.1 p.2 ((runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
+            p.1 (a p.2.1) 0 (fun _ => w0) []).1)) ∪ Bd := by
     intro p hp
     by_cases hd : ∀ i < N, ∀ j < N,
         Wf p.2.1 (str c0 N p.2.2 i) = Wf p.2.1 (str c0 N p.2.2 j) → i = j
@@ -159,8 +159,8 @@ theorem prog_le_runH (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
           exact Finset.sum_le_sum fun ω _ => comm_col_count (Wf ω) m (hm ω) c0 N
       _ = _ := by simp; ring
   calc _ ≤ ((Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
-          P p.1 p.2 (runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
-            p.1 (a p.2.1) 0 (fun _ => w0) [])).card + Bd.card) * Fintype.card Coin :=
+          P p.1 p.2 ((runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
+            p.1 (a p.2.1) 0 (fun _ => w0) []).1)).card + Bd.card) * Fintype.card Coin :=
         Nat.mul_le_mul_right _ ((Finset.card_le_card hsub).trans (Finset.card_union_le _ _))
     _ ≤ _ := by rw [add_mul]; exact Nat.add_le_add_left hBd _
 
@@ -176,10 +176,10 @@ noncomputable def hintGame (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M �
     (hint : Coin → Ch → L × M) (N : ℕ) (w0 : W) (cs : ℕ → Coin) (u : M)
     (H : (M × Msg) × (W ⊕ Fin N) → Ch) (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
     Out × ℕ × List Msg :=
-  runH (fun μ => (u, μ))
+  (runH (fun μ => (u, μ))
     (fun c x => rnd (A (hint c x).1 - ch x • u + (hint c x).2))
     (fun c x => hintSg A p rt rnd u (ch x) (hint c x).1 (hint c x).2)
-    N w0 cs H a 0 (fun _ => w0) []
+    N w0 cs H a 0 (fun _ => w0) []).1
 
 /-- The hint of Hint-MLWE on the secret (s, e) with coins γ c and challenge x. -/
 def hintOf (ch : Ch → R) (s : L) (e : M) (γ : Coin → L × M) (c : Coin) (x : Ch) : L × M :=
@@ -198,8 +198,8 @@ theorem hintRun_real (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) 
     (hkey : t = A s + e) (H : (M × Msg) × (W ⊕ Fin N) → Ch)
     (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
     hintRun ch A p rt rnd s e γ N w0 cs t H a
-      = runH (fun μ => (t, μ)) (fun c _ => rnd (A (γ c).1 + (γ c).2))
-          (fun c => baseSg ch A p rt rnd t s (γ c)) N w0 cs H a 0 (fun _ => w0) [] := by
+      = (runH (fun μ => (t, μ)) (fun c _ => rnd (A (γ c).1 + (γ c).2))
+          (fun c => baseSg ch A p rt rnd t s (γ c)) N w0 cs H a 0 (fun _ => w0) []).1 := by
   have e1 : (fun (c : Coin) (x : Ch) =>
       rnd (A (ch x • s + (γ c).1) - ch x • t + (ch x • e + (γ c).2)))
       = fun c _ => rnd (A (γ c).1 + (γ c).2) := by

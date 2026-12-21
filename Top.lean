@@ -119,8 +119,8 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
         ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
         ((Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)))
           × ℕ × List Msg)),
-      runH (fun μ => (t ω, μ)) (fun (c : Coin) (_ : Ch) => rndV q Pw midw (A (γ c).1 + (γ c).2))
-          (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω) (sk ω) (γ c)) ns w0 cs H b 0 (fun _ => w0) []
+      (runH (fun μ => (t ω, μ)) (fun (c : Coin) (_ : Ch) => rndV q Pw midw (A (γ c).1 + (γ c).2))
+          (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω) (sk ω) (γ c)) ns w0 cs H b 0 (fun _ => w0) []).1
         = hintRun ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (sk ω) (e0 ω) γ ns w0 cs (t ω) H b :=
     fun ω cs H b => (hintRun_real ch A _ _ _ (sk ω) (e0 ω) γ ns w0 cs (t ω) (ht ω) H b).symm
   simp only [hr] at h2
