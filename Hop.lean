@@ -175,11 +175,11 @@ coin and its challenge, and uses nothing else of the secret. -/
 noncomputable def hintGame (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (hint : Coin → Ch → L × M) (N : ℕ) (w0 : W) (cs : ℕ → Coin) (u : M)
     (H : (M × Msg) × (W ⊕ Fin N) → Ch) (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
-    Out × ℕ × List Msg :=
-  (runH (fun μ => (u, μ))
+    (Out × ℕ × List Msg) × (ℕ → W) :=
+  runH (fun μ => (u, μ))
     (fun c x => rnd (A (hint c x).1 - ch x • u + (hint c x).2))
     (fun c x => hintSg A p rt rnd u (ch x) (hint c x).1 (hint c x).2)
-    N w0 cs H a 0 (fun _ => w0) []).1
+    N w0 cs H a 0 (fun _ => w0) []
 
 /-- The hint of Hint-MLWE on the secret (s, e) with coins γ c and challenge x. -/
 def hintOf (ch : Ch → R) (s : L) (e : M) (γ : Coin → L × M) (c : Coin) (x : Ch) : L × M :=
@@ -189,7 +189,7 @@ def hintOf (ch : Ch → R) (s : L) (e : M) (γ : Coin → L × M) (c : Coin) (x 
 noncomputable def hintRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (s : L) (e : M) (γ : Coin → L × M) (N : ℕ) (w0 : W) (cs : ℕ → Coin) (u : M)
     (H : (M × Msg) × (W ⊕ Fin N) → Ch) (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
-    Out × ℕ × List Msg :=
+    (Out × ℕ × List Msg) × (ℕ → W) :=
   hintGame ch A p rt rnd (hintOf ch s e γ) N w0 cs u H a
 
 /-- With the real key it is the programmed game with the base signer. -/
@@ -198,8 +198,8 @@ theorem hintRun_real (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) 
     (hkey : t = A s + e) (H : (M × Msg) × (W ⊕ Fin N) → Ch)
     (a : SA (M × Msg) W Ch (R × L × W) Msg Out) :
     hintRun ch A p rt rnd s e γ N w0 cs t H a
-      = (runH (fun μ => (t, μ)) (fun c _ => rnd (A (γ c).1 + (γ c).2))
-          (fun c => baseSg ch A p rt rnd t s (γ c)) N w0 cs H a 0 (fun _ => w0) []).1 := by
+      = runH (fun μ => (t, μ)) (fun c _ => rnd (A (γ c).1 + (γ c).2))
+          (fun c => baseSg ch A p rt rnd t s (γ c)) N w0 cs H a 0 (fun _ => w0) [] := by
   have e1 : (fun (c : Coin) (x : Ch) =>
       rnd (A (ch x • s + (γ c).1) - ch x • t + (ch x • e + (γ c).2)))
       = fun c _ => rnd (A (γ c).1 + (γ c).2) := by

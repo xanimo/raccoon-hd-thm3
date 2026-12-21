@@ -31,6 +31,10 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Hop.lean             the programmed game with a commitment that may depend on the challenge
     Top.lean             the hd game against the hint-form game in one inequality
     CompH.lean           the hint-form game as a hash-only algorithm
+    ForkG.lean           the forking count with a hash point taken from the run's output
+    Ann.lean             the forking count for the hint-form game
+    Tab.lean             the forgery's hash point on the table of issued commitments
+    Uni.lean             the hint-form game's event at any key in the terms of the forking count
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -112,7 +116,7 @@ the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` an
 
 `Inst.lean` instantiates it for the programmed game with any key, signer and adversary. `eW` is where (key, message, commitment) is hashed there, the commitment sent through the exchange, and `bW` is the adversary with the programmed signer that asks the candidate's point before it stops, asks no point twice (`bW_noRep`) and outputs the candidate. `short_acc`: the runs of the programmed game that end in `shortEv` are, as a fraction, at most the runs of `bW` over q + N + 1 uniform answers that win at a query. `fork_count` then applies to `bW` with `eW_inj`.
 
-so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. as a chain they are for the real key and the real signer, where the extractor's task is trivial. the step that makes it non-trivial replaces the key by a uniform one while the signer keeps answering, under Hint-MLWE. `fork_count` holds for any algorithm and key. `short_acc` holds for any key and any signer whose commitment is a function of its coins alone, which the signer after the step is not.
+so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. as a chain they are for the real key and the real signer, where the extractor's task is trivial. the step that makes it non-trivial replaces the key by a uniform one while the signer keeps answering, under Hint-MLWE. `fork_count` holds for any algorithm and key. `short_acc` holds for any key and any signer whose commitment is a function of its coins alone, which the signer after the step is not. `hint_acc` and `runH_fork` below are the counterparts that hold after it.
 
 `Hint.lean` has two pieces toward that step. `baseSg_hint`: with t = A s + e, a signature on coins (r, e₂) and challenge c is a function of the key and the hint (c, c·s + r, c·e + e₂), with commitment round(A z − c·t + y), so the programmed signer needs the secret only through the sample Hint-MLWE gives. `fork_count_prob` is `fork_count` as fractions, solved for acc:
 
@@ -120,14 +124,23 @@ so the lean statements now line up from the hd game to the extractor's output: `
 
 after the step the commitment round(A z − c·u + y) depends on the challenge, and `progSys` takes the commitment as a function of the coins alone. `Hop.lean` has the game in a form that allows it. `runH`: signature n takes its challenge c at a dummy point and then enters its commitment Wh coin c in the table hash queries are sent through. `runH_eq`: for a commitment that does not depend on the challenge, and no two of the N coins on one commitment, it is `runSim` of `progSys`. `comm_col_count` bounds the other coins by N²·mc/|Coin| and `prog_le_runH` is the count. `hintGame` is `runH` with key u and a hint oracle that signature n asks once at its coin and its challenge, `hintRun` is `hintGame` with the oracle (c·s + r, c·e + e₂), and `hintRun_real` shows that at u = A s + e it is `runH` with the base signer.
 
-`hd_le_hint` in `Top.lean` multiplies these into `hd_le_prog`, for a key t = A sk + e0:
+`runH` returns the end of the run and its table of commitments, and in it a forgery's hash point is taken from that table (`ptH`). `prog_le_runT` in `Tab.lean` moves the forgery's point of the programmed game there: the two points differ only if the forgery's commitment is one a coin of an unissued signature would give, which is a bad run of the adversary that asks its forgery's point before it stops (`SA.fin`, `fin_nbad`), and costs (q_h+1)·ns·mc/|Coin|.
 
-    Pr[hd game won] ≤ Pr[short vector in hintRun at the real key]
-        + ns²·mc/|Coin| + q_h·ns·mc/|Coin| + Pr[an issued tweak is large] + (q_h + 2(n+1))·m·n/|S|
+`hintEv` in `Top.lean` is the event of the hint-form game: the forgery is fresh, its challenge is the oracle's at `ptH`, and the vector is short. `hd_le_hint` multiplies `hd_le_prog`, `prog_le_runT` and `hintRun_real`, for a key t = A sk + e0:
 
-the two worlds of Hint-MLWE are `hintRun` at t and at a uniform u. `comp_countH` in `CompH.lean` is `comp_count` for `runH` with any key, commitment and signer, so the game at a uniform u is also a hash-only algorithm on q + N uniform answers.
+    Pr[hd game won] ≤ Pr[hintEv in hintRun at the real key]
+        + (ns + q_h + 1)·ns·mc/|Coin| + q_h·ns·mc/|Coin| + Pr[an issued tweak is large]
+        + (q_h + 2(n+1))·m·n/|S|
 
-what is not done between `hd_le_hint` and `fork_count_prob`: the event in `hd_le_hint` sends the forgery's commitment through the exchange for all ns coins, which uses coins of signatures that were not issued and so is not a function of the key, the hints and the oracle; it has to be moved to the table of issued commitments, at the cost of one more guessing term. `short_acc` is for `progSys`, and its counterpart for `runH` needs the forgery's hash point taken from the table at the end of the run, which `winsAt` does not allow since its point is a function of ω and the forgery alone. the Hint-MLWE advantage itself is not defined.
+the two worlds of Hint-MLWE are `hintRun` at t and `hintGame` at a uniform u, and `hintEv` is a function of the key, the oracle and the run in both. `comp_countH` in `CompH.lean` is `comp_count` for `runH` with any key, commitment and signer.
+
+the forking count for that game is in `ForkG.lean`, `Ann.lean` and `Uni.lean`. the forgery's hash point depends on the table at the end of the run, so it is not a function of the forgery alone and `winsAt` does not fit. `winsG` and `fork_countG` take the point and the candidate from the run's output and need only that the point determines the commitment. `bH` is the game as a hash-only algorithm that asks the forgery's point before it stops and asks no point twice, with each query carrying a commitment: its own for a hash query and for the last one, and a dummy for a signer's. `bH_erase`: without the commitments it is `toHAh` with `HA.final` and `HA.memo`. `bH_ann`: in a run whose forgery is on a key no signature was made for, the query at the forgery's point carries the forgery's commitment. two forked runs share the query at the fork, so they share the commitment. `toSA_base` gives that freshness from the forgery's: every message the base signer saw is an encoding of a message the adversary asked. `hint_acc` and `runH_fork`, for any key u, derived keys, commitment and signer, with Q = q_h + ns + 1:
+
+    Pr[hintEv] ≤ Pr[a run of bH wins at a query] ≤ Q/|C| + √(Q·Pr[the extractor's output is an msis solution for [A | I | −u]])
+
+where the first is a count over the oracle against a count over Q uniform answers.
+
+what is not done: the Hint-MLWE advantage is not defined as a term, so the step from `hintRun` at t to `hintGame` at a uniform u is not written. it is the difference of Pr[hintEv] between the two, for a distinguisher that is given A, the key and the hint oracle and runs the reduction and the adversary; the derived keys, s' and e' have to be functions of the key and public values for it. the statements `hd_le_hint`, `hint_acc` and `runH_fork` are not multiplied into one inequality.
 
 ## the bound
 

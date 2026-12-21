@@ -310,6 +310,32 @@ theorem runH_acc (q : ℕ) (hq : ∀ ω, (adv ω).asks q) (hfit : ∀ ω, (adv �
       exact hsol ω _
     · exact hnm
 
+/-- `runH_acc` with a freshness condition that gives the one it needs on runs. -/
+theorem runH_accF (q : ℕ) (hq : ∀ ω, (adv ω).asks q) (hfit : ∀ ω, (adv ω).fits N)
+    (t : Ω → M) (ch : C → R) (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M))
+    (B : ℝ) (fz : Ω → (Out × ℕ × List Msg) × (ℕ → W) → L × M)
+    (cR : Ω → (Out × ℕ × List Msg) × (ℕ → W) → R)
+    (hsol : ∀ ω o, A (fz ω o).1 + (fz ω o).2 - cR ω o • t ω = up (fw ω o))
+    (Fr : Ω → (Out × ℕ × List Msg) × (ℕ → W) → Prop)
+    (hFr : ∀ p : (Kq × (W ⊕ Fin N) → C) × Ω, Fr p.2 (runΩ key Wh sgh N w0 cs adv p) →
+      ∀ m ∈ (runΩ key Wh sgh N w0 cs adv p).1.2.2,
+        key p.2 m ≠ fk p.2 (runΩ key Wh sgh N w0 cs adv p)) :
+    (univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × Ω =>
+        Fr p.2 (runΩ key Wh sgh N w0 cs adv p) ∧
+        cR p.2 (runΩ key Wh sgh N w0 cs adv p)
+          = ch (p.1 (ptH N (fk p.2) (fw p.2) (runΩ key Wh sgh N w0 cs adv p))) ∧
+        Nm (fz p.2 (runΩ key Wh sgh N w0 cs adv p)) ≤ B).card
+        * Fintype.card C ^ (q + N + 1)
+      ≤ (univ.filter fun x : Ω × (Fin (q + N + 1) → C) => ∃ i : Fin (q + N + 1),
+          winsG (fun ω oc => (ptH N (fk ω) (fw ω) oc.1, fw ω oc.1))
+            (fun ω oc => (fw ω oc.1, fz ω oc.1))
+            (bHΩ key Wh sgh N w0 cs fk fw adv) t ch A up Nm B i x).card
+        * Fintype.card C ^ Fintype.card (Kq × (W ⊕ Fin N)) := by
+  refine le_trans (Nat.mul_le_mul_right _ (card_le_card fun p hp => ?_))
+    (runH_acc key Wh sgh N w0 cs fk fw adv q hq hfit t ch A up Nm B fz cR hsol)
+  rw [Finset.filter_congr_decidable, mem_filter] at hp
+  exact mem_filter.mpr ⟨mem_univ _, hFr p hp.2.1, hp.2.2⟩
+
 /-- The forking bound for the hint-form game: acc ≤ Q/|C| + √(Q·ext) with Q = q + N + 1. -/
 theorem runH_fork [Nonempty Ω] (q : ℕ) (t : Ω → M) (ch : C → R)
     (hch : Function.Injective ch) (A : L →ₗ[R] M) (up : W → M) (Nm : AddGroupSeminorm (L × M))
@@ -344,4 +370,5 @@ end acc
 #print axioms bH_ann
 #print axioms bH_uniq
 #print axioms runH_acc
+#print axioms runH_accF
 #print axioms runH_fork
