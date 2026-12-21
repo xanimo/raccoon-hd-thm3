@@ -27,6 +27,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Asked.lean           an algorithm that asks the point its output depends on
     Bridge.lean          from a property of the run's end to the wins the forking count takes
     Inst.lean            the programmed game in the terms of the forking count
+    Hint.lean            signatures from hints, and the forking bound solved for acc
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -108,7 +109,11 @@ the short-vector event in `raccoon_reduction_weak`, `raccoon_reduction_keyed` an
 
 `Inst.lean` instantiates it for the programmed game with any key, signer and adversary. `eW` is where (key, message, commitment) is hashed there, the commitment sent through the exchange, and `bW` is the adversary with the programmed signer that asks the candidate's point before it stops, asks no point twice (`bW_noRep`) and outputs the candidate. `short_acc`: the runs of the programmed game that end in `shortEv` are, as a fraction, at most the runs of `bW` over q + N + 1 uniform answers that win at a query. `fork_count` then applies to `bW` with `eW_inj`.
 
-so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. they are not multiplied into one inequality, and as a chain they are for the real key and the real signer, where the extractor's task is trivial. the two assumption hops that make it non-trivial (answering signatures without the secret under Hint-MLWE, then a uniform key under MLWE) are not stated as games. `short_acc` and `fork_count` hold for any key and signer, so they apply unchanged after the hops.
+so the lean statements now line up from the hd game to the extractor's output: `hd_le_prog`, then `short_acc` on its first term, then `fork_count`. they are not multiplied into one inequality, and as a chain they are for the real key and the real signer, where the extractor's task is trivial. the step that makes it non-trivial replaces the key by a uniform one while the signer keeps answering, under Hint-MLWE, and it is not stated as a game. `short_acc` and `fork_count` hold for any key and signer, so they apply unchanged after it.
+
+`Hint.lean` has two pieces toward that step. `baseSg_hint`: with t = A s + e, a signature on coins (r, e₂) and challenge c is a function of the key and the hint (c, c·s + r, c·e + e₂), with commitment round(A z − c·t + y), so the programmed signer needs the secret only through the sample Hint-MLWE gives. what is missing is the game after the step: there the commitment round(A z − c·u + y) depends on the challenge, and `progSys` takes the commitment as a function of the coins alone, so `Prog.lean` has to be generalised before the step can be written. `fork_count_prob` is `fork_count` as fractions, solved for acc:
+
+    Pr[a run wins] ≤ q/|C| + √(q·Pr[the extractor's output is an msis solution])
 
 ## the bound
 
