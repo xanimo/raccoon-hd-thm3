@@ -22,6 +22,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Keyed.lean           the counted theorems for an adversary that is given the key
     Link.lean            the hd reduction as an adversary against the base signer
     Chain.lean           short-vector runs of the hd theorem against the programmed game
+    Final.lean           the hd game against the programmed base game, one inequality
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -83,7 +84,13 @@ not in lean: the gaussian tail behind D, and the two hops after programming that
 
     Pr[P on the reduction's run in the hd theorem] ≤ Pr[P in the programmed game] + q·N'·m/|Coin|
 
-with P the short-vector event this is the first term of `raccoon_reduction_keyed`. the two are not multiplied into one statement: `raccoon_reduction_keyed` takes the signer's coins as any function of ω' and `short_le_prog` needs ω' to be a key part times N' seeds, so the instance is ω' = Ω0 × (Fin N' → Coin) with an adversary that reads Ω0 only. the two assumption hops are not stated as games, and no single theorem carries the bound from the hd game to msis.
+`hd_le_prog` in `Final.lean` is that with P the short-vector event multiplied into `raccoon_reduction_keyed`. the randomness is ω0 which holds the key, ns signer seeds, n tweak seeds and the oracle, and the adversary is given ω0, asks the hash q_h times, for at most n tweaks and for at most ns signatures:
+
+    Pr[hd game won] ≤ Pr[short vector for the base key in the programmed base game]
+        + q_h·ns·mc/|Coin| + Pr[an issued tweak has ‖s'‖ > bs or ‖e'‖ > be]
+        + (q_h + 2(n+1))·m·n/|S|
+
+mc bounds the signer seeds that give one commitment and m the tweak seeds that give one key. the first term on the right is a game in which the signer's challenges are oracle values at points no hash query reaches, and nothing after it is in this statement. the two assumption hops are not stated as games, and no single theorem carries the bound from the hd game to msis.
 
 ## the bound
 
