@@ -36,6 +36,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Tab.lean             the forgery's hash point on the table of issued commitments
     Uni.lean             the hint-form game's event at any key in the terms of the forking count
     Whole.lean           the hd game to msis in one bound, with the Hint-MLWE step as a term
+    Pre.lean             the signer's challenges sampled in advance
+    Hmlwe.lean           the Hint-MLWE term on samples with challenges the challenger picks
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -150,7 +152,13 @@ where the first is a count over the oracle against a count over Q uniform answer
 
 the difference in the second line is the Hint-MLWE term. it is stated as the difference of one event between two instances of one game, not bounded: it is the advantage of the distinguisher that is given A, a key and the hint oracle, runs the reduction and the adversary and outputs `gameEv`. for that distinguisher to exist s' and e' must not depend on the secret part of ω0, which the theorem does not require. Pr[forkExt] is the success of an MSIS solver for a uniform key and is not bounded either.
 
-what is not done: the gaussian tail behind Pr[an issued tweak is large] is an explicit probability, the decisional Hint-MLWE problem is not defined as a game of its own with (A, t, hints) against (A, u, hints) from its distributions, and the extractor's running time is not modelled.
+`Pre.lean` and `Hmlwe.lean` put that term in the form Hint-MLWE has, where the challenger and not the adversary picks the challenges. `runS` is the programmed game driven by a list of samples: signature i uses sample i and the oracle is programmed to its challenge at the dummy point. `runS_count`: with the challenges uniform, a property of the oracle seen and the run's end has the same probability as in `runH`. `hintS u smp` is the hint-form game with key u on samples (c_i, z_i, y_i) and reads no secret, `hsmp` is the list (c_i, c_i·sk + r_i, c_i·e0 + e₂_i), and `gameEv_pre` gives Pr[gameEvS key] = Pr[gameEv key] for `gameEvS`, the event computed from `hintS` on `hsmp`. `hd_le_hmlwe` is `hd_le_msis` with the second line replaced by
+
+    Pr[gameEvS at t] − Pr[gameEvS at a uniform key]
+
+so the term is the difference of one function of (key, samples, tweaks, adversary's randomness) between key = A·sk + e0 and a uniform key, with the same samples on (sk, e0) in both.
+
+what is not done: the gaussian tail behind Pr[an issued tweak is large] is an explicit probability, sk, e0 and the r_i, e₂_i are functions of a uniform sample and are not tied to the gaussians of Hint-MLWE, and the extractor's running time is not modelled.
 
 ## the bound
 
