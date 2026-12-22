@@ -147,6 +147,8 @@ in the statements above the adversary is one tree for every ω', and ω' holds t
 
 `Pre.lean` and `Hmlwe.lean` restate the Hint-MLWE term with the signer's challenges sampled by the challenger: `runS_count` shows the programmed game has the same distribution when signature i takes its challenge from a list of uniform values and programs the oracle with it, and `hd_le_hmlwe` is the bound with the term as Pr[gameEvS at t] − Pr[gameEvS at a uniform key], where `gameEvS` is computed from the key, the samples (c_i, c_i·sk + r_i, c_i·e0 + e₂_i), the tweaks and the adversary's randomness.
 
+`Asm.lean` has `hd_final` for tweaks that are functions of ρ alone: the Hint-MLWE term is the advantage of `distD`, which takes the key, the samples, an oracle and the seeds and no secret, Pr[forkExt] is replaced by the probability that the extractor `extU` outputs (c, z, y) with A z + y − c·u = 0, c ≠ 0 and norm within twice the bound at a uniform key u, and the tweak term is n times the probability that one seed's tweak is large. `tail.py` puts that probability at 2^-109.8 for s' and 2^-137.3 for e' with table 2's factor e^(1/4), numerically.
+
 ## what this does not settle
 
 - figure 9's Sign has no norm check. if the base signer rejects on a bound, O's output is conditioned on it and the signing simulation is statistically close and not exact.

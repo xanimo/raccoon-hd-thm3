@@ -38,6 +38,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Whole.lean           the hd game to msis in one bound, with the Hint-MLWE step as a term
     Pre.lean             the signer's challenges sampled in advance
     Hmlwe.lean           the Hint-MLWE term on samples with challenges the challenger picks
+    Asm.lean             public tweaks, the msis solver as a function, the tail as n times one tweak
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -158,7 +159,16 @@ the difference in the second line is the Hint-MLWE term. it is stated as the dif
 
 so the term is the difference of one function of (key, samples, tweaks, adversary's randomness) between key = A·sk + e0 and a uniform key, with the same samples on (sk, e0) in both.
 
-what is not done: the gaussian tail behind Pr[an issued tweak is large] is an explicit probability, sk, e0 and the r_i, e₂_i are functions of a uniform sample and are not tied to the gaussians of Hint-MLWE, and the extractor's running time is not modelled.
+`Asm.lean` has `hd_final`, the bound for tweaks (sP, eP) that are functions of ρ alone, with three terms changed. `gameEvS_dist`: `gameEvS` is then `distD key samples H ρs`, a predicate with no argument that depends on sk or e0, so the second line is the Hint-MLWE advantage of `distD`. `extU` is the forking extractor as a function of the uniform key and the randomness, `forkExt_sol` shows its output satisfies `msisSol` (A z + y − c·u = 0, c ≠ 0, norm at most twice the bound) whenever `forkExt` holds, and Pr[forkExt] is replaced by Pr[extU solves MSIS at a uniform key]. `tail_union` replaces Pr[an issued tweak is large] by n·Pr over one seed [‖sP‖ > bs or ‖eP‖ > be].
+
+`tail.py` bounds that one-seed probability for the rounded gaussian the signer samples, by a chernoff bound with the sub-gaussian proxy σ² + 1/4 computed from the exact probabilities:
+
+    sigma_t 48: proxy 2304.2500 (sigma^2 2304), Pr[|s'| > bs] <= 2^-109.8, Pr[|e'| > be] <= 2^-137.3
+    sigma_t 64: proxy 4096.2500 (sigma^2 4096), Pr[|s'| > bs] <= 2^-109.8, Pr[|e'| > be] <= 2^-137.3
+
+table 2's factor e^(1/4) on σ√(Nℓ) therefore gives 2^-110 a tweak for s' and not 2^-128. a factor of 1.33 in place of 1.284 gives 2^-148 by the same bound, which is 2^-128 after 2^20 tweaks. the sets here were not changed.
+
+what is not done: `tail.py` is a numerical bound and is not in lean. sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem. `extU` runs the adversary twice and checks at most Q indices, and that running time is stated here and not modelled.
 
 ## the bound
 
