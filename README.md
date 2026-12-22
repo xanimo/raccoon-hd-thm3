@@ -288,7 +288,7 @@ the upstream estimator at 6876cd0 was run on this set (`upstream/sets-pow2.json`
 
 a bit of b takes about 1.5 bits off the statistical distance and 2 off the renyi divergence of order 2, and a bit of lg σ² adds about 0.7 and 1.1. continued on those slopes to b = 64 the distance of one pair is about 2^-64 at σ² = 2^41 and 2^-85 at σ² = 2^12, and the divergence minus 1 about 2^-79 and 2^-108, so 2^20 signatures of 1152 pairs each stay within 1 + 2^-49 in divergence. at one bit of distance a bit of b, which is what counting grid points along the boundaries of the cells gives, the distance at σ² = 2^41 is 2^-40.
 
-not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer. binsec was run on ctgauss alone and not on this signer, and it is not installed on this machine.
+not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer. binsec was run on ctgauss alone and not on this signer.
 
 ## tail
 
