@@ -56,6 +56,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     tailbound.py         the numbers in it
     bench.cpp            the node's verifiers against ecdsa, for the comparison below
     tail.py              norm and length of honest signatures at depth 1000
+    tail.py              chernoff bound on the norm of a tweak
+    polar_dist.py        the polar formula on a small grid against a rounded gaussian
     upstream/            the lattice estimator's input, script and output
 
 ## build
@@ -273,7 +275,20 @@ the scheme samples rounded gaussians, `toy.py` rounds python's float gaussian, a
 
 the upstream estimator at 6876cd0 was run on this set (`upstream/sets-pow2.json`, output in `upstream/out-pow2.txt`): usvp blocks 548 for the key and 477 for the hints against 549 and 477 here, SIS block 439 against 439, and bdd, its best attack on MLWE, at 538 and 467, which at 0.292 a block is 136 bits for the hints. SIS at 439 is 128 bits.
 
-not done: ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer, and the distance of that formula on 64-bit inputs from a rounded gaussian is not bounded here. binsec was run on ctgauss alone and not on this signer.
+`polar_dist.py` measures the distance of the polar formula on a grid from a rounded gaussian by enumerating every input pair of b bits and comparing the exact distribution of the output pair with two independent rounded gaussians:
+
+    lg_sigma2 4 b 12: sd 2^-12.79  renyi2-1 2^-14.71
+    lg_sigma2 4 b 13: sd 2^-14.19  renyi2-1 2^-16.50
+    lg_sigma2 4 b 14: sd 2^-15.79  renyi2-1 2^-18.27
+    lg_sigma2 4 b 15: sd 2^-17.48  renyi2-1 2^-20.34
+    lg_sigma2 8 b 12: sd 2^-10.06  renyi2-1 2^-10.13
+    lg_sigma2 8 b 13: sd 2^-11.52  renyi2-1 2^-12.08
+    lg_sigma2 8 b 14: sd 2^-13.04  renyi2-1 2^-13.97
+    lg_sigma2 8 b 15: sd 2^-14.59  renyi2-1 2^-15.99
+
+a bit of b takes about 1.5 bits off the statistical distance and 2 off the renyi divergence of order 2, and a bit of lg σ² adds about 0.7 and 1.1. continued on those slopes to b = 64 the distance of one pair is about 2^-64 at σ² = 2^41 and 2^-85 at σ² = 2^12, and the divergence minus 1 about 2^-79 and 2^-108, so 2^20 signatures of 1152 pairs each stay within 1 + 2^-49 in divergence. at one bit of distance a bit of b, which is what counting grid points along the boundaries of the cells gives, the distance at σ² = 2^41 is 2^-40.
+
+not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer. binsec was run on ctgauss alone and not on this signer, and it is not installed on this machine.
 
 ## tail
 
