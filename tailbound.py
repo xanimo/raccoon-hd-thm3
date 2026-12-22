@@ -10,7 +10,7 @@ import sys
 from math import ceil, erfc, exp, log, log1p, pi, sqrt
 
 SET = os.environ.setdefault("RG_SET", "tight")
-assert SET in ("tight", "margin", "pow2")
+assert SET in ("tight", "margin", "pow2", "tpow2")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from estimate import derive, security  # noqa: E402
 from toy import Scheme, find_q, pick  # noqa: E402
@@ -19,6 +19,9 @@ from toy import Scheme, find_q, pick  # noqa: E402
 TH = dict(s2=55000.0, ks=0.20, sinf=10000, x2=1.38, kx=0.16, xinf=75000 if SET == "tight" else 26000)
 if SET == "pow2":  # sigma_t is 64 where the others have 48
     TH.update(s2=73400.0, sinf=13400, xinf=28000)
+if SET == "tpow2":  # sigma_t 64 and nu_w 19, so |x|/P is twice the tight set's
+    TH.update(s2=73400.0, sinf=13400, x2=2.76, xinf=80000)
+F0 = float(os.environ.get("RG_TIGHT", "1.26" if SET == "tpow2" else "1.15"))
 LN2 = log(2)
 pick()  # sets the encoding constants of the set
 
@@ -30,6 +33,9 @@ def params(f):
     if SET == "pow2":
         q = find_q(29, 18)
         return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q
+    if SET == "tpow2":
+        q = find_q(29, 19)
+        return derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q
     q = find_q(29, 20)
     return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q
 
@@ -289,15 +295,15 @@ if __name__ == "__main__":
             lp, cap = length_bound(1.0, L, verbose=(L == 3752))
             print("  padded to %d: log2 Pr[does not encode] <= %.1f" % (L, lp))
         sys.exit(0)
-    p0, _ = params(1.15)
+    p0, _ = params(F0)
     P0 = 2.0 ** p0["nu_w"]
     vz = p0["sigma_w"] ** 2 + p0["tau"] * p0["sigma_t"] ** 2 * 1001
     vh = vz + p0["tau"] * 4.0 ** p0["nu_t"] / 12 + P0 ** 2 / 6
     print("heuristic for comparison with tail.py: norm / B mean %.4f deviation %.4f"
-          % (1 / 1.15, sqrt(2 * (1024 * vz ** 2 + 1280 * vh ** 2)) / (2 * p0["B2"] ** 2 / 1.15)))
-    print("norm check at the current factor 1.15:")
-    a = norm_bound(1.15, verbose=True)
-    b = norm_bound(1.15, model=True, verbose=True)
+          % (1 / F0, sqrt(2 * (1024 * vz ** 2 + 1280 * vh ** 2)) / (2 * p0["B2"] ** 2 / F0)))
+    print("norm check at the factor %.3f:" % F0)
+    a = norm_bound(F0, verbose=True)
+    b = norm_bound(F0, model=True, verbose=True)
     for bits in (64, 128):
         for model in (False, True):
             f = factor_for(bits, model)
@@ -305,7 +311,7 @@ if __name__ == "__main__":
             bk, bh, bs = security(p)
             print("2^-%d %s: factor %.3f, estimate.py bits key %.0f hint %.0f msis %.0f, B_MSIS/q %.3f"
                   % (bits, "model" if model else "proved", f, .292 * bk, .292 * bh, .292 * bs, p["BM"] / q))
-    print("length at factor 1.15:")
-    for L in (3480, 3496, 3512, 3520, 3528):
-        lp, cap = length_bound(1.15, L, verbose=(L == 3480))
+    print("length at factor %.3f:" % F0)
+    for L in ((3480, 3496, 3512, 3520, 3528) if SET == "tight" else (3608, 3624, 3640, 3656, 3672)):
+        lp, cap = length_bound(F0, L, verbose=(L == 3480))
         print("  padded to %d: log2 Pr[does not encode] <= %.1f" % (L, lp))

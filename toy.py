@@ -281,6 +281,13 @@ def pick():
         Scheme.HK = int(os.environ.get("RG_HK", "2"))
         return (derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q,
                 int(os.environ.get("RG_SIGLEN", "3768")))
+    if os.environ.get("RG_SET") == "tpow2":
+        # the tight bound on ctgauss's widths, with nu_w 19 to keep msis at 128 bits
+        q = find_q(29, 19)
+        Scheme.HK = int(os.environ.get("RG_HK", "1"))
+        f = float(os.environ.get("RG_TIGHT", "1.26"))
+        return (derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q,
+                int(os.environ.get("RG_SIGLEN", "3656")))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 

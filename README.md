@@ -48,6 +48,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     proved/              the same for the tight set at the bound and padding tailbound.md proves
     margin/              the same for table 2's bound with room for the estimator's bdd attack
     pow2/                the margin set with widths ctgauss samples
+    tpow2/               the tight bound on those widths, the set to work from
     ctgauss/             xanimo/ctgauss at f243bc3 with its inputs widened to 128 bits
     sign.cpp             a signer in integers with constant-time sampling
     cdt.py cdt.h         its 128-bit tables
@@ -302,6 +303,21 @@ the last line is the same harness with one branch on a secret added. `binsec/mat
 the 128-bit code is a local branch of ctgauss and is not in its public repository. on it: 0 mismatches against mpmath at 640 bits on 1M attempts over both limb sizes, valgrind clean for gcc 13 and clang 18, binsec secure on 19 of 20 builds at every lg σ² and unknown on clang -Os with 32-bit limbs, where it cannot decode a movmskps, and ctgauss's lean proof of the rounding rebuilt for the new widths, which gives the correct rounding outside 2^-128 + 2^-148 of a half-integer. in the signer on pow2, 40/40 signatures at depths 0 to 3 and 8/8 at depths up to 7000 verify in `verify.cpp`, valgrind `ct` reports nothing, and `binsec/run.sh` gives the same 24 secure and the failing control. signing takes about 80 ms with gcc and 46 ms with clang on the laptop with other jobs running, against 38 and 28 with 64-bit inputs.
 
 not done: the bound takes the rounding of the 128-bit code as given outside a band of 2^-127. cbmc, z3 and cvc5 have not been rerun on it, so the integer facts the lean proof starts from are checked for the 64-bit code only.
+
+## working set
+
+`RG_SET=tpow2` is the tight verifier bound on ctgauss's widths: σt² = 2^12, σw² = 2^41, νt 17, νw 19, q 531628033, and the bound 1.26 times the root mean square norm of an honest signature at depth 1000. νw is 19 where the tight set has 20, since at 20 with these widths msis falls to 436 blocks.
+
+    $ RG_SET=tpow2 python3 toy.py emit 6 tpow2/params.h tpow2/vectors.txt
+    $ g++ -O2 -DRG_PARAMS='"tpow2/params.h"' -o verify verify.cpp && ./verify tpow2/vectors.txt
+    54 vectors, 6 valid, 0 mismatches
+    $ cc -O2 -c ctgauss/ctgauss.c && g++ -O2 -DRG_PARAMS='"tpow2/params.h"' -o sign sign.cpp ctgauss.o
+
+`estimate.py` gives key 549 blocks (160 bits), hints 477 (139) and msis 440 (128), with B_MSIS/q 0.594. the key is 1968 bytes and the signature 3557 at the mean with deviation 4.7, padded to 3656, so a spend is 5624 bytes against 6056 for pow2. `RG_SET=tpow2 python3 -I tailbound.py` proves the norm check fails with chance at most 2^-129.1 and the padding at most 2^-82.8, for a key within thresholds that 400 of 400 keys met at depths 0 and 1000 (`tailbound.py keys 400`). 400/400 signatures from `sign.cpp` at depths 0 to 3 verify in `verify.cpp`, 40/40 of them also in `toy.py`, with the norm at 0.79 of the bound. over 2M samples of each width the deviations are 1.0004 and 1.0002 of their targets. valgrind `ct` reports nothing.
+
+the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpow2.txt`) gives usvp 549 and 477, bdd 539 and 468 which is 136 bits for the hints, and SIS 440. `SET=tpow2 binsec/run.sh` gives 24 secure and the failing control (`binsec/matrix-tpow2.txt`). signatures at depths 1000 and 2000 verify.
+
+not done: no signature at depth above 2000 was made on this set.
 
 ## tail
 
