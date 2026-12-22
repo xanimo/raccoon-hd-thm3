@@ -168,7 +168,7 @@ so the term is the difference of one function of (key, samples, tweaks, adversar
     sigma_t 48: proxy 2304.2500 (sigma^2 2304), Pr[|s'| > bs] <= 2^-109.8, Pr[|e'| > be] <= 2^-137.3
     sigma_t 64: proxy 4096.2500 (sigma^2 4096), Pr[|s'| > bs] <= 2^-109.8, Pr[|e'| > be] <= 2^-137.3
 
-table 2's factor e^(1/4) on σ√(Nℓ) therefore gives 2^-110 a tweak for s' and not 2^-128. a factor of 1.33 in place of 1.284 gives 2^-148 by the same bound, which is 2^-128 after 2^20 tweaks. the sets here were not changed.
+table 2's factor e^(1/4) on σ√(Nℓ) therefore gives 2^-110 a tweak for s' and not 2^-128. `estimate.py` and `params.py` now take the factor from `tail_factor`, which solves the same bound for 2^-148, which is 2^-128 after 2^20 tweaks: 1.332 on σ√(Nℓ) and 1.295 on σ√(Nk) in place of 1.284. it enters the MSIS bound of the proof only, so the verifier's constants and the vectors are unchanged. B_MSIS/q goes from 0.5880 to 0.5882 on the margin set and from 0.6046 to 0.6049 on pow2 with SIS blocks 441 and 439 as before, and the first set's block goes from 441 to 440.
 
 what is not done: `tail.py` is a numerical bound and is not in lean. sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem. `extU` runs the adversary twice and checks at most Q indices, and that running time is stated here and not modelled.
 

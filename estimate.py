@@ -86,6 +86,19 @@ def min_tau(N, lam=128):
     return t
 
 
+def tail_factor(d, sigma, bits=148):
+    """c with Pr[|x|_2 > c sigma sqrt(d)] <= 2^-bits for d rounded gaussians of width sigma, by
+    the chernoff bound of tail.py with proxy sigma^2 + 1/4: 2^-128 after 2^20 tweaks."""
+    lo, hi = 1.0, 9.0
+    for _ in range(80):
+        m = (lo + hi) / 2
+        if (d / 2) * (log(m) + 1 - m) > -bits * log(2):
+            lo = m
+        else:
+            hi = m
+    return sqrt(hi * (1 + 1 / (4 * sigma ** 2)))
+
+
 def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigma_w=None, tau=None, tight=None):
     """Everything table 2 fixes from the free parameters, and the sizes."""
     q = q or 2 ** qbits
@@ -105,7 +118,7 @@ def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigm
         # the verifier's bound as a multiple of the root mean square norm of an honest
         # signature at depth n, in place of table 2's worst case
         B2 = tight * sqrt(N * l * sz ** 2 + 4 ** nu_w * N * k * sh ** 2)
-    se = tau * exp(.25) * sigma_t * sqrt(n) * (sqrt(N * l) + sqrt(N * k))
+    se = tau * sigma_t * sqrt(n) * (tail_factor(N * l, sigma_t) * sqrt(N * l) + tail_factor(N * k, sigma_t) * sqrt(N * k))
     BST = B2 + se + (tau * (2 ** (nu_t - 1) + mt) + 2 ** (nu_w - 1) + 2 * mw) * Nk + sqrt(tau)
     BM = 2 * BST
     key = ceil(N * k * max(1, log2(q) - nu_t) / 8) + 16 + 32

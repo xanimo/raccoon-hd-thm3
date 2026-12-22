@@ -7,6 +7,19 @@ from math import e, exp, log, log2, pi, sqrt
 import sys
 
 
+def tail_factor(d, sigma, bits=148):
+    """c with Pr[|x|_2 > c sigma sqrt(d)] <= 2^-bits for d rounded gaussians of width sigma, by
+    the chernoff bound of tail.py with proxy sigma^2 + 1/4: 2^-128 after 2^20 tweaks."""
+    lo, hi = 1.0, 9.0
+    for _ in range(80):
+        m = (lo + hi) / 2
+        if (d / 2) * (log(m) + 1 - m) > -bits * log(2):
+            lo = m
+        else:
+            hi = m
+    return sqrt(hi * (1 + 1 / (4 * sigma ** 2)))
+
+
 def delta(b):
     return ((pi * b) ** (1 / b) * b / (2 * pi * e)) ** (1 / (2 * (b - 1)))
 
@@ -27,7 +40,7 @@ def bounds(q, N, k, l, nu_t, nu_w, tau, sigma_t, sigma_w, n):
     Nk, Nkl = sqrt(N * k), sqrt(N * (k + l))
     mt, mw = q % 2**nu_t, q % 2**nu_w
     B2 = exp(.25) * (sqrt(n + 1) * tau * sigma_t + sigma_w) * Nkl + (tau * 2**nu_t + 2**(nu_w + 1)) * Nk
-    se = tau * exp(.25) * sigma_t * sqrt(n) * (sqrt(N * l) + sqrt(N * k))
+    se = tau * sigma_t * sqrt(n) * (tail_factor(N * l, sigma_t) * sqrt(N * l) + tail_factor(N * k, sigma_t) * sqrt(N * k))
     paper = B2 + sqrt(tau) + (tau * 2**nu_t + 2**(nu_w + 1)) * Nk
     via_base = B2 + se + (3 * tau * 2**nu_t + 2**(nu_w + 1)) * Nk + sqrt(tau) + (tau * 2**nu_t + 2**(nu_w + 1)) * Nk
     direct = B2 + se + (tau * (2**(nu_t - 1) + mt) + 2**(nu_w - 1) + 2 * mw) * Nk + sqrt(tau)
