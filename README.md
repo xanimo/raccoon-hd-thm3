@@ -58,6 +58,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     tail.py              norm and length of honest signatures at depth 1000
     tail.py              chernoff bound on the norm of a tweak
     polar_dist.py        the polar formula on a small grid against a rounded gaussian
+    sampler-distance.md  a bound on that distance for 64-bit inputs
     binsec/              binsec/rel harness for the signer's arithmetic, and its results
     upstream/            the lattice estimator's input, script and output
 
@@ -296,7 +297,9 @@ a bit of b takes about 1.5 bits off the statistical distance and 2 off the renyi
 
 the last line is the same harness with one branch on a secret added. `binsec/matrix.txt` has every line. the split does not change the signer's output: 12 signatures from a fixed seed are byte-identical before and after on both the table and the ctgauss builds, and `./sign ct` under valgrind is still clean. not covered by binsec: SHAKE, the loop that draws attempts until ctgauss accepts, the retry on a rejected signature, and the encoding of z and h, which are public once an attempt passes. ctgauss has its own binsec run in its repository.
 
-not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer.
+`sampler-distance.md` bounds the same divergence by counting grid points against areas: at most 2^30·σ²·h² a pair for 64-bit inputs, which is 2^-55 at σ² = 2^41, so over 2^20 signatures everything the signer samples is within 2^-13.4 in statistical distance of the ideal. that is 26 bits of constant above the measurement, and with 128-bit inputs the same bound is 2^-77. it is written out by hand and not machine-checked.
+
+not done: the measured figures are a fit over b from 12 to 15 continued 49 bits and are not a bound, and the bound that is proved leaves 2^-13.4 at 64-bit inputs. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer.
 
 ## tail
 
