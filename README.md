@@ -58,6 +58,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     tail.py              norm and length of honest signatures at depth 1000
     tail.py              chernoff bound on the norm of a tweak
     polar_dist.py        the polar formula on a small grid against a rounded gaussian
+    binsec/              binsec/rel harness for the signer's arithmetic, and its results
     upstream/            the lattice estimator's input, script and output
 
 ## build
@@ -288,7 +289,14 @@ the upstream estimator at 6876cd0 was run on this set (`upstream/sets-pow2.json`
 
 a bit of b takes about 1.5 bits off the statistical distance and 2 off the renyi divergence of order 2, and a bit of lg σ² adds about 0.7 and 1.1. continued on those slopes to b = 64 the distance of one pair is about 2^-64 at σ² = 2^41 and 2^-85 at σ² = 2^12, and the divergence minus 1 about 2^-79 and 2^-108, so 2^20 signatures of 1152 pairs each stay within 1 + 2^-49 in divergence. at one bit of distance a bit of b, which is what counting grid points along the boundaries of the cells gives, the distance at σ² = 2^41 is 2^-40.
 
-not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer. binsec was run on ctgauss alone and not on this signer.
+`binsec/` runs binsec/rel 0.11.3 with bitwuzla on the signer's own arithmetic. `sign.cpp` has it in three functions with no sampling and no public branch inside: `add_core` (t += A s2 + e2, s += s2, which is keygen and the tweak), `commit_core` (w = round(A r + e')) and `respond_core` (z, h, the norm and the accept bit). the harness marks s2, e2, r, e' and s secret with A, t, the challenge and w concrete, and `run.sh` checks each function under g++ 13 and clang++ 18 at -O1, -O2, -O3 and -Os on the pow2 set:
+
+    24 status=secure
+    control-leak status=insecure cf=[93451 / 93452 control flow checks pass] mem=[196601 / 196601 memory access checks pass]
+
+the last line is the same harness with one branch on a secret added. `binsec/matrix.txt` has every line. the split does not change the signer's output: 12 signatures from a fixed seed are byte-identical before and after on both the table and the ctgauss builds, and `./sign ct` under valgrind is still clean. not covered by binsec: SHAKE, the loop that draws attempts until ctgauss accepts, the retry on a rejected signature, and the encoding of z and h, which are public once an attempt passes. ctgauss has its own binsec run in its repository.
+
+not done: those figures are a fit over b from 12 to 15 continued 49 bits and are not a bound. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer.
 
 ## tail
 

@@ -337,24 +337,29 @@ static void wipe(void* p, size_t n)
     while (n--) *v++ = 0;
 }
 
-// t += A s2 + e2 and s += s2, with s2 and e2 from the stream g. Keygen is this from zero.
-static void add_key(Key& k, Shake256& g)
+// t += A s2 + e2 and s += s2. Straight-line in s2 and e2.
+static void add_core(Key& k, const i64 s2[RG_L][RG_N], const i64 e2[RG_K][RG_N])
 {
-    static i64 s2[RG_L][RG_N], e2[RG_N];
     static u64 as[RG_K][RG_N];
-    for (int j = 0; j < L; j++) gauss_t(g, s2[j]);
     mulA(k, s2, as);
-    for (int i = 0; i < K; i++) {
-        gauss_t(g, e2);
-        for (int n = 0; n < N; n++) k.t[i][n] = addmod(k.t[i][n], addmod(as[i][n], red(e2[n])));
-    }
+    for (int i = 0; i < K; i++)
+        for (int n = 0; n < N; n++) k.t[i][n] = addmod(k.t[i][n], addmod(as[i][n], red(e2[i][n])));
     for (int j = 0; j < L; j++)
         for (int n = 0; n < N; n++) k.s[j][n] += s2[j][n];
+    wipe(as, sizeof(as));
+}
+
+// add_core with s2 and e2 from the stream g. Keygen is this from zero.
+static void add_key(Key& k, Shake256& g)
+{
+    static i64 s2[RG_L][RG_N], e2[RG_K][RG_N];
+    for (int j = 0; j < L; j++) gauss_t(g, s2[j]);
+    for (int i = 0; i < K; i++) gauss_t(g, e2[i]);
+    add_core(k, s2, e2);
     PUBLIC(k.t, sizeof(k.t));
     identifier(k);
     wipe(s2, sizeof(s2));
     wipe(e2, sizeof(e2));
-    wipe(as, sizeof(as));
 }
 
 /** Zeroes the secret of a key that is no longer needed. */
@@ -428,12 +433,60 @@ static inline void measure(i64 x, int k, u64 top, u64& bits, u64& over)
     over |= neg((i64)(top - hi));
 }
 
+// W = round(A r + e2). Straight-line in r and e2.
+static void commit_core(const Key& k, const i64 r[RG_L][RG_N], const i64 e2[RG_K][RG_N], u64 W[RG_K][RG_N])
+{
+    mulA(k, r, W);
+    for (int i = 0; i < K; i++)
+        for (int n = 0; n < N; n++) W[i][n] = rsh(addmod(W[i][n], red(e2[i][n])), RG_NU_W, RG_QW);
+}
+
+// z = c s + r and h = w - round(A z - c 2^nu_t t^), with S and C in the transform domain.
+// Returns nonzero if the attempt is to be rejected. Straight-line in S and r.
+static u64 respond_core(const Key& k, const u64 S[RG_L][RG_N], const i64 r[RG_L][RG_N], const u64 C[RG_N],
+                        const u64 W[RG_K][RG_N], i64 z[RG_L][RG_N], i64 h[RG_K][RG_N], u64 T[RG_N], u128& norm)
+{
+    static u64 X[RG_K][RG_N];
+    for (int j = 0; j < L; j++) {
+        for (int n = 0; n < N; n++) T[n] = mulmod(C[n], S[j][n]);
+        intt(T);
+        for (int n = 0; n < N; n++) z[j][n] = centre(T[n], Q) + r[j][n];
+    }
+    mulA(k, z, X);
+    u64 bits = 0, over = 0;
+    norm = 0;
+    for (int i = 0; i < K; i++) {
+        for (int n = 0; n < N; n++) T[n] = rsh(k.t[i][n], RG_NU_T, RG_QT) << RG_NU_T;
+        ntt(T);
+        for (int n = 0; n < N; n++) T[n] = mulmod(C[n], T[n]);
+        intt(T);
+        for (int n = 0; n < N; n++) {
+            u64 y = rsh(submod(X[i][n], T[n]), RG_NU_W, RG_QW);
+            u64 dlt = W[i][n] - y;
+            dlt += RG_QW & neg((i64)dlt);
+            h[i][n] = centre(dlt, RG_QW);
+        }
+    }
+    for (int j = 0; j < L; j++)
+        for (int n = 0; n < N; n++) {
+            norm += (u128)((u64)(z[j][n] * z[j][n]));
+            measure(z[j][n], RG_ZK, RG_ZMAX, bits, over);
+        }
+    for (int i = 0; i < K; i++)
+        for (int n = 0; n < N; n++) {
+            norm += (u128)((u64)(h[i][n] * h[i][n])) << (2 * RG_NU_W);
+            measure(h[i][n], RG_HK, RG_HMAX, bits, over);
+        }
+    // accept if the norm is within the bound, no unary part is over its cap and it fits
+    return (u64)(((u128)RG_B2SQ - norm) >> 127) | (over & 1) | (neg((i64)(8 * (RG_SIGLEN - 32) - bits)) & 1);
+}
+
 /** Signs the 32-byte mu. rnd is the signer's randomness. Returns the number of attempts. */
 static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[32],
                 unsigned char sig[RG_SIGLEN], u64* normsq)
 {
-    static i64 r[RG_L][RG_N], e2[RG_N], z[RG_L][RG_N], h[RG_K][RG_N], c[RG_N];
-    static u64 W[RG_K][RG_N], X[RG_K][RG_N], S[RG_L][RG_N], C[RG_N], T[RG_N];
+    static i64 r[RG_L][RG_N], e2[RG_K][RG_N], z[RG_L][RG_N], h[RG_K][RG_N], c[RG_N];
+    static u64 W[RG_K][RG_N], S[RG_L][RG_N], C[RG_N], T[RG_N];
     unsigned char ch[32];
     for (int j = 0; j < L; j++) {
         for (int n = 0; n < N; n++) S[j][n] = red(k.s[j][n]);
@@ -447,11 +500,8 @@ static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[3
 
         // w = round(A r + e')
         for (int j = 0; j < L; j++) gauss_w(g, r[j]);
-        mulA(k, r, W);
-        for (int i = 0; i < K; i++) {
-            gauss_w(g, e2);
-            for (int n = 0; n < N; n++) W[i][n] = rsh(addmod(W[i][n], red(e2[n])), RG_NU_W, RG_QW);
-        }
+        for (int i = 0; i < K; i++) gauss_w(g, e2[i]);
+        commit_core(k, r, e2, W);
         PUBLIC(W, sizeof(W));
 
         Shake256 hh;
@@ -467,41 +517,8 @@ static int sign(const Key& k, const unsigned char* mu, const unsigned char rnd[3
         for (int n = 0; n < N; n++) C[n] = red(c[n]);
         ntt(C);
 
-        // z = c s + r
-        for (int j = 0; j < L; j++) {
-            for (int n = 0; n < N; n++) T[n] = mulmod(C[n], S[j][n]);
-            intt(T);
-            for (int n = 0; n < N; n++) z[j][n] = centre(T[n], Q) + r[j][n];
-        }
-
-        // h = w - round(A z - c 2^nu_t t^)
-        mulA(k, z, X);
-        u64 bits = 0, over = 0;
-        u128 norm = 0;
-        for (int i = 0; i < K; i++) {
-            for (int n = 0; n < N; n++) T[n] = rsh(k.t[i][n], RG_NU_T, RG_QT) << RG_NU_T;
-            ntt(T);
-            for (int n = 0; n < N; n++) T[n] = mulmod(C[n], T[n]);
-            intt(T);
-            for (int n = 0; n < N; n++) {
-                u64 y = rsh(submod(X[i][n], T[n]), RG_NU_W, RG_QW);
-                u64 dlt = W[i][n] - y;
-                dlt += RG_QW & neg((i64)dlt);
-                h[i][n] = centre(dlt, RG_QW);
-            }
-        }
-        for (int j = 0; j < L; j++)
-            for (int n = 0; n < N; n++) {
-                norm += (u128)((u64)(z[j][n] * z[j][n]));
-                measure(z[j][n], RG_ZK, RG_ZMAX, bits, over);
-            }
-        for (int i = 0; i < K; i++)
-            for (int n = 0; n < N; n++) {
-                norm += (u128)((u64)(h[i][n] * h[i][n])) << (2 * RG_NU_W);
-                measure(h[i][n], RG_HK, RG_HMAX, bits, over);
-            }
-        // accept if the norm is within the bound, no unary part is over its cap and it fits
-        u64 bad = (u64)(((u128)RG_B2SQ - norm) >> 127) | (over & 1) | (neg((i64)(8 * (RG_SIGLEN - 32) - bits)) & 1);
+        u128 norm;
+        u64 bad = respond_core(k, S, r, C, W, z, h, T, norm);
         PUBLIC(&bad, sizeof(bad));
         if (bad) continue;
         PUBLIC(z, sizeof(z));
