@@ -49,7 +49,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     margin/              the same for table 2's bound with room for the estimator's bdd attack
     pow2/                the margin set with widths ctgauss samples
     tpow2/               the tight bound on those widths, the set to work from
-    ctgauss/             xanimo/ctgauss at f243bc3 with its inputs widened to 128 bits
+    ctgauss/             xanimo/ctgauss, branch wide-inputs at 9a0efab
     sign.cpp             a signer in integers with constant-time sampling
     cdt.py cdt.h         its 128-bit tables
     test_sign.py         its output against toy.py
@@ -300,9 +300,7 @@ the last line is the same harness with one branch on a secret added. `binsec/mat
 
 `sampler-distance.md` bounds the same divergence by counting grid points against areas. for 64-bit inputs it gives at most 2^30·σ²·h² a pair, which is 2^-55 at σ² = 2^41 and only 2^-13.4 in statistical distance over 2^20 signatures, so `ctgauss/` here takes 128-bit inputs: x = a·2^-127 from 32 bytes an attempt. the bound is then 2^35·σ²·h², which is 2^-178 a pair, and over 2^20 signatures everything the signer samples is within 2^-74.9 in statistical distance of the ideal. it is written out by hand and not machine-checked.
 
-the 128-bit code is a local branch of ctgauss and is not in its public repository. on it: 0 mismatches against mpmath at 640 bits on 1M attempts over both limb sizes, valgrind clean for gcc 13 and clang 18, binsec secure on 19 of 20 builds at every lg σ² and unknown on clang -Os with 32-bit limbs, where it cannot decode a movmskps, and ctgauss's lean proof of the rounding rebuilt for the new widths, which gives the correct rounding outside 2^-128 + 2^-148 of a half-integer. in the signer on pow2, 40/40 signatures at depths 0 to 3 and 8/8 at depths up to 7000 verify in `verify.cpp`, valgrind `ct` reports nothing, and `binsec/run.sh` gives the same 24 secure and the failing control. signing takes about 80 ms with gcc and 46 ms with clang on the laptop with other jobs running, against 38 and 28 with 64-bit inputs.
-
-not done: the bound takes the rounding of the 128-bit code as given outside a band of 2^-127. cbmc, z3 and cvc5 have not been rerun on it, so the integer facts the lean proof starts from are checked for the 64-bit code only.
+the 128-bit code is the `wide-inputs` branch of ctgauss at 9a0efab. on it: 0 mismatches against mpmath at 640 bits on 1M attempts over both limb sizes, valgrind clean for gcc 13 and clang 18, binsec secure on all 20 builds at every lg σ², and ctgauss's cbmc, z3, cvc5 and lean proofs rerun at the new widths, which give memory safety, exact integer primitives and the correct rounding outside 2^-128 + 2^-148 of a half-integer. in the signer on pow2, 40/40 signatures at depths 0 to 3 and 8/8 at depths up to 7000 verify in `verify.cpp`, valgrind `ct` reports nothing, and `binsec/run.sh` gives the same 24 secure and the failing control. signing takes about 80 ms with gcc and 46 ms with clang on the laptop with other jobs running, against 38 and 28 with 64-bit inputs.
 
 ## working set
 

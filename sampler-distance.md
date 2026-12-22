@@ -1,6 +1,6 @@
 # distance of the polar sampler from a rounded gaussian
 
-bounds the order 2 rényi divergence of one output pair of ctgauss from two independent rounded gaussians by 1 + 2^35·σ²·h², for inputs of b = 128 bits with h = 2^-(b-1) = 2^-127 and 64 ≤ σ ≤ 2^48, by counting grid points against areas cell by cell. written out by hand, not machine-checked, and nobody else has read it. it takes as given that the 128-bit code returns the correct rounding outside a band of less than 2^-127 around the half-integers, which is proved for the 64-bit code and not for this one.
+bounds the order 2 rényi divergence of one output pair of ctgauss from two independent rounded gaussians by 1 + 2^35·σ²·h², for inputs of b = 128 bits with h = 2^-(b-1) = 2^-127 and 64 ≤ σ ≤ 2^48, by counting grid points against areas cell by cell. written out by hand, not machine-checked, and nobody else has read it. it uses that the 128-bit code returns the correct rounding outside a band of less than 2^-127 around the half-integers, which ctgauss's proofs give.
 
 ## setting
 
@@ -14,7 +14,7 @@ Dψ has singular values λ_r = R·ρ/(2σ'²) along the radius and λ_t = ρ/R a
 
 (2) a square that does not meet the boundary of E_c lies inside or outside it, so |m_c·h² − A_c| ≤ h²·b_c, with m_c the number of grid points in E_c and b_c the number of squares that meet the boundary.
 
-(3) ctgauss returns the correct rounding unless a coordinate of y is within δ < 2^-127 of a half-integer, and then possibly the neighbouring integer. such a point is within 2δ < 2h of the boundary of E_c in x, since λ_r, λ_t ≤ 2 where there is a half-integer line, so each of its coordinates is within 2h of a boundary point's and that boundary point lies in one of 16 squares around it. a square counted in b_c therefore accounts for at most 16 such points and |n_c − m_c| ≤ 16·b_c. with (2), |n_c·h² − A_c| ≤ 17·h²·b_c. the 64-bit code has δ = 2^-128 + 2^-149 by its lean proof. the same steps on the 128-bit code give 2^-128 + 2^-148, since the exponent e now reaches 254 and the error of the logarithm 235·2^-256 in place of 118·2^-256, and that has not been rerun in lean or cbmc.
+(3) ctgauss returns the correct rounding unless a coordinate of y is within δ < 2^-127 of a half-integer, and then possibly the neighbouring integer. such a point is within 2δ < 2h of the boundary of E_c in x, since λ_r, λ_t ≤ 2 where there is a half-integer line, so each of its coordinates is within 2h of a boundary point's and that boundary point lies in one of 16 squares around it. a square counted in b_c therefore accounts for at most 16 such points and |n_c − m_c| ≤ 16·b_c. with (2), |n_c·h² − A_c| ≤ 17·h²·b_c. ctgauss's lean proof gives δ = 2^-128 + 2^-148 for the 128-bit code, from integer facts cbmc checks on it.
 
 the same count on the unit circle gives n_D·h² = π(1 + ε) with |ε| ≤ 9h, and
 
