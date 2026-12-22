@@ -48,7 +48,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     proved/              the same for the tight set at the bound and padding tailbound.md proves
     margin/              the same for table 2's bound with room for the estimator's bdd attack
     pow2/                the margin set with widths ctgauss samples
-    ctgauss/             xanimo/ctgauss at f243bc3: ctgauss.c, ctgauss.h, recip_table.h
+    ctgauss/             xanimo/ctgauss at f243bc3 with its inputs widened to 128 bits
     sign.cpp             a signer in integers with constant-time sampling
     cdt.py cdt.h         its 128-bit tables
     test_sign.py         its output against toy.py
@@ -263,7 +263,7 @@ pinned to one core of the same laptop (i5-10300H, a browser running), five runs 
 
 ## ctgauss
 
-the scheme samples rounded gaussians, `toy.py` rounds python's float gaussian, and `sign.cpp` above replaces that with a discrete gaussian from tables which is a different distribution. `ctgauss` computes the rounded gaussian itself in constant time for σ² a power of two, so `RG_SET=pow2` is the margin set with σt² = 2^12 and σw² = 2^41 in place of table 2's minima 48 and 1438693, and `params.h` then carries `RG_LGS2T` and `RG_LGS2W`, which make `sign.cpp` draw every gaussian from `ctgauss_pair` on 16 bytes of the SHAKE256 stream an attempt.
+the scheme samples rounded gaussians, `toy.py` rounds python's float gaussian, and `sign.cpp` above replaces that with a discrete gaussian from tables which is a different distribution. `ctgauss` computes the rounded gaussian itself in constant time for σ² a power of two, so `RG_SET=pow2` is the margin set with σt² = 2^12 and σw² = 2^41 in place of table 2's minima 48 and 1438693, and `params.h` then carries `RG_LGS2T` and `RG_LGS2W`, which make `sign.cpp` draw every gaussian from `ctgauss_pair` on 32 bytes of the SHAKE256 stream an attempt.
 
     $ RG_SET=pow2 python3 toy.py emit 6 pow2/params.h pow2/vectors.txt
     $ cc -O2 -c ctgauss/ctgauss.c
@@ -297,9 +297,11 @@ a bit of b takes about 1.5 bits off the statistical distance and 2 off the renyi
 
 the last line is the same harness with one branch on a secret added. `binsec/matrix.txt` has every line. the split does not change the signer's output: 12 signatures from a fixed seed are byte-identical before and after on both the table and the ctgauss builds, and `./sign ct` under valgrind is still clean. not covered by binsec: SHAKE, the loop that draws attempts until ctgauss accepts, the retry on a rejected signature, and the encoding of z and h, which are public once an attempt passes. ctgauss has its own binsec run in its repository.
 
-`sampler-distance.md` bounds the same divergence by counting grid points against areas: at most 2^30·σ²·h² a pair for 64-bit inputs, which is 2^-55 at σ² = 2^41, so over 2^20 signatures everything the signer samples is within 2^-13.4 in statistical distance of the ideal. that is 26 bits of constant above the measurement, and with 128-bit inputs the same bound is 2^-77. it is written out by hand and not machine-checked.
+`sampler-distance.md` bounds the same divergence by counting grid points against areas. for 64-bit inputs it gives at most 2^30·σ²·h² a pair, which is 2^-55 at σ² = 2^41 and only 2^-13.4 in statistical distance over 2^20 signatures, so `ctgauss/` here takes 128-bit inputs: x = a·2^-127 from 32 bytes an attempt. the bound is then 2^35·σ²·h², which is 2^-178 a pair, and over 2^20 signatures everything the signer samples is within 2^-74.9 in statistical distance of the ideal. it is written out by hand and not machine-checked.
 
-not done: the measured figures are a fit over b from 12 to 15 continued 49 bits and are not a bound, and the bound that is proved leaves 2^-13.4 at 64-bit inputs. ctgauss's proof is that an output is the correct rounding of the polar formula unless within 2^-128 + 2^-149 of a half-integer.
+the 128-bit code is a local branch of ctgauss and is not in its public repository. on it: 0 mismatches against mpmath at 640 bits on 1M attempts over both limb sizes, valgrind clean for gcc 13 and clang 18, binsec secure on 19 of 20 builds at every lg σ² and unknown on clang -Os with 32-bit limbs, where it cannot decode a movmskps, and ctgauss's lean proof of the rounding rebuilt for the new widths, which gives the correct rounding outside 2^-128 + 2^-148 of a half-integer. in the signer on pow2, 40/40 signatures at depths 0 to 3 and 8/8 at depths up to 7000 verify in `verify.cpp`, valgrind `ct` reports nothing, and `binsec/run.sh` gives the same 24 secure and the failing control. signing takes about 80 ms with gcc and 46 ms with clang on the laptop with other jobs running, against 38 and 28 with 64-bit inputs.
+
+not done: the bound takes the rounding of the 128-bit code as given outside a band of 2^-127. cbmc, z3 and cvc5 have not been rerun on it, so the integer facts the lean proof starts from are checked for the 64-bit code only.
 
 ## tail
 

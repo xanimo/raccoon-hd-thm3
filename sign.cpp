@@ -214,20 +214,18 @@ static void intt(u64* a)
 // ---- gaussians
 
 #ifdef RG_LGS2T
-// Rounded gaussians of variance 2^lg from ctgauss, 16 bytes of the stream an attempt. Whether
+// Rounded gaussians of variance 2^lg from ctgauss, 32 bytes of the stream an attempt. Whether
 // an attempt is accepted is public, as in ctgauss_from_stream.
 static void gauss_ct(Shake256& g, i64* out, unsigned int lg)
 {
     for (int i = 0; i < N; i += 2) {
         for (;;) {
-            unsigned char b[16];
-            int64_t a[2] = {0, 0}, v[2];
-            g.squeeze(b, 16);
-            for (int j = 0; j < 8; j++) {
-                a[0] |= (int64_t)((u64)b[j] << (8 * j));
-                a[1] |= (int64_t)((u64)b[8 + j] << (8 * j));
-            }
-            int ok = ctgauss_pair(a[0], a[1], lg, v);
+            unsigned char b[32];
+            uint64_t a[4] = {0, 0, 0, 0};
+            int64_t v[2];
+            g.squeeze(b, 32);
+            for (int j = 0; j < 32; j++) a[j >> 3] |= (uint64_t)b[j] << (8 * (j & 7));
+            int ok = ctgauss_pair(a, a + 2, lg, v);
             PUBLIC(&ok, sizeof(ok));
             if (!ok) continue;
             out[i] = v[0];
