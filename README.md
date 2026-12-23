@@ -40,6 +40,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Hmlwe.lean           the Hint-MLWE term on samples with challenges the challenger picks
     Asm.lean             public tweaks, the msis solver as a function, the tail as n times one tweak
     Tail.lean            the norm of independent sub-gaussian coordinates, the proxy after rounding
+    Ext.lean             the extractor with two runs of the adversary
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -180,7 +181,9 @@ table 2's factor e^(1/4) on σ√(Nℓ) therefore gives 2^-110 a tweak for s' an
 
 by writing exp(θx²) as the moment generating function of a standard gaussian at √(2θ)·x, which gives E exp(θX²) ≤ (1 − 2θV)^(-1/2), and a chernoff bound at θ = (1 − 1/c²)/(2V). `rounded_subgaussian`: a variable of proxy v plus an error of mean zero within 1/2 has proxy (√v + 1/2)², from hoeffding's lemma. `integral_round_sub` gives that mean for a law that is symmetric about 0 with no mass on the ties, and `rounded_gaussian_tail` puts the three together for the sampler's ideal output: for d independent gaussians of variance v rounded to the nearest integer, Pr[c²·(√v + 1/2)²·d ≤ Σ round(Yᵢ)²] ≤ (c²·e^(1−c²))^(d/2), with no hypothesis left but independence and the law. `tweak_tail` is the same for a sum of n tweaks, with n·(√v + 1/2)² in place of (√v + 1/2)², for rows that are independent of each other and n independent gaussians within a row, which is the bound `tail_factor` solves. all depend on lean's three standard axioms only. `tail.py`'s proxy σ² + 1/4 comes from a grid and is not proved, so `tail_factor` now uses (σ + 1/2)², which makes the factors 1.342 and 1.305 at σt 64. no set's own block count moves and B_MSIS/q rises by 0.0001 or 0.0002. the upstream estimator's SIS block on the new bounds (`upstream/run-sis.py`, `upstream/out-sis.txt`) is 440 on the first, tight, margin and tpow2 sets and 438 on pow2, where it was 439.
 
-what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem. `extU` runs the adversary twice and checks at most Q indices, and that running time is stated here and not modelled.
+what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem.
+
+`Ext.lean`: `extU` as defined tries every query index, which is Q + 1 runs of the adversary. `ext2` takes the index from the first run, as the place where that run asked the hash point of its own output, and runs once more with that query answered by the new challenge. `ext2_sol` shows its output is an MSIS solution on the forking event for an algorithm that asks no point at two places, which `bH_uniq` gives for the reduction, and `hd_final2` is `hd_final` with `extU2`. so the solver in the bound is two runs of the reduction and one difference. its running time in machine steps is not modelled: the adversary is a tree and has no step count.
 
 ## the bound
 
