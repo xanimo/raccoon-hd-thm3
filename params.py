@@ -9,7 +9,7 @@ import sys
 
 def tail_factor(d, sigma, bits=148):
     """c with Pr[|x|_2 > c sigma sqrt(d)] <= 2^-bits for d rounded gaussians of width sigma, by
-    the chernoff bound of tail.py with proxy sigma^2 + 1/4: 2^-128 after 2^20 tweaks."""
+    the bound of Tail.lean with proxy (sigma + 1/2)^2: 2^-128 after 2^20 tweaks."""
     lo, hi = 1.0, 9.0
     for _ in range(80):
         m = (lo + hi) / 2
@@ -17,7 +17,7 @@ def tail_factor(d, sigma, bits=148):
             lo = m
         else:
             hi = m
-    return sqrt(hi * (1 + 1 / (4 * sigma ** 2)))
+    return sqrt(hi) * (1 + 1 / (2 * sigma))
 
 
 def delta(b):

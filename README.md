@@ -39,6 +39,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Pre.lean             the signer's challenges sampled in advance
     Hmlwe.lean           the Hint-MLWE term on samples with challenges the challenger picks
     Asm.lean             public tweaks, the msis solver as a function, the tail as n times one tweak
+    Tail.lean            the norm of independent sub-gaussian coordinates, the proxy after rounding
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -173,7 +174,13 @@ so the term is the difference of one function of (key, samples, tweaks, adversar
 
 table 2's factor e^(1/4) on σ√(Nℓ) therefore gives 2^-110 a tweak for s' and not 2^-128. `estimate.py` and `params.py` now take the factor from `tail_factor`, which solves the same bound for 2^-148, which is 2^-128 after 2^20 tweaks: 1.332 on σ√(Nℓ) and 1.295 on σ√(Nk) in place of 1.284. it enters the MSIS bound of the proof only, so the verifier's constants and the vectors are unchanged. B_MSIS/q goes from 0.5880 to 0.5882 on the margin set and from 0.6046 to 0.6049 on pow2 with SIS blocks 441 and 439 as before, and the first set's block goes from 441 to 440.
 
-what is not done: `tail.py` is a numerical bound and is not in lean. sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem. `extU` runs the adversary twice and checks at most Q indices, and that running time is stated here and not modelled.
+`Tail.lean` has the step from a coordinate's proxy to the norm. `norm_sq_tail`: for d independent coordinates that are sub-gaussian with proxy V and c > 1,
+
+    Pr[c²·V·d ≤ Σ Xᵢ²] ≤ (c²·e^(1−c²))^(d/2)
+
+by writing exp(θx²) as the moment generating function of a standard gaussian at √(2θ)·x, which gives E exp(θX²) ≤ (1 − 2θV)^(-1/2), and a chernoff bound at θ = (1 − 1/c²)/(2V). `rounded_subgaussian`: a variable of proxy v plus an error of mean zero within 1/2 has proxy (√v + 1/2)², from hoeffding's lemma. mathlib's `HasSubgaussianMGF.sum_of_iIndepFun` adds the proxies of n independent tweaks. both depend on lean's three standard axioms only. `tail.py`'s proxy σ² + 1/4 comes from a grid and is not proved, so `tail_factor` now uses (σ + 1/2)², which makes the factors 1.342 and 1.305 at σt 64. no set's own block count moves and B_MSIS/q rises by 0.0001 or 0.0002. the upstream estimator's SIS block on the new bounds (`upstream/run-sis.py`, `upstream/out-sis.txt`) is 440 on the first, tight, margin and tpow2 sets and 438 on pow2, where it was 439.
+
+what is not done: the mean of the rounding error is a hypothesis of `rounded_subgaussian`, which holds for a law symmetric about 0, and that the sampler's law is one is not in lean. sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem. `extU` runs the adversary twice and checks at most Q indices, and that running time is stated here and not modelled.
 
 ## the bound
 
@@ -311,7 +318,7 @@ the 128-bit code is the `wide-inputs` branch of ctgauss at 9a0efab. on it: 0 mis
     54 vectors, 6 valid, 0 mismatches
     $ cc -O2 -c ctgauss/ctgauss.c && g++ -O2 -DRG_PARAMS='"tpow2/params.h"' -o sign sign.cpp ctgauss.o
 
-`estimate.py` gives key 549 blocks (160 bits), hints 477 (139) and msis 440 (128), with B_MSIS/q 0.594. the key is 1968 bytes and the signature 3557 at the mean with deviation 4.7, padded to 3656, so a spend is 5624 bytes against 6056 for pow2. `RG_SET=tpow2 python3 -I tailbound.py` proves the norm check fails with chance at most 2^-129.1 and the padding at most 2^-82.8, for a key within thresholds that 400 of 400 keys met at depths 0 and 1000 (`tailbound.py keys 400`). 400/400 signatures from `sign.cpp` at depths 0 to 3 verify in `verify.cpp`, 40/40 of them also in `toy.py`, with the norm at 0.79 of the bound. over 2M samples of each width the deviations are 1.0004 and 1.0002 of their targets. valgrind `ct` reports nothing.
+`estimate.py` gives key 549 blocks (160 bits), hints 477 (139) and msis 440 (128), with B_MSIS/q 0.595. the key is 1968 bytes and the signature 3557 at the mean with deviation 4.7, padded to 3656, so a spend is 5624 bytes against 6056 for pow2. `RG_SET=tpow2 python3 -I tailbound.py` proves the norm check fails with chance at most 2^-129.1 and the padding at most 2^-82.8, for a key within thresholds that 400 of 400 keys met at depths 0 and 1000 (`tailbound.py keys 400`). 400/400 signatures from `sign.cpp` at depths 0 to 3 verify in `verify.cpp`, 40/40 of them also in `toy.py`, with the norm at 0.79 of the bound. over 2M samples of each width the deviations are 1.0004 and 1.0002 of their targets. valgrind `ct` reports nothing.
 
 the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpow2.txt`) gives usvp 549 and 477, bdd 539 and 468 which is 136 bits for the hints, and SIS 440. `SET=tpow2 binsec/run.sh` gives 24 secure and the failing control (`binsec/matrix-tpow2.txt`). signatures at depths 1000 and 2000 verify.
 

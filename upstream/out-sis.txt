@@ -1,0 +1,10 @@
+== first sis bound 443496450.7746859 my block 440
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
+== tight sis bound 315024737.8008817 my block 440
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
+== margin sis bound 315710997.5258583 my block 441
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
+== pow2 sis bound 324666948.6982512 my block 439
+lattice  :: rop: ≈2^154.5, red: ≈2^154.5, δ: 1.003738, β: 438, d: 2560, tag: euclidean
+== tpow2 sis bound 316112746.3258132 my block 440
+lattice  :: rop: ≈2^155.1, red: ≈2^155.1, δ: 1.003726, β: 440, d: 2560, tag: euclidean
