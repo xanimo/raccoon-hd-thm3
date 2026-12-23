@@ -164,4 +164,120 @@ lemma rounded_subgaussian {Y R : Ω → ℝ} {v : ℝ≥0} (hY : HasSubgaussianM
     norm_num
   rwa [e] at h
 
+lemma round_neg_of_not_tie {y : ℝ} (h : ∀ n : ℤ, y ≠ n + 1 / 2) : round (-y) = -round y := by
+  rw [round_eq, round_eq]
+  have e : -y + 1 / 2 = -(y - 1 / 2) := by ring
+  have e2 : y + 1 / 2 = (y - 1 / 2) + 1 := by ring
+  rw [e, Int.floor_neg, neg_inj, e2, Int.floor_add_one, Int.ceil_eq_iff]
+  constructor
+  · push_cast
+    have hne : ((⌊y - 1 / 2⌋ : ℤ) : ℝ) ≠ y - 1 / 2 := fun hh => h ⌊y - 1 / 2⌋ (by linarith)
+    have := lt_of_le_of_ne (Int.floor_le (y - 1 / 2)) hne
+    linarith
+  · push_cast
+    exact (Int.lt_floor_add_one _).le
+
+lemma measurable_round_real : Measurable fun x : ℝ => (round x : ℝ) := by
+  have e : (fun x : ℝ => (round x : ℝ)) = (fun n : ℤ => (n : ℝ)) ∘ fun x : ℝ => ⌊x + 1 / 2⌋ := by
+    funext x
+    simp [round_eq]
+  rw [e]
+  exact measurable_from_top.comp (Int.measurable_floor.comp (by fun_prop))
+
+omit [IsProbabilityMeasure μ] in
+/-- The rounding error of a variable with a symmetric law and no mass on the ties has mean zero. -/
+lemma integral_round_sub {Y : Ω → ℝ} (hY : Measurable Y)
+    (hsym : μ.map (fun ω => -Y ω) = μ.map Y) (htie : ∀ᵐ ω ∂μ, ∀ n : ℤ, Y ω ≠ n + 1 / 2) :
+    ∫ ω, ((round (Y ω) : ℝ) - Y ω) ∂μ = 0 := by
+  let r : ℝ → ℝ := fun y => (round y : ℝ) - y
+  have hr : Measurable r := measurable_round_real.sub measurable_id
+  have h1 : ∫ ω, r (Y ω) ∂μ = ∫ ω, r (-Y ω) ∂μ := by
+    rw [← integral_map hY.aemeasurable hr.aestronglyMeasurable, ← hsym,
+      integral_map (φ := fun ω => -Y ω) hY.neg.aemeasurable hr.aestronglyMeasurable]
+  have h2 : ∫ ω, r (-Y ω) ∂μ = -∫ ω, r (Y ω) ∂μ := by
+    rw [← integral_neg]
+    refine integral_congr_ae ?_
+    filter_upwards [htie] with ω h
+    simp only [r, round_neg_of_not_tie h]
+    push_cast
+    ring
+  have h3 : ∫ ω, r (Y ω) ∂μ = 0 := by linarith
+  exact h3
+
+/-- A rounded variable of proxy `v` with a symmetric law has proxy `(√v + 1/2)²`. -/
+lemma round_subgaussian {Y : Ω → ℝ} {v : ℝ≥0} (hY : Measurable Y) (h : HasSubgaussianMGF Y v μ)
+    (hsym : μ.map (fun ω => -Y ω) = μ.map Y) (htie : ∀ᵐ ω ∂μ, ∀ n : ℤ, Y ω ≠ n + 1 / 2) :
+    HasSubgaussianMGF (fun ω => (round (Y ω) : ℝ)) ((NNReal.sqrt v + 1 / 2) ^ 2) μ := by
+  have hR : Measurable fun ω => (round (Y ω) : ℝ) - Y ω := (measurable_round_real.comp hY).sub hY
+  have hb : ∀ᵐ ω ∂μ, (round (Y ω) : ℝ) - Y ω ∈ Set.Icc (-(1 / 2) : ℝ) (1 / 2) :=
+    ae_of_all _ fun ω => by
+      have := abs_le.1 (abs_sub_round (Y ω))
+      constructor <;> linarith [this.1, this.2]
+  have := rounded_subgaussian h hR.aemeasurable hb (integral_round_sub hY hsym htie)
+  exact this.congr (ae_of_all _ fun ω => by ring)
+
+omit [IsProbabilityMeasure μ] in
+lemma gaussian_subgaussian {Y : Ω → ℝ} {v : ℝ≥0} (hlaw : HasLaw Y (gaussianReal 0 v) μ) :
+    HasSubgaussianMGF Y v μ where
+  integrable_exp_mul t := by
+    have := integrable_exp_mul_gaussianReal (μ := 0) (v := v) t
+    rw [← hlaw.map_eq] at this
+    exact (integrable_map_measure (by fun_prop) hlaw.aemeasurable).1 this
+  mgf_le t := by
+    rw [mgf_gaussianReal hlaw t]
+    simp
+
+lemma round_gaussian_subgaussian {Y : Ω → ℝ} {v : ℝ≥0} (hv : v ≠ 0) (hm : Measurable Y)
+    (hlaw : HasLaw Y (gaussianReal 0 v) μ) :
+    HasSubgaussianMGF (fun ω => (round (Y ω) : ℝ)) ((NNReal.sqrt v + 1 / 2) ^ 2) μ := by
+  refine round_subgaussian hm (gaussian_subgaussian hlaw) ?_ ?_
+  · have : (fun ω => -Y ω) = (fun x : ℝ => -x) ∘ Y := rfl
+    rw [this, ← Measure.map_map (by fun_prop) hm, hlaw.map_eq, gaussianReal_map_neg, neg_zero]
+  · rw [ae_all_iff]
+    intro n
+    have h0 : μ (Y ⁻¹' {(n : ℝ) + 1 / 2}) = 0 := by
+      rw [← Measure.map_apply hm (measurableSet_singleton _), hlaw.map_eq]
+      have := nullSingletonClass_gaussianReal (μ := 0) hv
+      exact measure_singleton _
+    rw [ae_iff]
+    have e : {a | ¬Y a ≠ (n : ℝ) + 1 / 2} = Y ⁻¹' {(n : ℝ) + 1 / 2} := by
+      ext a
+      simp
+    rw [e]
+    exact h0
+
+/-- The norm of `d` independent rounded gaussians of variance `v`. -/
+theorem rounded_gaussian_tail {d : ℕ} {Y : Fin d → Ω → ℝ} {v : ℝ≥0} (hv : v ≠ 0)
+    (hm : ∀ i, Measurable (Y i)) (hlaw : ∀ i, HasLaw (Y i) (gaussianReal 0 v) μ)
+    (hind : iIndepFun Y μ) {c : ℝ} (hc : 1 < c) :
+    μ.real {ω | c ^ 2 * ((NNReal.sqrt v + 1 / 2) ^ 2 : ℝ≥0) * d ≤ ∑ i, (round (Y i ω) : ℝ) ^ 2}
+      ≤ (c ^ 2 * rexp (1 - c ^ 2)) ^ ((d : ℝ) / 2) := by
+  have hpos : (0 : ℝ≥0) < (NNReal.sqrt v + 1 / 2) ^ 2 := by positivity
+  exact norm_sq_tail hpos (fun i => measurable_round_real.comp (hm i))
+    (hind.comp (fun _ x => (round x : ℝ)) (fun _ => measurable_round_real))
+    (fun i => round_gaussian_subgaussian hv (hm i) (hlaw i)) hc
+
+/-- The norm of a sum of `n` tweaks of `d` coordinates: rows are independent of each other and
+the `n` rounded gaussians within a row are independent. -/
+theorem tweak_tail {d n : ℕ} {Y : Fin d → Fin n → Ω → ℝ} {v : ℝ≥0} (hv : v ≠ 0) (hn : 0 < n)
+    (hm : ∀ i j, Measurable (Y i j)) (hlaw : ∀ i j, HasLaw (Y i j) (gaussianReal 0 v) μ)
+    (hrow : iIndepFun (fun i ω => fun j => Y i j ω) μ) (hcol : ∀ i, iIndepFun (Y i) μ)
+    {c : ℝ} (hc : 1 < c) :
+    μ.real {ω | c ^ 2 * ((n * (NNReal.sqrt v + 1 / 2) ^ 2 : ℝ≥0) : ℝ) * d
+        ≤ ∑ i, (∑ j, (round (Y i j ω) : ℝ)) ^ 2}
+      ≤ (c ^ 2 * rexp (1 - c ^ 2)) ^ ((d : ℝ) / 2) := by
+  have hpos : (0 : ℝ≥0) < n * (NNReal.sqrt v + 1 / 2) ^ 2 := by positivity
+  have hg : Measurable fun y : Fin n → ℝ => ∑ j, (round (y j) : ℝ) :=
+    Finset.measurable_sum _ fun j _ => measurable_round_real.comp (measurable_pi_apply j)
+  have hsub : ∀ i, HasSubgaussianMGF (fun ω => ∑ j, (round (Y i j ω) : ℝ))
+      (n * (NNReal.sqrt v + 1 / 2) ^ 2) μ := by
+    intro i
+    have h := HasSubgaussianMGF.sum_of_iIndepFun
+      ((hcol i).comp (fun _ x => (round x : ℝ)) (fun _ => measurable_round_real))
+      (c := fun _ => (NNReal.sqrt v + 1 / 2) ^ 2) (s := Finset.univ)
+      (fun j _ => round_gaussian_subgaussian hv (hm i j) (hlaw i j))
+    simpa using h
+  exact norm_sq_tail hpos (fun i => hg.comp (measurable_pi_iff.2 fun j => hm i j))
+    (hrow.comp (fun _ y => ∑ j, (round (y j) : ℝ)) (fun _ => hg)) hsub hc
+
 end Tail
