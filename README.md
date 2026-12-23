@@ -320,9 +320,15 @@ the 128-bit code is the `wide-inputs` branch of ctgauss at 9a0efab. on it: 0 mis
 
 `estimate.py` gives key 549 blocks (160 bits), hints 477 (139) and msis 440 (128), with B_MSIS/q 0.595. the key is 1968 bytes and the signature 3557 at the mean with deviation 4.7, padded to 3656, so a spend is 5624 bytes against 6056 for pow2. `RG_SET=tpow2 python3 -I tailbound.py` proves the norm check fails with chance at most 2^-129.1 and the padding at most 2^-82.8, for a key within thresholds that 400 of 400 keys met at depths 0 and 1000 (`tailbound.py keys 400`). 400/400 signatures from `sign.cpp` at depths 0 to 3 verify in `verify.cpp`, 40/40 of them also in `toy.py`, with the norm at 0.79 of the bound. over 2M samples of each width the deviations are 1.0004 and 1.0002 of their targets. valgrind `ct` reports nothing.
 
-the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpow2.txt`) gives usvp 549 and 477, bdd 539 and 468 which is 136 bits for the hints, and SIS 440. `SET=tpow2 binsec/run.sh` gives 24 secure and the failing control (`binsec/matrix-tpow2.txt`). signatures at depths 1000 and 2000 verify.
+the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpow2.txt`) gives usvp 549 and 477, bdd 539 and 468 which is 136 bits for the hints, and SIS 440. `SET=tpow2 binsec/run.sh` gives 24 secure and the failing control (`binsec/matrix-tpow2.txt`). 8/8 signatures at depths 0 to 7000 in steps of 1000 verify in `verify.cpp` and `toy.py` with the norm at 0.814 of the bound at most.
 
-not done: no signature at depth above 2000 was made on this set.
+`fuzz.py` is a verifier from bytes written on `toy.py`, and it mutates valid signatures and has `verify.cpp` match its verdicts. the mutations are bit and byte flips in the signature, its padding, the digest and each part of the key, changed lengths, and re-encoded signatures with a coefficient moved by one, negated, swapped, given as a negative zero, put at or one past the unary limit, or moved by q.
+
+    $ ./sign vec 200 3 1 v.txt full.txt
+    $ RG_SET=tpow2 python3 fuzz.py v.txt 500 7 out.txt && ./verify out.txt
+    100000 cases, 7732 accepted
+
+over that run and a second of 20000 cases, `verify.cpp` agreed on 119347 cases with 9295 accepted. the first run's other 653 had an empty signature, which `verify.cpp`'s reader of vectors cannot take, and the mutation now leaves one byte. the accepted ones are unchanged signatures, swaps of equal coefficients and 6 keys with a flipped bit in the rounded key.
 
 ## tail
 
