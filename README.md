@@ -328,7 +328,7 @@ the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpo
     $ RG_SET=tpow2 python3 fuzz.py v.txt 500 7 out.txt && ./verify out.txt
     100000 cases, 7732 accepted
 
-over that run and a second of 20000 cases, `verify.cpp` agreed on 119347 cases with 9295 accepted. the first run's other 653 had an empty signature, which `verify.cpp`'s reader of vectors cannot take, and the mutation now leaves one byte. the accepted ones are unchanged signatures, swaps of equal coefficients and 6 keys with a flipped bit in the rounded key.
+over that run and a second of 20000 cases, `verify.cpp` agreed on 119347 cases with 9295 accepted. the first run's other 653 had an empty signature, which `verify.cpp`'s reader of vectors cannot take, and the mutation now leaves one byte. the accepted ones are unchanged signatures, swaps of equal coefficients and 7 keys with a flipped bit in the rounded key.
 
 ## tail
 
