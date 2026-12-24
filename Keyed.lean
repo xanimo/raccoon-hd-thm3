@@ -67,21 +67,21 @@ theorem prog_real_le_keyed (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W)
     (hm : ∀ ω w, (Finset.univ.filter fun c : Coin => Wf ω c = w).card ≤ m)
     (hfit : ∀ ω, (a ω).fits N) (hq : ∀ ω, (a ω).asks q) :
     Fintype.card {p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) //
-        win p.1 p.2 (runReal (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
+        win p.1 p.2 (runRealP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
           p.1 ((a p.2.1).lift N) 0 0 [])}
         * (Fintype.card Coin * Fintype.card (Fin N → Coin))
       ≤ Fintype.card {p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) //
           win (p.1 ∘ (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)).φ N) p.2
-            (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
+            (runSimP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
               p.1 ((a p.2.1).lift N) 0 0 [])}
           * (Fintype.card Coin * Fintype.card (Fin N → Coin))
         + q * m * N * Fintype.card Coin ^ N
           * allRuns (Kq × (W ⊕ Fin N)) C (Ω' × (Fin N → Coin)) := by
   have h := keyed2
-    (fun p => win p.1 p.2 (runReal (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N
+    (fun p => win p.1 p.2 (runRealP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N
       (str c0 N p.2.2)) p.1 ((a p.2.1).lift N) 0 0 []))
     (fun p => win (p.1 ∘ (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)).φ N)
-      p.2 (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
+      p.2 (runSimP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2))
         p.1 ((a p.2.1).lift N) 0 0 []))
     (Fintype.card Coin * Fintype.card (Fin N → Coin)) (q * m * N * Fintype.card Coin ^ N)
     fun ω' => ?_
@@ -107,70 +107,78 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (ρ0 : Rho) (t : Ω' → MV q (Fin k × Fin N)) (sk : Ω' → MV q (Fin ℓ × Fin N))
     (pk : Ω' → Rho → MV q (Fin k × Fin N)) (s' : Ω' → Rho → MV q (Fin ℓ × Fin N))
-    (e' : Ω' → Rho → MV q (Fin k × Fin N))
-    (cs : Ω' → ℕ → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (n qh m : ℕ)
+    (e' : Ω' → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
+    (ok : List Rho → Rho → Prop)
+    (cs : Ω' → ℕ → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (n qh m : ℕ) (x0 : S)
     (a : Ω' → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
-    (hm : ∀ ω v, (Finset.univ.filter fun y : S => pk ω (g y) = v).card ≤ m)
+    (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) :
     Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) //
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × ℕ × List Msg =>
-          (∃ i, i < n ∧ str ρ0 n (g ∘ p.2.2) i = o.1.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
+          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
-          (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
-            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) (str ρ0 n (g ∘ p.2.2)) (cs p.2.1))
-            p.1 (a p.2.1) 0 0 [])}
+          (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+            p.1 (a p.2.1) [] 0 [])}
         * (Fintype.card S * Fintype.card (Fin n → S))
       ≤ Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
-            × (Ω' × (Fin n → S)) //
+          × (Ω' × (Fin n → S)) //
           shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc (t p.2.1) (pk p.2.1) (s' p.2.1) p.1
-            (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
-              (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
-              (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 [])}
+            (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+              p.1 (a p.2.1) [] 0 [])}
           * (Fintype.card S * Fintype.card (Fin n → S))
         + Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
-            × (Ω' × (Fin n → S)) //
-          ∃ i : Fin n, bs < ‖s' p.2.1 (g (p.2.2 i))‖ ∨ be < ‖e' p.2.1 (g (p.2.2 i))‖}
+          × (Ω' × (Fin n → S)) //
+          ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+              p.1 (a p.2.1) [] 0 []).2.1, bs < ‖s' p.2.1 ρ‖ ∨ be < ‖e' p.2.1 ρ‖}
           * (Fintype.card S * Fintype.card (Fin n → S))
-        + (qh * m * n * Fintype.card S ^ n + 2 * ((n + 1) * m * n * Fintype.card S ^ n))
+        + ((qh + n + 1) * m * n * Fintype.card S ^ n
+          + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
           * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
               (Ω' × (Fin n → S)) := by
   have h := keyed3
-    (fun p => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × ℕ × List Msg =>
-          (∃ i, i < n ∧ str ρ0 n (g ∘ p.2.2) i = o.1.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+    (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+          × (Ω' × (Fin n → S)) => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
+          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
-          (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
-            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) (str ρ0 n (g ∘ p.2.2)) (cs p.2.1))
-            p.1 (a p.2.1) 0 0 []))
+          (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+            p.1 (a p.2.1) [] 0 []))
     (fun p => shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc (t p.2.1) (pk p.2.1) (s' p.2.1) p.1
-            (runSim (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt)
-              (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1)
-              (str ρ0 n (g ∘ p.2.2)) (cs p.2.1)) p.1 (a p.2.1) 0 0 []))
-    (fun p => ∃ i : Fin n, bs < ‖s' p.2.1 (g (p.2.2 i))‖ ∨ be < ‖e' p.2.1 (g (p.2.2 i))‖)
+            (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+              p.1 (a p.2.1) [] 0 []))
+    (fun p => ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
+              p.1 (a p.2.1) [] 0 []).2.1, bs < ‖s' p.2.1 ρ‖ ∨ be < ‖e' p.2.1 ρ‖)
     (Fintype.card S * Fintype.card (Fin n → S))
-    (qh * m * n * Fintype.card S ^ n + 2 * ((n + 1) * m * n * Fintype.card S ^ n))
+    ((qh + n + 1) * m * n * Fintype.card S ^ n
+          + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
     fun ω' => ?_
   · convert h
   exact raccoon_reduction_weak g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0
     (fun _ => t ω') (fun _ => sk ω') (fun _ => pk ω') (fun _ => s' ω') (fun _ => e' ω')
-    (fun _ => cs ω') n qh m (a ω') (fun _ => hpk0 ω') (fun _ => hm ω') (fun _ => hkey ω')
-    (hfit ω') (hq ω')
+    step ok (fun _ => cs ω') n qh m x0 (a ω') (fun _ => hpk0 ω') (fun _ => hm ω')
+    (fun _ => hkey ω') (hfit ω') (hq ω')
 
 end reduction
 
