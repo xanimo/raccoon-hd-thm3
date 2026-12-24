@@ -188,6 +188,81 @@ theorem adaptive_guess (t : Guesser α) (m : ℕ) :
         _ ≤ (Guesser.next k).cost * (m + 1) * Fintype.card α ^ (m + 1) :=
             Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.le_succ m))
 
+/-- An adaptive avoider: before each value it names a set, then it is shown the value. -/
+inductive Avoid (α : Type) : Type
+  | done : Avoid α
+  | next : Finset α → (α → Avoid α) → Avoid α
+
+/-- With m values to come, some value lands in the set named just before it. -/
+def Avoid.hit : Avoid α → (m : ℕ) → (Fin m → α) → Prop
+  | .done, _, _ => False
+  | .next _ _, 0, _ => False
+  | .next S k, m + 1, ρ => ρ 0 ∈ S ∨ (k (ρ 0)).hit m (Fin.tail ρ)
+
+/-- Every set named has at most q elements. -/
+def Avoid.le : Avoid α → ℕ → Prop
+  | .done, _ => True
+  | .next S k, q => S.card ≤ q ∧ ∀ a, (k a).le q
+
+open Classical in
+/-- An avoider that names at most q elements before each value is hit on at most a q·m/|α|
+fraction of m uniform values. -/
+theorem avoid_count (t : Avoid α) (q m : ℕ) (h : t.le q) :
+    (univ.filter fun ρ : Fin m → α => t.hit m ρ).card * Fintype.card α
+      ≤ q * m * Fintype.card α ^ m := by
+  induction t generalizing m with
+  | done =>
+    have : (univ.filter fun ρ : Fin m → α => Avoid.done.hit m ρ) = ∅ :=
+      filter_eq_empty_iff.mpr fun _ _ h => by simp [Avoid.hit] at h
+    rw [this]; simp
+  | next S k ih =>
+    cases m with
+    | zero =>
+      have : (univ.filter fun ρ : Fin 0 → α => (Avoid.next S k).hit 0 ρ) = ∅ :=
+        filter_eq_empty_iff.mpr fun _ _ h => by simp [Avoid.hit] at h
+      rw [this]; simp
+    | succ m =>
+      let s := univ.filter fun ρ : Fin (m + 1) → α => (k (ρ 0)).hit m (Fin.tail ρ)
+      have hsub : (univ.filter fun ρ : Fin (m + 1) → α => (Avoid.next S k).hit (m + 1) ρ)
+          ⊆ (univ.filter fun ρ : Fin (m + 1) → α => ρ 0 ∈ S) ∪ s := by
+        intro ρ hρ
+        have hρ' : ρ 0 ∈ S ∨ (k (ρ 0)).hit m (Fin.tail ρ) := (mem_filter.mp hρ).2
+        simp only [s, mem_union, mem_filter, mem_univ, true_and]
+        exact hρ'
+      have h1 : (univ.filter fun ρ : Fin (m + 1) → α => ρ 0 ∈ S).card * Fintype.card α
+          ≤ q * Fintype.card α ^ (m + 1) :=
+        le_trans (by convert guess (m + 1) 0 S) (Nat.mul_le_mul_right _ h.1)
+      have hfib : ∀ a : α, (s.filter fun ρ => ρ 0 = a).card
+          ≤ (univ.filter fun ρ : Fin m → α => (k a).hit m ρ).card := by
+        intro a
+        refine card_le_card_of_injOn Fin.tail ?_ ?_
+        · intro ρ hρ
+          have h0 : ρ 0 = a := (mem_filter.mp hρ).2
+          have h1 : (k (ρ 0)).hit m (Fin.tail ρ) := (mem_filter.mp (mem_filter.mp hρ).1).2
+          have : (k a).hit m (Fin.tail ρ) := h0 ▸ h1
+          simpa using this
+        · intro ρ hρ ρ' hρ' h
+          have e : ρ 0 = ρ' 0 := (mem_filter.mp hρ).2.trans (mem_filter.mp hρ').2.symm
+          rw [← Fin.cons_self_tail ρ, ← Fin.cons_self_tail ρ', h, e]
+      have h2 : s.card * Fintype.card α ≤ q * m * Fintype.card α ^ (m + 1) := by
+        calc s.card * Fintype.card α
+            = (∑ a : α, (s.filter fun ρ => ρ 0 = a).card) * Fintype.card α := by
+              rw [← card_eq_sum_card_fiberwise (f := fun ρ : Fin (m + 1) → α => ρ 0)
+                (fun _ _ => mem_univ _)]
+          _ = ∑ a : α, (s.filter fun ρ => ρ 0 = a).card * Fintype.card α := by rw [sum_mul]
+          _ ≤ ∑ _a : α, q * m * Fintype.card α ^ m :=
+              sum_le_sum fun a _ => (Nat.mul_le_mul_right _ (hfib a)).trans (ih a m (h.2 a))
+          _ = q * m * Fintype.card α ^ (m + 1) := by
+              simp only [sum_const, card_univ, smul_eq_mul]; ring
+      calc _ ≤ ((univ.filter fun ρ : Fin (m + 1) → α => ρ 0 ∈ S) ∪ s).card * Fintype.card α :=
+            Nat.mul_le_mul_right _ (card_le_card hsub)
+        _ ≤ q * Fintype.card α ^ (m + 1) + q * m * Fintype.card α ^ (m + 1) := by
+            refine le_trans (Nat.mul_le_mul_right _ (card_union_le _ _)) ?_
+            rw [add_mul]
+            exact Nat.add_le_add h1 h2
+        _ = q * (m + 1) * Fintype.card α ^ (m + 1) := by ring
+
 #print axioms birthday
 #print axioms adaptive_guess
 #print axioms guess
+#print axioms avoid_count
