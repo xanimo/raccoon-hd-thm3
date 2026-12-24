@@ -7,8 +7,8 @@ short. `toSA_base`: every message the base signer saw is an encoding of a messag
 adversary asked, so a fresh forgery is fresh for the base signer.
 `hd_le_hint` multiplies `hd_le_prog`, `prog_le_runT` and `hintRun_real`, for t = A sk + e0:
   Pr[hd game won] ≤ Pr[hintEv in hintRun at the real key]
-      + (ns + q_h + 1)·ns·mc/|Coin| + q_h·ns·mc/|Coin| + Pr[an issued tweak is large]
-      + (q_h + 2(n+1))·m·n/|S|
+      + (ns + q_h + 1)·ns·mc/|Coin| + q_h·ns·mc/|Coin|
+      + Pr[a handle the reduction issued is large] + 3·(q_h + n + 1)·m·n/|S|
 -/
 import Tab
 
@@ -26,23 +26,23 @@ variable {R L M W Msg Rho Ch Out Coin Kq Sg : Type} [CommRing R] [AddCommGroup L
 
 /-- The forgery's key, commitment and vector, from the end of a run. -/
 def fkT (enc : Msg → Rho → Msg) (t : M)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) : M × Msg :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) : M × Msg :=
   (t, enc r.1.1.1.1 r.1.1.1.2.1)
 
 def fwT (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (pk : Rho → M)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) : W :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) : W :=
   commit A p rt rnd (pk r.1.1.1.2.1) r.1.1.1.2.2
 
 def fzT (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M) (t : M) (pk : Rho → M)
     (s' : Rho → L)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) : L × M :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) : L × M :=
   (r.1.1.1.2.2.2.1 - r.1.1.1.2.2.1 • s' r.1.1.1.2.1,
     up (fwT A p rt rnd pk r)
       - (A (r.1.1.1.2.2.2.1 - r.1.1.1.2.2.1 • s' r.1.1.1.2.1) - r.1.1.1.2.2.1 • t))
 
 theorem fzT_sol (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M) (t : M)
     (pk : Rho → M) (s' : Rho → L)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) :
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) :
     A (fzT A p rt rnd up t pk s' r).1 + (fzT A p rt rnd up t pk s' r).2
       - r.1.1.1.2.2.1 • t = up (fwT A p rt rnd pk r) := by
   simp only [fzT]; abel
@@ -51,7 +51,7 @@ theorem fzT_sol (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up :
 def shortPt (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (t : M) (pk : Rho → M)
     (s' : Rho → L) {N : ℕ} (H : (M × Msg) × (W ⊕ Fin N) → Ch)
-    (o : ((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg)
+    (o : ((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg)
     (pt : (M × Msg) × (W ⊕ Fin N)) : Prop :=
   (∀ m ∈ o.1.2.2, ∀ ρ', enc o.1.1.1 o.1.1.2.1 ≠ enc m ρ') ∧
     o.1.1.2.2.1 = ch (H pt) ∧
@@ -64,47 +64,51 @@ gives. -/
 def hintEv (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (t : M) (pk : Rho → M)
     (s' : Rho → L) (N : ℕ) (H : (M × Msg) × (W ⊕ Fin N) → Ch)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) : Prop :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) : Prop :=
   shortPt ch A p rt rnd up Nm Br enc t pk s' H r.1 (ptH N (fkT enc t) (fwT A p rt rnd pk) r)
 
 /-- Every message the base signer saw is an encoding of a message the adversary asked. -/
 theorem toSA_base (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L) (ρs : ℕ → Rho)
+    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
     (key : Msg → M × Msg) (Wh : Coin → Ch → W) (sgh : Coin → Ch → R × L × W) (N : ℕ) (w0 : W)
     (cs : ℕ → Coin) (H : (M × Msg) × (W ⊕ Fin N) → Ch)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (n : ℕ) (ML : List Msg) (nb : ℕ)
+    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (ML : List Msg) (nb : ℕ)
     (wc : ℕ → W) (Mb : List Msg) (h0 : ∀ mb ∈ Mb, ∃ m ∈ ML, ∃ ρ, mb = enc m ρ) :
-    ∀ mb ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' ρs a n ML) nb wc Mb).1.2.2,
-      ∃ m ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' ρs a n ML) nb wc
+    ∀ mb ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML) nb wc
+        Mb).1.2.2,
+      ∃ m ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML) nb wc
         Mb).1.1.2.2, ∃ ρ, mb = enc m ρ := by
-  induction a generalizing n ML nb wc Mb with
+  induction a generalizing I ML nb wc Mb with
   | done o => exact h0
   | hash x k ih =>
     simp only [toSA, runH]
-    exact ih _ n ML nb wc Mb h0
-  | rand k ih =>
+    exact ih _ I ML nb wc Mb h0
+  | rand par k ih =>
     simp only [toSA]
-    exact ih _ (n + 1) ML nb wc Mb h0
+    split_ifs
+    · exact ih _ _ ML nb wc Mb h0
+    · exact ih _ I ML nb wc Mb h0
   | sign μ ρ k ih =>
-    by_cases hi : ∃ i, i < n ∧ ρs i = ρ
-    · have e : toSA A p rt rnd enc t ρ0 pk s' ρs (Adv.sign μ ρ k) n ML
-          = .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' ρs
-            (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) n (μ :: ML) := by
+    by_cases hi : ρ ∈ I
+    · have e : toSA A p rt rnd enc t ρ0 pk s' step ok ρs (Adv.sign μ ρ k) I ML
+          = .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
+            (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML) := by
         simp only [toSA]
         exact if_pos hi
       rw [e]
       simp only [runH]
-      refine ih _ n (μ :: ML) _ _ _ fun mb hmb => ?_
+      refine ih _ I (μ :: ML) _ _ _ fun mb hmb => ?_
       rcases List.mem_cons.mp hmb with h | h
       · exact ⟨μ, List.mem_cons_self .., ρ, h⟩
       · obtain ⟨m, hm, ρ', e'⟩ := h0 mb h
         exact ⟨m, List.mem_cons_of_mem _ hm, ρ', e'⟩
-    · have e : toSA A p rt rnd enc t ρ0 pk s' ρs (Adv.sign μ ρ k) n ML
-          = toSA A p rt rnd enc t ρ0 pk s' ρs (k none) n ML := by
+    · have e : toSA A p rt rnd enc t ρ0 pk s' step ok ρs (Adv.sign μ ρ k) I ML
+          = toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML := by
         simp only [toSA]
         exact if_neg hi
       rw [e]
-      exact ih _ n ML nb wc Mb h0
+      exact ih _ I ML nb wc Mb h0
 
 end ev
 
@@ -124,14 +128,15 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (pk : Ω0 → Rho → MV q (Fin k × Fin N)) (s' : Ω0 → Rho → MV q (Fin ℓ × Fin N))
-    (e' : Ω0 → Rho → MV q (Fin k × Fin N))
+    (e' : Ω0 → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
+    (ok : List Rho → Rho → Prop)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
-    (n ns qh m mc : ℕ)
+    (n ns qh m mc : ℕ) (x0 : S)
     (a : Ω0 → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
-    (hm : ∀ ω v, (Finset.univ.filter fun y : S => pk ω (g y) = v).card ≤ m)
+    (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
@@ -141,13 +146,13 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
     countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × ℕ × List Msg =>
-          (∃ i, i < n ∧ str ρ0 n (g ∘ p.2.2) i = o.1.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
+          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) o.1.1 o.1.2.2)
-          (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
-            (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.2))
-            (fun i => γ (str c0 ns p.2.1.2 i))) p.1 (a p.2.1.1) 0 0 []))
+          (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
+            (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []))
         * (Fintype.card S * Fintype.card (Fin n → S))
         * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
@@ -162,7 +167,7 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (hintRun ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (sk p.2.1.1) (e0 p.2.1.1) γ ns w0 (str c0 ns p.2.2)
               (t p.2.1.1) p.1
               (toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0
-                (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2)) (a p.2.1.1) 0 []))).card
+                (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2)) (a p.2.1.1) [] []))).card
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin))
           * (Fintype.card S * Fintype.card (Fin n → S))
         + (ns * mc * ns + (qh + 1) * mc * ns) * Fintype.card Coin ^ ns
@@ -175,21 +180,25 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card S * Fintype.card (Fin n → S))
         + countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
-          ∃ i : Fin n, bs < ‖s' p.2.1.1 (g (p.2.2 i))‖ ∨ be < ‖e' p.2.1.1 (g (p.2.2 i))‖)
+          ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+              (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
+              (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []).2.1,
+            bs < ‖s' p.2.1.1 ρ‖ ∨ be < ‖e' p.2.1.1 ρ‖)
           * (Fintype.card S * Fintype.card (Fin n → S))
           * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
-        + (qh * m * n * Fintype.card S ^ n + 2 * ((n + 1) * m * n * Fintype.card S ^ n))
+        + ((qh + n + 1) * m * n * Fintype.card S ^ n
+            + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
           * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
           * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin))) := by
   have h1 := hd_le_prog g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk pk s' e'
-    γ c0 n ns qh m mc a hpk0 hm hmc hkey hfit hq hs
+    step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc hkey hfit hq hs
   have h2 := prog_le_runT (Ω' := Ω0 × (Fin n → S)) (fun ω μ => (t ω.1, μ))
     (fun _ (c : Coin) => rndV q Pw midw (A (γ c).1 + (γ c).2))
     (fun ω c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω.1) (sk ω.1) (γ c)) ns mc qh w0 c0
-    (fun ω => toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ω.1) ρ0 (pk ω.1) (s' ω.1) (str ρ0 n (g ∘ ω.2)) (a ω.1) 0 [])
+    (fun ω => toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ω.1) ρ0 (pk ω.1) (s' ω.1) step ok (str ρ0 n (g ∘ ω.2)) (a ω.1) [] [])
     (fun ω o => (t ω.1, enc o.1.1 o.1.2.1))
     (fun ω o => commit A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pk ω.1 o.1.2.1) o.1.2.2)
     (fun H ω o pt => shortPt ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -197,13 +206,13 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
       (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
       enc (t ω.1.1) (pk ω.1.1) (s' ω.1.1) H o pt)
-    (fun _ => hmc) (fun ω => toSA_fits _ _ _ _ _ _ _ _ _ _ _ ns 0 [] (hs ω.1))
-    (fun ω => toSA_asks _ _ _ _ _ _ _ _ _ _ _ qh 0 [] (hq ω.1))
+    (fun _ => hmc) (fun ω => toSA_fits _ _ _ _ _ _ _ _ _ _ _ _ _ ns [] [] (hs ω.1))
+    (fun ω => toSA_asks _ _ _ _ _ _ _ _ _ _ _ _ _ qh [] [] (hq ω.1))
   have hr : ∀ (ω : Ω0) (cs : ℕ → Coin) H
       (b : SA (MV q (Fin k × Fin N) × Msg) (MV (q / Pw) (Fin k × Fin N)) Ch
         ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
         ((Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)))
-          × ℕ × List Msg)),
+          × List Rho × List Msg)),
       runH (fun μ => (t ω, μ)) (fun (c : Coin) (_ : Ch) => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω) (sk ω) (γ c)) ns w0 cs H b 0 (fun _ => w0) []
         = hintRun ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (sk ω) (e0 ω) γ ns w0 cs (t ω) H b :=
@@ -220,30 +229,30 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
         (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
         enc (t p.2.1.1) (pk p.2.1.1) (s' p.2.1.1) p.1
-        (runSim (progSys (fun μ => (t p.2.1.1, μ))
+        (runSimP (progSys (fun μ => (t p.2.1.1, μ))
           (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
-        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2))
-          (a p.2.1.1) 0 []).lift ns) 0 0 [])
-        ((t p.2.1.1, enc (runSim (progSys (fun μ => (t p.2.1.1, μ))
+        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2))
+          (a p.2.1.1) [] []).lift ns) 0 0 [])
+        ((t p.2.1.1, enc (runSimP (progSys (fun μ => (t p.2.1.1, μ))
           (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
-        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2))
-          (a p.2.1.1) 0 []).lift ns) 0 0 []).1.1.1 (runSim (progSys (fun μ => (t p.2.1.1, μ))
+        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2))
+          (a p.2.1.1) [] []).lift ns) 0 0 []).1.1.1 (runSimP (progSys (fun μ => (t p.2.1.1, μ))
           (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
-        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2))
-          (a p.2.1.1) 0 []).lift ns) 0 0 []).1.1.2.1),
+        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2))
+          (a p.2.1.1) [] []).lift ns) 0 0 []).1.1.2.1),
           swp (fun i => rndV q Pw midw (A (γ (str c0 ns p.2.2 i)).1 + (γ (str c0 ns p.2.2 i)).2))
-            ns ns (.inl (commit A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pk p.2.1.1 (runSim (progSys (fun μ => (t p.2.1.1, μ))
+            ns ns (.inl (commit A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pk p.2.1.1 (runSimP (progSys (fun μ => (t p.2.1.1, μ))
           (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
-        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2))
-          (a p.2.1.1) 0 []).lift ns) 0 0 []).1.1.2.1) (runSim (progSys (fun μ => (t p.2.1.1, μ))
+        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2))
+          (a p.2.1.1) [] []).lift ns) 0 0 []).1.1.2.1) (runSimP (progSys (fun μ => (t p.2.1.1, μ))
           (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
-        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2))
-          (a p.2.1.1) 0 []).lift ns) 0 0 []).1.1.2.2)))) ?_)) ?_
+        ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2))
+          (a p.2.1.1) [] []).lift ns) 0 0 []).1.1.2.2)))) ?_)) ?_
   rotate_left
   · unfold hintEv fkT fwT
     convert h2
