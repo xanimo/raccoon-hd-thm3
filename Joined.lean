@@ -2,10 +2,10 @@
 `Game.Sys` built from the scheme of `Thm3`, so that `until_bad` speaks about Raccoon-G's signer.
 
 Queries are (key, message, commitment). A query at the base key goes to the base key with the
-identity tweak ρ0 in the message, and after n tweaks a query at a key one of them gives goes to
-the base key with that tweak in the message. `scheme_until_bad` is the counting inequality for
-this system:  real wins ≤ reduction wins + bad runs + runs in which two of the first N tweaks,
-or one of them and ρ0, give one key.
+identity handle ρ0 in the message, and with handles I issued a query at a key one of them gives
+goes to the base key with that handle in the message. `scheme_until_bad` is the counting
+inequality for this system:  real wins ≤ reduction wins + bad runs + runs that end with two
+handles, or one and ρ0, on one key.
 -/
 import Thm3
 import Game
@@ -15,132 +15,126 @@ open Classical
 variable {R L M W Msg Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
-/-- ρ0 for the base key, else the first of the first n tweaks whose key is v. -/
-noncomputable def lookupN (pk : Rho → M) (t : M) (ρ0 : Rho) (ρs : ℕ → Rho) (n : ℕ) (v : M) :
-    Option Rho :=
-  if v = t then some ρ0
-  else if h : ∃ i, i < n ∧ pk (ρs i) = v then some (ρs (Nat.find h)) else none
+/-- ρ0 for the base key, else the oldest handle in I whose key is v. -/
+noncomputable def lookupL (pk : Rho → M) (t : M) (ρ0 : Rho) (I : List Rho) (v : M) : Option Rho :=
+  if v = t then some ρ0 else I.reverse.find? fun ρ => decide (pk ρ = v)
 
-/-- No two of the first N tweaks give one key, and none but ρ0 gives the base key. -/
-def distinctKeys (pk : Rho → M) (t : M) (ρ0 : Rho) (ρs : ℕ → Rho) (N : ℕ) : Prop :=
-  (∀ i < N, ∀ j < N, pk (ρs i) = pk (ρs j) → ρs i = ρs j) ∧ ∀ i < N, pk (ρs i) = t → ρs i = ρ0
+/-- No two handles in F give one key, and none but ρ0 gives the base key. -/
+def distinctKeys (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho) : Prop :=
+  (∀ ρ ∈ F, ∀ ρ' ∈ F, pk ρ = pk ρ' → ρ = ρ') ∧ ∀ ρ ∈ F, pk ρ = t → ρ = ρ0
 
-theorem lookupN_issued (pk : Rho → M) (t : M) (ρ0 : Rho) (ρs : ℕ → Rho) (N : ℕ)
-    (hd : distinctKeys pk t ρ0 ρs N) (i : ℕ) (hi : i < N) :
-    lookupN pk t ρ0 ρs N (pk (ρs i)) = some (ρs i) := by
-  unfold lookupN
-  by_cases hv : pk (ρs i) = t
-  · rw [if_pos hv, hd.2 i hi hv]
-  · have h : ∃ j, j < N ∧ pk (ρs j) = pk (ρs i) := ⟨i, hi, rfl⟩
-    rw [if_neg hv, dif_pos h]
-    obtain ⟨hlt, heq⟩ := Nat.find_spec h
-    exact congrArg some (hd.1 _ hlt _ hi heq)
+theorem lookupL_issued (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho)
+    (hd : distinctKeys pk t ρ0 F) (ρ : Rho) (hρ : ρ ∈ F) :
+    lookupL pk t ρ0 F (pk ρ) = some ρ := by
+  unfold lookupL
+  by_cases hv : pk ρ = t
+  · rw [if_pos hv, hd.2 ρ hρ hv]
+  · rw [if_neg hv]
+    cases h : F.reverse.find? fun ρ' => decide (pk ρ' = pk ρ) with
+    | none =>
+      have := List.find?_eq_none.mp h ρ (List.mem_reverse.mpr hρ)
+      simp at this
+    | some ρ' =>
+      have h1 := List.find?_some h
+      have h2 := List.mem_reverse.mp (List.mem_of_find?_eq_some h)
+      exact congrArg some (hd.1 ρ' h2 ρ hρ (by simpa using h1))
 
-theorem lookupN_pk (pk : Rho → M) (t : M) (ρ0 : Rho) (ρs : ℕ → Rho) (n : ℕ) (hpk0 : pk ρ0 = t)
-    (v : M) (ρ : Rho) (h : lookupN pk t ρ0 ρs n v = some ρ) : pk ρ = v := by
-  unfold lookupN at h
+theorem lookupL_pk (pk : Rho → M) (t : M) (ρ0 : Rho) (I : List Rho) (hpk0 : pk ρ0 = t)
+    (v : M) (ρ : Rho) (h : lookupL pk t ρ0 I v = some ρ) : pk ρ = v := by
+  unfold lookupL at h
   by_cases hv : v = t
   · rw [if_pos hv] at h
     rw [← Option.some.inj h, hpk0, hv]
   · rw [if_neg hv] at h
-    by_cases he : ∃ i, i < n ∧ pk (ρs i) = v
-    · rw [dif_pos he] at h
-      rw [← Option.some.inj h]
-      exact (Nat.find_spec he).2
-    · rw [dif_neg he] at h
-      exact absurd h (by simp)
+    simpa using List.find?_some h
 
-/-- The lookup changes between n and N only at a key that a tweak from n on gives. -/
-theorem lookupN_change (pk : Rho → M) (t : M) (ρ0 : Rho) (ρs : ℕ → Rho) (n N : ℕ) (hn : n ≤ N)
-    (v : M) (h : lookupN pk t ρ0 ρs n v ≠ lookupN pk t ρ0 ρs N v) :
-    ∃ i, n ≤ i ∧ i < N ∧ pk (ρs i) = v := by
+/-- The lookup changes from I to E ++ I only at a key that a handle in E gives. -/
+theorem lookupL_change (pk : Rho → M) (t : M) (ρ0 : Rho) (I E : List Rho) (v : M)
+    (h : lookupL pk t ρ0 I v ≠ lookupL pk t ρ0 (E ++ I) v) : ∃ ρ ∈ E, pk ρ = v := by
   by_contra hc
   push_neg at hc
   apply h
-  unfold lookupN
+  unfold lookupL
   by_cases hv : v = t
   · rw [if_pos hv, if_pos hv]
-  · rw [if_neg hv, if_neg hv]
-    by_cases he : ∃ i, i < n ∧ pk (ρs i) = v
-    · have heN : ∃ i, i < N ∧ pk (ρs i) = v :=
-        ⟨_, lt_of_lt_of_le (Nat.find_spec he).1 hn, (Nat.find_spec he).2⟩
-      rw [dif_pos he, dif_pos heN]
-      have h1 : Nat.find heN ≤ Nat.find he :=
-        Nat.find_min' heN ⟨lt_of_lt_of_le (Nat.find_spec he).1 hn, (Nat.find_spec he).2⟩
-      have h2 : Nat.find he ≤ Nat.find heN := by
-        refine Nat.find_min' he ⟨?_, (Nat.find_spec heN).2⟩
-        by_contra hlt
-        exact hc _ (not_lt.mp hlt) (Nat.find_spec heN).1 (Nat.find_spec heN).2
-      rw [le_antisymm h1 h2]
-    · have heN : ¬ ∃ i, i < N ∧ pk (ρs i) = v := by
-        rintro ⟨i, hi, hp⟩
-        by_cases hin : i < n
-        · exact he ⟨i, hin, hp⟩
-        · exact hc i (not_lt.mp hin) hi hp
-      rw [dif_neg he, dif_neg heN]
+  · rw [if_neg hv, if_neg hv, List.reverse_append, List.find?_append]
+    have hE : (E.reverse.find? fun ρ => decide (pk ρ = v)) = none :=
+      List.find?_eq_none.mpr fun ρ hρ => by simpa using hc ρ (List.mem_reverse.mp hρ)
+    rw [hE, Option.or_none]
 
-/-- The redirection is injective at every n. -/
+/-- The redirection is injective for every I. -/
 theorem scheme_redirect_injective (enc : Msg → Rho → Msg) (pk : Rho → M) (t : M) (ρ0 : Rho)
-    (ρs : ℕ → Rho) (n : ℕ) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (I : List Rho) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (hpk0 : pk ρ0 = t) :
-    Function.Injective (redirect (W := W) (lookupN pk t ρ0 ρs n) enc t) :=
-  redirect_injective _ enc t pk henc (lookupN_pk pk t ρ0 ρs n hpk0) (by simp [lookupN])
+    Function.Injective (redirect (W := W) (lookupL pk t ρ0 I) enc t) :=
+  redirect_injective _ enc t pk henc (lookupL_pk pk t ρ0 I hpk0) (by simp [lookupL])
 
-/-- The game's system for the scheme: `pk ρ` and `s + s' ρ` are the key pair a tweak gives,
+/-- The game's system for the scheme: `pk ρ` and `s + s' ρ` are the key pair of a handle,
 the real signer signs with them, and the reduction converts a base signature on ⟨μ, ρ⟩.
+`step` adds a fresh tweak to a parent and `ok` says which handles may be parents.
 The oracle's range is a type Ch of challenges that `ch` puts in the ring. -/
 noncomputable def schemeSys (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : ℕ → Rho) (cs : ℕ → L × M) : Sys (M × Msg × W) Ch Rho (R × L × W) Msg (L × M) where
   ρs := ρs
   cs := cs
-  issued n ρ := ∃ i, i < n ∧ ρs i = ρ
-  φ n := redirect (lookupN pk t ρ0 ρs n) enc t
+  step := step
+  ok := ok
+  φ I := redirect (lookupL pk t ρ0 I) enc t
   signR G ρ μ c := sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2
   signS H ρ μ c := conv A p rt rnd t (pk ρ) (s' ρ) (sign (ch ∘ H) A p rt rnd t s (enc μ ρ) c.1 c.2)
 
-/-- The two signers agree when the keys are distinct. -/
+/-- The two signers agree on handles in F when the keys of F are distinct. -/
 theorem scheme_hsign (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
-    (ρs : ℕ → Rho) (cs : ℕ → L × M) (N : ℕ) (hd : distinctKeys pk t ρ0 ρs N)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+    (ρs : ℕ → Rho) (cs : ℕ → L × M) (F : List Rho) (hd : distinctKeys pk t ρ0 F)
     (H : M × Msg × W → Ch) :
-    ∀ n ≤ N, ∀ ρ, (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).issued n ρ → ∀ μ c,
-      (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).signR
-          (H ∘ (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ N) ρ μ c
-        = (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).signS H ρ μ c := by
-  rintro n hn ρ ⟨i, hi, rfl⟩ μ c
-  exact sign_sim_redirect _ enc (ch ∘ H) A p rt rnd t (pk (ρs i)) s (s' (ρs i)) μ (ρs i) c.1 c.2
-    (lookupN_issued pk t ρ0 ρs N hd i (lt_of_lt_of_le hi hn))
+    ∀ ρ ∈ F, ∀ μ c,
+      (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signR
+          (H ∘ (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).φ F) ρ μ c
+        = (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signS H ρ μ c := by
+  intro ρ hρ μ c
+  exact sign_sim_redirect _ enc (ch ∘ H) A p rt rnd t (pk ρ) s (s' ρ) μ ρ c.1 c.2
+    (lookupL_issued pk t ρ0 F hd ρ hρ)
 
-/-- A hash query is redirected differently when made than at the end only if it is at a key
-that a tweak not yet issued gives: this is the event `bad` counts. -/
+/-- A hash query is redirected differently with I than with E ++ I only if it is at a key
+that a handle in E gives: this is the event `bad` counts. -/
 theorem scheme_bad_query (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
-    (ρs : ℕ → Rho) (cs : ℕ → L × M) (n N : ℕ) (hn : n ≤ N) (x : M × Msg × W)
-    (h : (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ n x
-      ≠ (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs cs).φ N x) :
-    ∃ i, n ≤ i ∧ i < N ∧ pk (ρs i) = x.1 := by
-  refine lookupN_change pk t ρ0 ρs n N hn x.1 fun he => h ?_
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+    (ρs : ℕ → Rho) (cs : ℕ → L × M) (I E : List Rho) (x : M × Msg × W)
+    (h : (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).φ I x
+      ≠ (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).φ (E ++ I) x) :
+    ∃ ρ ∈ E, pk ρ = x.1 := by
+  refine lookupL_change pk t ρ0 I E x.1 fun he => h ?_
   simp only [schemeSys, redirect, he]
 
 section counting
 variable {Ω Out : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
 
 /-- The counting inequality for the scheme. ω carries the key pair, the tweaks and the
-signer's coins. The message encoding is injective and ρ0 gives the base key. -/
+signer's coins. The message encoding is injective and ρ0 gives the base key. A run is good if
+the handles it ends with have distinct keys. -/
 theorem scheme_until_bad (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (ρ0 : Rho) (t : Ω → M) (s : Ω → L) (pk : Ω → Rho → M)
-    (s' : Ω → Rho → L) (ρs : Ω → ℕ → Rho) (cs : Ω → ℕ → L × M) (N : ℕ)
+    (s' : Ω → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+    (ρs : Ω → ℕ → Rho) (cs : Ω → ℕ → L × M)
     (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
-    (win : (M × Msg × W → Ch) → Ω → Out × ℕ × List Msg → Prop)
+    (win : (M × Msg × W → Ch) → Ω → Out × List Rho × List Msg → Prop)
     (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (hpk0 : ∀ ω, pk ω ρ0 = t ω) :
     UntilBad'
-      (fun ω => schemeSys ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω)) N a win
-      (fun ω => distinctKeys (pk ω) (t ω) ρ0 (ρs ω) N) :=
-  (until_bad _ N a win _ fun ω hg H =>
-    scheme_hsign ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) (ρs ω) (cs ω) N hg H).of_injective
-    fun ω => scheme_redirect_injective enc (pk ω) (t ω) ρ0 (ρs ω) N henc (hpk0 ω)
+      (fun ω => schemeSys ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) step ok (ρs ω) (cs ω))
+      a win
+      (fun q => distinctKeys (pk q.2) (t q.2) ρ0
+        (fin (schemeSys ch A p rt rnd enc (t q.2) (s q.2) ρ0 (pk q.2) (s' q.2) step ok
+          (ρs q.2) (cs q.2)) q.1 a)) :=
+  (until_bad _ a win _ fun q hg H =>
+    scheme_hsign ch A p rt rnd enc (t q.2) (s q.2) ρ0 (pk q.2) (s' q.2) step ok (ρs q.2) (cs q.2)
+      _ hg H).of_injective
+    fun ω I => scheme_redirect_injective enc (pk ω) (t ω) ρ0 I henc (hpk0 ω)
 
 end counting
 
