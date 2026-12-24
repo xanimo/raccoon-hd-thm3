@@ -6,7 +6,7 @@ The two assumptions and the tail term in the form they are assumed in.
 runs give a solution and returns their difference. `fork_ext_sol`: when the forking event
 holds its output is an MSIS solution, so Pr[forkExt] ≤ Pr[extG solves MSIS at a uniform key].
 `tail_union`: for tweaks that are a function of a seed alone,
-  Pr[an issued tweak is large] ≤ n·Pr over one seed [its tweak is large].
+  Pr[some seed's tweak is large] ≤ n·Pr over one seed [its tweak is large].
 -/
 import Hmlwe
 
@@ -147,23 +147,23 @@ variable {R L M W Msg Rho Ch Coin Ω0 S : Type} [CommRing R] [AddCommGroup L] [M
 /-- The forking extractor of `forkExt` as a function of the uniform key and the randomness. -/
 noncomputable def extU (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
-    (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
     (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
     (Qn : ℕ) (y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin Qn → Ch)) × Ch) : R × L × M :=
   extG (fun (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) oc =>
         (fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) oc.1,
           fzT A p rt rnd up ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) (s' ω.2.1.1) oc.1))
-    (uniB ch A p rt rnd enc ρ0 g sk e0 s' e' γ c0 n ns w0 a) (fun ω => ω.1) ch A Nm Br y
+    (uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a) (fun ω => ω.1) ch A Nm Br y
 
 theorem forkExt_sol (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
-    (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
     (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
     (Qn : ℕ) (y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin Qn → Ch)) × Ch)
-    (h : forkExt ch A p rt rnd up Nm Br enc ρ0 g sk e0 s' e' γ c0 n ns w0 a Qn y) :
-    msisSol A Nm (Br + Br) y.1.1.1 (extU ch A p rt rnd up Nm Br enc ρ0 g sk e0 s' e' γ c0 n ns w0 a Qn y):= by
+    (h : forkExt ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a Qn y) :
+    msisSol A Nm (Br + Br) y.1.1.1 (extU ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a Qn y):= by
   unfold forkExt at h
   unfold extU
   have h2 := fork_ext_sol (fun (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) oc =>
@@ -172,38 +172,76 @@ theorem forkExt_sol (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (
     (fun (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) oc =>
         (fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) oc.1,
           fzT A p rt rnd up ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) (s' ω.2.1.1) oc.1))
-    (uniB ch A p rt rnd enc ρ0 g sk e0 s' e' γ c0 n ns w0 a) (fun ω => ω.1) ch A up Nm Br y h
+    (uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a) (fun ω => ω.1) ch A up Nm Br y h
   exact h2
 
 /-- The Hint-MLWE distinguisher for tweaks (sP, eP) that are functions of ρ: from a key, the
 samples, an oracle and the seeds' ρ it runs the reduction and the adversary. No secret. -/
 def distD [Inhabited Ch] (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sP : Rho → L) (eP : Rho → M) (ns : ℕ) (w0 : W)
     (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
     (smp : ℕ → Ch × L × M) (H : (M × Msg) × (W ⊕ Fin ns) → Ch) (ρs : ℕ → Rho) : Prop :=
   hintEv ch A p rt rnd up Nm Br enc key (pkU A sP eP key) sP ns
     (ovr H (hintS ch A p rt rnd ns w0 key smp H
-      (toSA A p rt rnd enc key ρ0 (pkU A sP eP key) sP ρs (a key) 0 [])).2)
+      (toSA A p rt rnd enc key ρ0 (pkU A sP eP key) sP step ok ρs (a key) [] [])).2)
     (hintS ch A p rt rnd ns w0 key smp H
-      (toSA A p rt rnd enc key ρ0 (pkU A sP eP key) sP ρs (a key) 0 [])).1
+      (toSA A p rt rnd enc key ρ0 (pkU A sP eP key) sP step ok ρs (a key) [] [])).1
 
 /-- With public tweaks `gameEvS` is `distD` on Hint-MLWE's samples. -/
 theorem gameEvS_dist [Inhabited Ch] (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
     (rnd : M → W) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho) (sk : Ω0 → L) (e0 : Ω0 → M)
+    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho) (step : Rho → Rho → Rho)
+    (ok : List Rho → Rho → Prop) (sk : Ω0 → L) (e0 : Ω0 → M)
     (sP : Rho → L) (eP : Rho → M) (γ : Coin → L × M) (c0 : Coin) (n ns : ℕ) (w0 : W)
     (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
     (y : (((M × Msg) × (W ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))
       × (Fin ns → Ch)) :
-    gameEvS ch A p rt rnd up Nm Br enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a
+    gameEvS ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a
         key y
-      ↔ distD ch A p rt rnd up Nm Br enc ρ0 sP eP ns w0 a key
+      ↔ distD ch A p rt rnd up Nm Br enc ρ0 step ok sP eP ns w0 a key
         (hsmp ch (sk y.1.2.1.1) (e0 y.1.2.1.1) γ (str c0 ns y.1.2.2) (strm y.2)) y.1.1
         (str ρ0 n (g ∘ y.1.2.1.2)) :=
   Iff.rfl
 
 end ev
+
+section inv
+variable {Q C Rho Sg Msg Out Coin : Type}
+
+/-- A property of handles that every child made from handles with it has, holds of every
+handle a run of at most m tweak requests issues. -/
+theorem runGen_inv (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
+    (sg : Rho → Msg → Coin → Sg) (P : Rho → Prop) (n : ℕ)
+    (hch : ∀ I par, I.length < n → sys.ok I par → (∀ ρ ∈ I, P ρ) → P (sys.child I par))
+    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg) (m : ℕ)
+    (hN : I.length + m ≤ n) (hfit : a.fits m) (hI : ∀ ρ ∈ I, P ρ) :
+    ∀ ρ ∈ (runGen sys ans sg a I j Ms).2.1, P ρ := by
+  induction a generalizing I j Ms m with
+  | done o => exact hI
+  | hash x k ih => exact ih _ I j Ms m hN (hfit _) hI
+  | rand par k ih =>
+    simp only [runGen]
+    cases m with
+    | zero => exact hfit.elim
+    | succ m =>
+      by_cases ho : sys.ok I par
+      · simp only [ho, ↓reduceIte]
+        refine ih _ _ j Ms m (by simp only [List.length_cons]; omega) (hfit _) ?_
+        intro ρ hρ
+        rcases List.mem_cons.mp hρ with rfl | hρ
+        · exact hch I par (by omega) ho hI
+        · exact hI ρ hρ
+      · simp only [ho, ↓reduceIte]
+        exact ih _ I j Ms (m + 1) hN (Adv.fits_succ _ _ (hfit _)) hI
+  | sign μ ρ' k ih =>
+    simp only [runGen]
+    split_ifs
+    · exact ih _ I (j + 1) (μ :: Ms) m hN (hfit _) hI
+    · exact ih _ I j Ms m hN (hfit _) hI
+
+end inv
 
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
@@ -216,7 +254,9 @@ variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
 open Polynomial in
 /-- `hd_le_hmlwe` for tweaks (sP, eP) that are functions of ρ, with Pr[forkExt] replaced by
 the success of the solver `extU` at a uniform key and the tweak term by n times the tail of
-one tweak. -/
+one tweak. A child's tweak is its parent's plus a fresh one and `ok` lets a handle of level
+below D have children, so a handle's tweak is at most D fresh ones and the bounds are D·bs
+and D·be. -/
 theorem hd_final (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hch : ∀ c, ∃ u : Fin τ → (ZMod q)[X],
       (∀ i, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) ∧ ch c = ∑ i, u i)
@@ -226,13 +266,19 @@ theorem hd_final (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (lvl : Rho → ℕ) (D : ℕ)
+    (hbs : 0 ≤ bs) (hbe : 0 ≤ be)
+    (hsP : ∀ a b, sP (step a b) = sP a + sP b) (heP : ∀ a b, eP (step a b) = eP a + eP b)
+    (hs0 : sP ρ0 = 0) (he0 : eP ρ0 = 0) (hlvl : ∀ a b, lvl (step a b) = lvl a + 1)
+    (hok : ∀ I par, ok I par → (par = ρ0 ∨ par ∈ I) ∧ lvl par < D)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
-    (n ns qh m mc : ℕ)
+    (n ns qh m mc : ℕ) (x0 : S)
     (a : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
       Ch Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pkU A sP eP (t ω) ρ0 = t ω)
-    (hm : ∀ ω v, (Finset.univ.filter fun y : S => pkU A sP eP (t ω) (g y) = v).card ≤ m)
+    (hm : ∀ ω par v, (Finset.univ.filter fun y : S =>
+      pkU A sP eP (t ω) (step par (g y)) = v).card ≤ m)
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
     (hfit : ∀ key, (a key).fits n) (hq : ∀ key, (a key).asks qh)
@@ -242,75 +288,79 @@ theorem hd_final (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × ℕ × List Msg =>
-          (∃ i, i < n ∧ str ρ0 n (g ∘ p.2.2) i = o.1.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
+          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
-          (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+          (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
-            sP (str ρ0 n (g ∘ p.2.2))
-            (fun i => γ (str c0 ns p.2.1.2 i))) p.1 (a (t p.2.1.1)) 0 0 [])) : ℝ)
+            sP step ok
+            (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a (t p.2.1.1)) [] 0 [])) : ℝ)
         / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
           * (((Finset.univ.filter fun y : ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) × Ch =>
               msisSol A (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-              ((B + τ * bs + τ * be
+              ((B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-              + (B + τ * bs + τ * be
+              + (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N)))
               y.1.1.1 (extU ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-            (B + τ * bs + τ * be
+            (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-            enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y)).card : ℝ)
+            enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)))
         + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-            (B + τ * bs + τ * be
+            (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-            enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (t y.1.2.1.1) ((y.1.1, y.1.2), y.2)).card : ℝ)
+            enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (t y.1.2.1.1) ((y.1.1, y.1.2), y.2)).card : ℝ)
           / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
           - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-            (B + τ * bs + τ * be
+            (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-            enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a y.1.2.1 ((y.1.1, y.1.2.2), y.2)).card : ℝ)
+            enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a y.1.2.1 ((y.1.1, y.1.2.2), y.2)).card : ℝ)
           / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch)))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((qh * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + (n : ℝ) * ((Finset.univ.filter fun y : S => bs < ‖sP (g y)‖ ∨ be < ‖eP (g y)‖).card : ℝ)
           / Fintype.card S
-        + (((qh * m * n : ℕ) : ℝ) + 2 * (((n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
-  have h := hd_le_hmlwe (τ := τ) g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk (fun _ => sP) (fun _ => eP) γ c0 n ns qh m mc a hpk0 hm hmc hfit hq hs e0 ht w0 hinj
+        + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
+  have h := hd_le_hmlwe (τ := τ) g ch hch A B (D * bs) (D * be) hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk (fun _ => sP) (fun _ => eP) step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc hfit hq hs e0 ht w0 hinj
   have hF : ((Finset.univ.filter fun y : ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) × Ch =>
               forkExt ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-            (B + τ * bs + τ * be
+            (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-            enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y).card : ℝ)
+            enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)
       ≤ ((Finset.univ.filter fun y : ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) × Ch =>
               msisSol A (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-              ((B + τ * bs + τ * be
+              ((B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-              + (B + τ * bs + τ * be
+              + (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N)))
               y.1.1.1 (extU ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
-            (B + τ * bs + τ * be
+            (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
-            enc ρ0 g sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y)).card : ℝ)
+            enc ρ0 g step ok sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 a (qh + ns + 1) y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch) := by
     refine div_le_div_of_nonneg_right (Nat.cast_le.mpr (Finset.card_le_card
-      (Finset.monotone_filter_right _ fun y _ hy => forkExt_sol _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ y hy))) (by positivity)
+      (Finset.monotone_filter_right _ fun y _ hy => forkExt_sol _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ y hy))) (by positivity)
   have hT : (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
-          ∃ i : Fin n, bs < ‖sP (g (p.2.2 i))‖ ∨ be < ‖eP (g (p.2.2 i))‖) : ℝ)
+          ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+              (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
+              sP step ok (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1
+              (a (t p.2.1.1)) [] 0 []).2.1,
+            D * bs < ‖sP ρ‖ ∨ D * be < ‖eP ρ‖) : ℝ)
           / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ (n : ℝ) * ((Finset.univ.filter fun y : S => bs < ‖sP (g y)‖ ∨ be < ‖eP (g y)‖).card : ℝ)
@@ -319,7 +369,46 @@ theorem hd_final (g : S → Rho) (ch : Ch → (ZMod q)[X])
       (fun y : S => bs < ‖sP (g y)‖ ∨ be < ‖eP (g y)‖)
     unfold countRuns allRuns
     rw [Fintype.card_subtype]
-    convert h3
+    refine le_trans (div_le_div_of_nonneg_right (Nat.cast_le.mpr (Finset.card_le_card
+      (t := Finset.univ.filter fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+            × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
+          ∃ i, bs < ‖sP (g (p.2.2 i))‖ ∨ be < ‖eP (g (p.2.2 i))‖) ?_)) (by positivity))
+      (by convert h3)
+    intro p hp
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hp ⊢
+    by_contra hsm
+    push Not at hsm
+    obtain ⟨ρ, hρ, hbig⟩ := hp
+    rw [runSim_gen] at hρ
+    have hinv := runGen_inv _ _ _
+      (fun ρ => ‖sP ρ‖ ≤ lvl ρ * bs ∧ ‖eP ρ‖ ≤ lvl ρ * be ∧ lvl ρ ≤ D) n
+      (fun I par hI ho hall => by
+        obtain ⟨hpar, hl⟩ := hok I par ho
+        have hc : Sys.child (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+              (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
+              sP step ok (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) I par
+            = step par (g (p.2.2 ⟨I.length, hI⟩)) := by
+          simp [Sys.child, sysS, schemeSys, str, hI]
+        have hsmall := hsm ⟨I.length, hI⟩
+        have hP : ‖sP par‖ ≤ lvl par * bs ∧ ‖eP par‖ ≤ lvl par * be := by
+          rcases hpar with rfl | hpar
+          · rw [hs0, he0, norm_zero, norm_zero]
+            exact ⟨by positivity, by positivity⟩
+          · exact ⟨(hall par hpar).1, (hall par hpar).2.1⟩
+        rw [hc, hsP, heP, hlvl]
+        refine ⟨?_, ?_, hl⟩
+        · have := norm_add_le (sP par) (sP (g (p.2.2 ⟨I.length, hI⟩)))
+          push_cast
+          nlinarith [hP.1, hsmall.1]
+        · have := norm_add_le (eP par) (eP (g (p.2.2 ⟨I.length, hI⟩)))
+          push_cast
+          nlinarith [hP.2, hsmall.2])
+      (a (t p.2.1.1)) [] 0 [] n (by simp) (hfit _)
+      (fun ρ hρ => absurd hρ List.not_mem_nil) ρ hρ
+    have hD : (lvl ρ : ℝ) ≤ D := by exact_mod_cast hinv.2.2
+    rcases hbig with hb | hb
+    · nlinarith [hinv.1, mul_le_mul_of_nonneg_right hD hbs]
+    · nlinarith [hinv.2.1, mul_le_mul_of_nonneg_right hD hbe]
   have hs2 := Real.sqrt_le_sqrt (mul_le_mul_of_nonneg_left hF (Nat.cast_nonneg (qh + ns + 1)))
   linarith [h, hs2, hT]
 
@@ -328,3 +417,4 @@ end final
 #print axioms fork_ext_sol
 #print axioms tail_union
 #print axioms hd_final
+#print axioms runGen_inv
