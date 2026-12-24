@@ -25,54 +25,64 @@ def baseSg (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M �
 def Adv.signs {Q C Rho Sg Msg Out : Type} : Adv Q C Rho Sg Msg Out → ℕ → Prop
   | .done _, _ => True
   | .hash _ k, m => ∀ c, (k c).signs m
-  | .rand k, m => ∀ ρ, (k ρ).signs m
+  | .rand _ k, m => ∀ ρ, (k ρ).signs m
   | .sign _ _ _, 0 => False
   | .sign _ _ k, m + 1 => ∀ o, (k o).signs m
 
-/-- The reduction. The state is the number of tweaks issued and the messages asked. -/
+/-- The reduction. The state is the handles issued and the messages asked. -/
 noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L) (ρs : ℕ → Rho) :
-    Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out → ℕ → List Msg →
-      SA (M × Msg) W Ch (R × L × W) Msg (Out × ℕ × List Msg)
-  | .done o, n, ML => .done (o, n, ML)
-  | .hash x k, n, ML =>
-    .hash ((redirect (lookupN pk t ρ0 ρs n) enc t x).1,
-        (redirect (lookupN pk t ρ0 ρs n) enc t x).2.1)
-      (redirect (lookupN pk t ρ0 ρs n) enc t x).2.2
-      fun c => toSA A p rt rnd enc t ρ0 pk s' ρs (k c) n ML
-  | .rand k, n, ML => toSA A p rt rnd enc t ρ0 pk s' ρs (k (ρs n)) (n + 1) ML
-  | .sign μ ρ k, n, ML =>
-    if ∃ i, i < n ∧ ρs i = ρ then
-      .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' ρs
-        (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) n (μ :: ML)
-    else toSA A p rt rnd enc t ρ0 pk s' ρs (k none) n ML
+    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho) :
+    Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out → List Rho → List Msg →
+      SA (M × Msg) W Ch (R × L × W) Msg (Out × List Rho × List Msg)
+  | .done o, I, ML => .done (o, I, ML)
+  | .hash x k, I, ML =>
+    .hash ((redirect (lookupL pk t ρ0 I) enc t x).1,
+        (redirect (lookupL pk t ρ0 I) enc t x).2.1)
+      (redirect (lookupL pk t ρ0 I) enc t x).2.2
+      fun c => toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k c) I ML
+  | .rand par k, I, ML =>
+    if ok I par then
+      toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k (step par (ρs I.length)))
+        (step par (ρs I.length) :: I) ML
+    else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k par) I ML
+  | .sign μ ρ k, I, ML =>
+    if ρ ∈ I then
+      .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
+        (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML)
+    else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML
 
 theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : ℕ → Rho) {Coin : Type} (γ : Coin → L × M) (cs : ℕ → Coin) (N' : ℕ)
     (G : (M × Msg) × (W ⊕ Fin N') → Ch)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (n j n' : ℕ) (ML Ml' : List Msg) :
-    (runReal (progSys (fun μ => (t, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
+    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j n' : ℕ)
+    (ML Ml' : List Msg) :
+    (runRealP (progSys (fun μ => (t, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
         (fun c => baseSg ch A p rt rnd t s (γ c)) N' cs) G
-        ((toSA A p rt rnd enc t ρ0 pk s' ρs a n ML).lift N') n' j Ml').1
-      = runSim (schemeSys ch A p rt rnd enc t s ρ0 pk s' ρs fun i => γ (cs i))
-          (fun x => G ((x.1, x.2.1), .inl x.2.2)) a n j ML := by
-  induction a generalizing n j n' ML Ml' with
+        ((toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).lift N') n' j Ml').1
+      = runSim (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs fun i => γ (cs i))
+          (fun x => G ((x.1, x.2.1), .inl x.2.2)) a I j ML := by
+  induction a generalizing I j n' ML Ml' with
   | done o => rfl
   | hash x k ih =>
-    simp only [toSA, SA.lift, runReal, runSim]
-    exact ih _ n j n' ML Ml'
-  | rand k ih =>
-    simp only [toSA, runSim]
-    exact ih _ (n + 1) j n' ML Ml'
+    simp only [toSA, SA.lift, runRealP, runSim]
+    exact ih _ I j n' ML Ml'
+  | rand par k ih =>
+    by_cases ho : ok I par
+    · simp only [toSA, if_pos ho, runSim]
+      refine Eq.trans ?_ (if_pos ho).symm
+      exact ih _ _ j n' ML Ml'
+    · simp only [toSA, if_neg ho, runSim]
+      refine Eq.trans ?_ (if_neg ho).symm
+      exact ih _ I j n' ML Ml'
   | sign μ ρ k ih =>
-    by_cases hi : ∃ i, i < n ∧ ρs i = ρ
-    · simp only [toSA, if_pos hi, SA.lift, runReal, runSim, progSys, schemeSys, if_true]
-      refine Eq.trans ?_ (if_pos hi).symm
-      exact ih _ n (j + 1) (n' + 1) (μ :: ML) (enc μ ρ :: Ml')
+    by_cases hi : ρ ∈ I
+    · simp only [toSA, if_pos hi, SA.lift, runRealP, runSim, progSys, schemeSys, if_true]
+      exact ih _ I (j + 1) (n' + 1) (μ :: ML) (enc μ ρ :: Ml')
     · simp only [toSA, if_neg hi, runSim, schemeSys]
-      refine Eq.trans ?_ (if_neg hi).symm
-      exact ih none n j n' ML Ml'
+      exact ih none I j n' ML Ml'
 
 theorem SA.fits_succ {Kq W C Sg Msg Out : Type} (a : SA Kq W C Sg Msg Out) (m : ℕ)
     (h : a.fits m) : a.fits (m + 1) := by
@@ -85,48 +95,54 @@ theorem SA.fits_succ {Kq W C Sg Msg Out : Type} (a : SA Kq W C Sg Msg Out) (m : 
     | succ m => exact fun o => ih o _ (h o)
 
 theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L) (ρs : ℕ → Rho)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (m n : ℕ) (ML : List Msg)
-    (hs : a.signs m) : (toSA A p rt rnd enc t ρ0 pk s' ρs a n ML).fits m := by
-  induction a generalizing m n ML with
+    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
+    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (m : ℕ) (I : List Rho) (ML : List Msg)
+    (hs : a.signs m) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).fits m := by
+  induction a generalizing m I ML with
   | done o => trivial
   | hash x k ih =>
     simp only [toSA]
-    exact fun c => ih c m n ML (hs c)
-  | rand k ih =>
+    exact fun c => ih c m I ML (hs c)
+  | rand par k ih =>
     simp only [toSA]
-    exact ih _ m (n + 1) ML (hs _)
+    split_ifs
+    · exact ih _ m _ ML (hs _)
+    · exact ih _ m I ML (hs _)
   | sign μ ρ k ih =>
     cases m with
     | zero => exact hs.elim
     | succ m =>
-      by_cases hi : ∃ i, i < n ∧ ρs i = ρ
+      by_cases hi : ρ ∈ I
       · simp only [toSA, if_pos hi]
-        exact fun o => ih _ m n _ (hs _)
+        exact fun o => ih _ m I _ (hs _)
       · simp only [toSA, if_neg hi]
-        exact SA.fits_succ _ _ (ih none m n ML (hs none))
+        exact SA.fits_succ _ _ (ih none m I ML (hs none))
 
 theorem toSA_asks (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L) (ρs : ℕ → Rho)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (q n : ℕ) (ML : List Msg)
-    (hq : a.asks q) : (toSA A p rt rnd enc t ρ0 pk s' ρs a n ML).asks q := by
-  induction a generalizing q n ML with
+    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
+    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (q : ℕ) (I : List Rho) (ML : List Msg)
+    (hq : a.asks q) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).asks q := by
+  induction a generalizing q I ML with
   | done o => trivial
   | hash x k ih =>
     cases q with
     | zero => exact hq.elim
     | succ q =>
       simp only [toSA]
-      exact fun c => ih c q n ML (hq c)
-  | rand k ih =>
+      exact fun c => ih c q I ML (hq c)
+  | rand par k ih =>
     simp only [toSA]
-    exact ih _ q (n + 1) ML (hq _)
+    split_ifs
+    · exact ih _ q _ ML (hq _)
+    · exact ih _ q I ML (hq _)
   | sign μ ρ k ih =>
-    by_cases hi : ∃ i, i < n ∧ ρs i = ρ
+    by_cases hi : ρ ∈ I
     · simp only [toSA, if_pos hi]
-      exact fun o => ih _ q n _ (hq _)
+      exact fun o => ih _ q I _ (hq _)
     · simp only [toSA, if_neg hi]
-      exact ih none q n ML (hq none)
+      exact ih none q I ML (hq none)
 
 section counting
 variable {A' B' W' C' Ω : Type} [Fintype A'] [Fintype B'] [Fintype W'] [Fintype C'] [Fintype Ω]
@@ -155,23 +171,24 @@ end counting
 theorem link_count {Ω : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
     (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : Ω → M) (s : Ω → L) (ρ0 : Rho) (pk : Ω → Rho → M)
-    (s' : Ω → Rho → L) (ρs : Ω → ℕ → Rho) {Coin : Type} (γ : Coin → L × M)
+    (s' : Ω → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+    (ρs : Ω → ℕ → Rho) {Coin : Type} (γ : Coin → L × M)
     (cs : Ω → ℕ → Coin) (N' : ℕ)
     (a : Ω → Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
-    (P : (M × Msg × W → Ch) → Ω → Out × ℕ × List Msg → Prop) :
+    (P : (M × Msg × W → Ch) → Ω → Out × List Rho × List Msg → Prop) :
     Fintype.card {y : ((M × Msg) × (W ⊕ Fin N') → Ch) × Ω //
         P (fun x => y.1 ((x.1, x.2.1), .inl x.2.2)) y.2
-          (runReal (progSys (fun μ => (t y.2, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
+          (runRealP (progSys (fun μ => (t y.2, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
             (fun c => baseSg ch A p rt rnd (t y.2) (s y.2) (γ c)) N' (cs y.2)) y.1
-            ((toSA A p rt rnd enc (t y.2) ρ0 (pk y.2) (s' y.2) (ρs y.2) (a y.2) 0 []).lift N')
+            ((toSA A p rt rnd enc (t y.2) ρ0 (pk y.2) (s' y.2) step ok (ρs y.2) (a y.2) [] []).lift N')
             0 0 []).1}
       = Fintype.card {y : (M × Msg × W → Ch) × Ω //
           P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
-            (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) 0 0 [])}
+            step ok (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) [] 0 [])}
         * Fintype.card ((M × Msg) × Fin N' → Ch) := by
   have h := inl_count N' (fun y : (M × Msg × W → Ch) × Ω =>
     P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
-      (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) 0 0 []))
+      step ok (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) [] 0 []))
   refine Eq.trans ?_ h
   refine Fintype.card_congr (Equiv.subtypeEquivRight fun y => ?_)
   rw [toSA_run]

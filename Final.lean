@@ -4,7 +4,8 @@ The hd game against the programmed base game, in one inequality.
 `hd_le_prog` is `raccoon_reduction_keyed` and `short_le_prog` multiplied out. The randomness
 is ω0 (the key), ns signer seeds, n tweak seeds and the oracle. The adversary is given ω0.
   Pr[hd game won] ≤ Pr[short vector in the programmed base game]
-      + q_h·ns·mc/|Coin| + Pr[an issued tweak is large] + (q_h + 2(n+1))·m·n/|S|
+      + q_h·ns·mc/|Coin| + Pr[a handle the reduction issued is large]
+      + 3·(q_h + n + 1)·m·n/|S|
 -/
 import Chain
 
@@ -39,14 +40,15 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (pk : Ω0 → Rho → MV q (Fin k × Fin N)) (s' : Ω0 → Rho → MV q (Fin ℓ × Fin N))
-    (e' : Ω0 → Rho → MV q (Fin k × Fin N))
+    (e' : Ω0 → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
+    (ok : List Rho → Rho → Prop)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
-    (n ns qh m mc : ℕ)
+    (n ns qh m mc : ℕ) (x0 : S)
     (a : Ω0 → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
-    (hm : ∀ ω v, (Finset.univ.filter fun y : S => pk ω (g y) = v).card ≤ m)
+    (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
@@ -54,13 +56,13 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × ℕ × List Msg =>
-          (∃ i, i < n ∧ str ρ0 n (g ∘ p.2.2) i = o.1.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
+          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) o.1.1 o.1.2.2)
-          (runReal (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
-            (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.2))
-            (fun i => γ (str c0 ns p.2.1.2 i))) p.1 (a p.2.1.1) 0 0 []))
+          (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+            (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
+            (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []))
         * (Fintype.card S * Fintype.card (Fin n → S))
         * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
@@ -77,12 +79,12 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
                 (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
                   (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)).φ ns)
                 ((x.1, x.2.1), .inl x.2.2))
-            (runSim (progSys (fun μ => (t p.2.1.1, μ))
+            (runSimP (progSys (fun μ => (t p.2.1.1, μ))
                 (fun c : Coin => rndV q Pw midw (A (γ c).1 + (γ c).2))
                 (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
                   (t p.2.1.1) (sk p.2.1.1) (γ c)) ns (str c0 ns p.2.2)) p.1
               ((toSA A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t p.2.1.1) ρ0
-                (pk p.2.1.1) (s' p.2.1.1) (str ρ0 n (g ∘ p.2.1.2)) (a p.2.1.1) 0 []).lift ns)
+                (pk p.2.1.1) (s' p.2.1.1) step ok (str ρ0 n (g ∘ p.2.1.2)) (a p.2.1.1) [] []).lift ns)
               0 0 []).1)
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin))
           * (Fintype.card S * Fintype.card (Fin n → S))
@@ -92,22 +94,26 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card S * Fintype.card (Fin n → S))
         + countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
-          ∃ i : Fin n, bs < ‖s' p.2.1.1 (g (p.2.2 i))‖ ∨ be < ‖e' p.2.1.1 (g (p.2.2 i))‖)
+          ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
+              (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
+              (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []).2.1,
+            bs < ‖s' p.2.1.1 ρ‖ ∨ be < ‖e' p.2.1.1 ρ‖)
           * (Fintype.card S * Fintype.card (Fin n → S))
           * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
-        + (qh * m * n * Fintype.card S ^ n + 2 * ((n + 1) * m * n * Fintype.card S ^ n))
+        + ((qh + n + 1) * m * n * Fintype.card S ^ n
+            + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
           * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
           * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin))) := by
   have h1 := raccoon_reduction_keyed (Ω' := Ω0 × (Fin ns → Coin)) g ch hch A B bs be hPt hmidt
     hqt hPw hmidw hqw enc henc ρ0 (fun ω => t ω.1) (fun ω => sk ω.1) (fun ω => pk ω.1)
-    (fun ω => s' ω.1) (fun ω => e' ω.1) (fun ω i => γ (str c0 ns ω.2 i)) n qh m
+    (fun ω => s' ω.1) (fun ω => e' ω.1) step ok (fun ω i => γ (str c0 ns ω.2 i)) n qh m x0
     (fun ω => a ω.1) (fun ω => hpk0 ω.1) (fun ω => hm ω.1) (fun ω => hkey ω.1)
     (fun ω => hfit ω.1) (fun ω => hq ω.1)
   have h2 := short_le_prog ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc t sk ρ0
-    pk s' (fun (_ : Ω0) (f : Fin n → S) => str ρ0 n (g ∘ f)) γ c0 ns qh mc a
+    pk s' step ok (fun (_ : Ω0) (f : Fin n → S) => str ρ0 n (g ∘ f)) γ c0 ns qh mc a
     (fun H ω o => shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
       (pairSemi (q' := q) (1 : ℝ) zero_le_one)
       (B + τ * bs + τ * be
