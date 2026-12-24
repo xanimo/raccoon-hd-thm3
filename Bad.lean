@@ -25,3 +25,14 @@ def Adv.asks {Q C Rho Sg Msg Out : Type} : Adv Q C Rho Sg Msg Out → ℕ → Pr
 /-- The stream a tuple of N values starts. -/
 def str {Rho : Type} (ρ0 : Rho) (N : ℕ) (f : Fin N → Rho) (i : ℕ) : Rho :=
   if h : i < N then f ⟨i, h⟩ else ρ0
+
+theorem Adv.fits_succ {Q C Rho Sg Msg Out : Type} (a : Adv Q C Rho Sg Msg Out) (m : ℕ)
+    (h : a.fits m) : a.fits (m + 1) := by
+  induction a generalizing m with
+  | done o => trivial
+  | hash x k ih => exact fun c => ih c m (h c)
+  | rand par k ih =>
+    cases m with
+    | zero => exact absurd h (by simp [Adv.fits])
+    | succ m => exact fun ρ => ih ρ m (h ρ)
+  | sign μ ρ k ih => exact fun o => ih o m (h o)

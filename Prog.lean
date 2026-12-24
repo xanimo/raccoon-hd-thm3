@@ -11,6 +11,7 @@ for an adversary that asks the hash q times and for N signatures, with coins uni
 the most coins that give one commitment.
 -/
 import Bad
+import Flat
 
 open Classical
 
@@ -116,7 +117,7 @@ theorem swp_involutive (wc : ℕ → W) (N n : ℕ) : Function.Involutive (swp w
 /-- The game's system: the real signer hashes its commitment, the reduction's hashes the
 dummy of the first signature with that commitment. -/
 noncomputable def progSys (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (N : ℕ)
-    (cs : ℕ → Coin) : Sys (Kq × (W ⊕ Fin N)) C Unit Sg Msg Coin where
+    (cs : ℕ → Coin) : SysP (Kq × (W ⊕ Fin N)) C Unit Sg Msg Coin where
   ρs := fun _ => ()
   cs := cs
   issued := fun _ _ => True
@@ -132,7 +133,7 @@ inductive SA (Kq W C Sg Msg Out : Type) : Type
   | sign : Msg → (Option Sg → SA Kq W C Sg Msg Out) → SA Kq W C Sg Msg Out
 
 /-- As an adversary of `Game`, with the signature counter stepped before each signature. -/
-def SA.lift (N : ℕ) : SA Kq W C Sg Msg Out → Adv (Kq × (W ⊕ Fin N)) C Unit Sg Msg Out
+def SA.lift (N : ℕ) : SA Kq W C Sg Msg Out → AdvP (Kq × (W ⊕ Fin N)) C Unit Sg Msg Out
   | .done o => .done o
   | .hash κ w k => .hash (κ, .inl w) fun c => (k c).lift N
   | .sign μ k => .rand fun _ => .sign μ () fun o => (k o).lift N
@@ -170,13 +171,13 @@ noncomputable def toP (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → 
 theorem bad_hitP (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (N : ℕ)
     (cs : ℕ → Coin) (H : Kq × (W ⊕ Fin N) → C) (a : SA Kq W C Sg Msg Out) (m n : ℕ)
     (Ms : List Msg) (pre : ℕ → Coin) (hN : n + m = N) (hpre : ∀ i < n, pre i = cs i)
-    (hfit : a.fits m) (hb : bad (progSys key Wf sg N cs) N H (a.lift N) n n Ms) :
+    (hfit : a.fits m) (hb : badP (progSys key Wf sg N cs) N H (a.lift N) n n Ms) :
     (toP key Wf sg N H a pre n).hit m (fun i : Fin m => cs (n + i)) := by
   induction a generalizing m n Ms pre with
   | done o => exact hb.elim
   | hash κ w k ih =>
     simp only [toP, Guesser.hit]
-    simp only [SA.lift, bad] at hb
+    simp only [SA.lift, badP] at hb
     have hcong : firstIdx (fun i => Wf (cs i)) n w = firstIdx (fun i => Wf (pre i)) n w :=
       firstIdx_congr _ _ n (fun i hi => by rw [hpre i hi]) w
     rcases hb with hb | hb
@@ -201,7 +202,7 @@ theorem bad_hitP (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (
     | zero => exact hfit.elim
     | succ m =>
       simp only [toP, Guesser.hit]
-      simp only [SA.lift, bad] at hb
+      simp only [SA.lift, badP] at hb
       rcases hb with hb | hb
       · omega
       rcases hb with ⟨_, hb⟩ | ⟨hni, _⟩
@@ -260,11 +261,11 @@ theorem bad_countP (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg)
     (hm : ∀ w, (Finset.univ.filter fun c : Coin => Wf c = w).card ≤ m) (q : ℕ)
     (a : SA Kq W C Sg Msg Out) (hfit : a.fits N) (hq : a.asks q) :
     (Finset.univ.filter fun f : Fin N → Coin =>
-        bad (progSys key Wf sg N (str c0 N f)) N H (a.lift N) 0 0 []).card * Fintype.card Coin
+        badP (progSys key Wf sg N (str c0 N f)) N H (a.lift N) 0 0 []).card * Fintype.card Coin
       ≤ q * m * N * Fintype.card Coin ^ N := by
   let G := toP key Wf sg N H a (fun _ => c0) 0
   have hsub : (Finset.univ.filter fun f : Fin N → Coin =>
-        bad (progSys key Wf sg N (str c0 N f)) N H (a.lift N) 0 0 [])
+        badP (progSys key Wf sg N (str c0 N f)) N H (a.lift N) 0 0 [])
       ⊆ Finset.univ.filter fun f : Fin N → Coin => G.hit N f := by
     intro f hf
     have hb := (Finset.mem_filter.mp hf).2
@@ -294,15 +295,15 @@ theorem prog_real_le (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
     (win : (Kq × (W ⊕ Fin N) → C) → Ω' × (Fin N → Coin) → Out × ℕ × List Msg → Prop)
     (hm : ∀ ω w, (Finset.univ.filter fun c : Coin => Wf ω c = w).card ≤ m)
     (hfit : a.fits N) (hq : a.asks q) :
-    realWins (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
+    realWinsP (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
         (str c0 N ω.2)) (a.lift N) win * (Fintype.card Coin * Fintype.card (Fin N → Coin))
-      ≤ simWins (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
+      ≤ simWinsP (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
           (str c0 N ω.2)) N (a.lift N) win * (Fintype.card Coin * Fintype.card (Fin N → Coin))
         + q * m * N * Fintype.card Coin ^ N
           * allRuns (Kq × (W ⊕ Fin N)) C (Ω' × (Fin N → Coin)) := by
-  have h : UntilBad' (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
+  have h : UntilBadP' (fun ω : Ω' × (Fin N → Coin) => progSys (key ω.1) (Wf ω.1) (sg ω.1) N
       (str c0 N ω.2)) N (a.lift N) win (fun _ => True) :=
-    (until_bad _ N (a.lift N) win _ fun ω _ H n _ ρ _ μ c => rfl).of_injective fun ω => by
+    (until_badP _ N (a.lift N) win _ fun ω _ H n _ ρ _ μ c => rfl).of_injective fun ω => by
       intro x y e
       simp only [progSys, Prod.mk.injEq] at e
       exact Prod.ext e.1 ((swp_involutive _ N N).injective e.2)
