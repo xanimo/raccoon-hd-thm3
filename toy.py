@@ -9,7 +9,7 @@ import sys
 from math import e, exp, log2, pi, sqrt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from estimate import derive, security  # noqa: E402
+from estimate import derive, security, tail_factor  # noqa: E402
 
 
 def is_prime(n):
@@ -306,6 +306,10 @@ def emit(S, rng, n, hpath, vpath):
         lg = [2 * log2(S.p[nm]) for nm in ("sigma_t", "sigma_w")]
         if all(abs(x - round(x)) < 1e-9 for x in lg):  # log2 of sigma^2, when both are integers
             f.write("#define RG_LGS2T %dU\n#define RG_LGS2W %dU\n" % (round(lg[0]), round(lg[1])))
+            # the squared norm a derivation tweak may have, see ckd.md
+            st = S.p["sigma_t"]
+            f.write("#define RG_BS2 %dULL\n#define RG_BE2 %dULL\n"
+                    % tuple(int((tail_factor(S.N * d, st) * st) ** 2 * S.N * d) for d in (S.l, S.k)))
     t0, s0 = S.keygen()
     out = []
     for i in range(n):

@@ -5,6 +5,7 @@
 //
 //   python3 cdt.py > cdt.h && g++ -O2 -o sign sign.cpp
 //   ./sign vec 200 3 1 out.txt full.txt && ./verify out.txt
+//   ./sign hd 60 out.txt side.txt && ./verify out.txt && ./sign pub side.txt
 //
 // What is treated as public: the seed of A, the key t, the rounded commitment w and the
 // challenge of every attempt, whether an attempt passed the norm and size checks, and z and h
@@ -395,6 +396,121 @@ struct BitW {
     void bits(u64 v, int k) { for (int i = 0; i < k; i++) bit((v >> i) & 1); }
 };
 
+#ifdef RG_BS2
+// ---- derivation, as ckd.md has it
+
+// A private node: the seed of A, the seed of its key and its chain code.
+struct Node {
+    unsigned char seedA[16], kseed[32], cc[32];
+};
+static const size_t XPUBLEN = 48 + (RG_K * RG_N * RG_QBITS + 7) / 8;
+
+static void le32(Shake256& h, uint32_t v)
+{
+    unsigned char b[4] = {(unsigned char)v, (unsigned char)(v >> 8), (unsigned char)(v >> 16), (unsigned char)(v >> 24)};
+    h.absorb(b, 4);
+}
+
+static void master(Node& m, const unsigned char* seed, size_t n)
+{
+    Shake256 h;
+    unsigned char d = 0x10, out[80];
+    h.absorb(seed, n);
+    h.absorb(&d, 1);
+    h.squeeze(out, 80);
+    memcpy(m.seedA, out, 16);
+    memcpy(m.kseed, out + 16, 32);
+    memcpy(m.cc, out + 48, 32);
+    wipe(out, sizeof(out));
+    wipe(&h, sizeof(h));
+}
+
+// The hardened child i: a new key seed and chain code from the parent's, under the same A.
+static void harden(Node& c, const Node& p, uint32_t i)
+{
+    Shake256 h;
+    unsigned char d = 0x11, out[64];
+    h.absorb(p.kseed, 32);
+    h.absorb(p.cc, 32);
+    le32(h, i);
+    h.absorb(&d, 1);
+    h.squeeze(out, 64);
+    memcpy(c.seedA, p.seedA, 16);
+    memcpy(c.kseed, out, 32);
+    memcpy(c.cc, out + 32, 32);
+    wipe(out, sizeof(out));
+    wipe(&h, sizeof(h));
+}
+
+// out = acct + the tweak of the path, at the first counter whose tweak is within RG_BS2 and
+// RG_BE2. The tweak is a function of cc, the identifier and the path, so nothing here is
+// secret from a holder of the extended public key. With acct.s zero this is the public side.
+static void child(Key& out, const Key& acct, const unsigned char cc[32], const uint32_t* path, int d)
+{
+    static i64 s2[RG_L][RG_N], e2[RG_K][RG_N];
+    for (uint32_t ctr = 0;; ctr++) {
+        Shake256 h, g;
+        unsigned char rho[32], dom = 0x12, one = 1, db = (unsigned char)d;
+        h.absorb(cc, 32);
+        h.absorb(acct.tr, 32);
+        h.absorb(&db, 1);
+        for (int i = 0; i < d; i++) le32(h, path[i]);
+        le32(h, ctr);
+        h.absorb(&dom, 1);
+        h.squeeze(rho, 32);
+        g.absorb(rho, 32);
+        g.absorb(&one, 1);
+        u64 ns = 0, ne = 0;
+        for (int j = 0; j < L; j++) {
+            gauss_t(g, s2[j]);
+            for (int n = 0; n < N; n++) ns += (u64)(s2[j][n] * s2[j][n]);
+        }
+        for (int i = 0; i < K; i++) {
+            gauss_t(g, e2[i]);
+            for (int n = 0; n < N; n++) ne += (u64)(e2[i][n] * e2[i][n]);
+        }
+        if (ns <= RG_BS2 && ne <= RG_BE2) break;
+    }
+    out = acct;
+    add_core(out, s2, e2);
+    identifier(out);
+}
+
+static void enc_xpub(const Key& k, const unsigned char cc[32], unsigned char* out)
+{
+    memset(out, 0, XPUBLEN);
+    memcpy(out, k.seed, 16);
+    memcpy(out + 16, cc, 32);
+    BitW w = {out + 48, 0};
+    for (int i = 0; i < K; i++)
+        for (int n = 0; n < N; n++) w.bits(k.t[i][n], RG_QBITS);
+}
+
+// A key with no secret from an extended public key. False if a coefficient is not below Q or
+// the padding bits are not zero.
+static bool dec_xpub(Key& k, unsigned char cc[32], const unsigned char* in)
+{
+    memcpy(k.seed, in, 16);
+    memcpy(cc, in + 16, 32);
+    for (int i = 0; i < K; i++)
+        for (int j = 0; j < L; j++) expandA(k.seed, i, j, k.A[i][j]);
+    memset(k.s, 0, sizeof(k.s));
+    size_t pos = 0;
+    const unsigned char* p = in + 48;
+    for (int i = 0; i < K; i++)
+        for (int n = 0; n < N; n++) {
+            u64 v = 0;
+            for (int b = 0; b < (int)RG_QBITS; b++, pos++) v |= (u64)((p[pos / 8] >> (pos % 8)) & 1) << b;
+            if (v >= Q) return false;
+            k.t[i][n] = v;
+        }
+    for (; pos < 8 * (XPUBLEN - 48); pos++)
+        if ((p[pos / 8] >> (pos % 8)) & 1) return false;
+    identifier(k);
+    return true;
+}
+#endif
+
 static void enc_key(const Key& k, unsigned char out[RG_KEYLEN])
 {
     memset(out, 0, RG_KEYLEN);
@@ -614,6 +730,81 @@ int main(int argc, char** argv)
         fclose(ff);
         return 0;
     }
+#ifdef RG_BS2
+    if (mode == "hd" && argc == 5) {
+        // n signatures by children of the account m/44'/3'/0' at paths of one to three indices.
+        // vectors: key, digest, signature, 1. side: the master seed and the account's extended
+        // public key, then a path a line.
+        int n = atoi(argv[2]);
+        FILE *fv = fopen(argv[3], "w"), *fs = fopen(argv[4], "w");
+        static unsigned char xpub[XPUBLEN];
+        Node m, a;
+        entropy(seed, 32);
+        master(m, seed, 32);
+        harden(a, m, 44);
+        harden(a, a, 3);
+        harden(a, a, 0);
+        keygen(base_key, a.seedA, a.kseed, 32);
+        enc_xpub(base_key, a.cc, xpub);
+        hex(fs, seed, 32); fputc(' ', fs);
+        hex(fs, xpub, XPUBLEN); fputc('\n', fs);
+        for (int i = 0; i < n; i++) {
+            uint32_t path[3];
+            int d = 1 + i % 3;
+            unsigned char pb[12];
+            entropy(pb, 12);
+            for (int j = 0; j < d; j++)
+                path[j] = ((uint32_t)pb[4 * j] | (uint32_t)pb[4 * j + 1] << 8 | (uint32_t)pb[4 * j + 2] << 16
+                           | (uint32_t)pb[4 * j + 3] << 24) >> (i % 5 ? 20 : 1);
+            child(cur, base_key, a.cc, path, d);
+            Shake256 h;
+            h.absorb((const unsigned char*)&i, sizeof(i));
+            h.squeeze(mu, 32);
+            entropy(rnd, 32);
+            sign(cur, mu, rnd, sigb, NULL);
+            enc_key(cur, keyb);
+            hex(fv, keyb, RG_KEYLEN); fputc(' ', fv);
+            hex(fv, mu, 32); fputc(' ', fv);
+            hex(fv, sigb, RG_SIGLEN); fputs(" 1\n", fv);
+            fprintf(fs, "%d", d);
+            for (int j = 0; j < d; j++) fprintf(fs, " %u", path[j]);
+            fputc('\n', fs);
+        }
+        fclose(fv);
+        fclose(fs);
+        wipe_key(base_key);
+        wipe_key(cur);
+        wipe(&m, sizeof(m));
+        wipe(&a, sizeof(a));
+        return 0;
+    }
+    if (mode == "pub" && argc == 3) {
+        // the child keys of a side file from its extended public key alone, one a line
+        FILE* fs = fopen(argv[2], "r");
+        static unsigned char xpub[XPUBLEN];
+        static char line[2 * XPUBLEN + 128];
+        unsigned char cc[32];
+        if (!fs || !fgets(line, sizeof(line), fs)) return 1;
+        const char* x = strchr(line, ' ');
+        if (!x) return 1;
+        for (size_t i = 0; i < XPUBLEN; i++) {
+            unsigned v;
+            if (sscanf(x + 1 + 2 * i, "%2x", &v) != 1) return 1;
+            xpub[i] = (unsigned char)v;
+        }
+        if (!dec_xpub(base_key, cc, xpub)) { fprintf(stderr, "bad extended public key\n"); return 1; }
+        while (fgets(line, sizeof(line), fs)) {
+            uint32_t path[3];
+            int d;
+            if (sscanf(line, "%d %u %u %u", &d, &path[0], &path[1], &path[2]) != d + 1) return 1;
+            child(cur, base_key, cc, path, d);
+            enc_key(cur, keyb);
+            hex(stdout, keyb, RG_KEYLEN); fputc('\n', stdout);
+        }
+        fclose(fs);
+        return 0;
+    }
+#endif
     if (mode == "samples" && argc == 3) {
         // n polynomials from each sampler, one value a line: "t x" and "w x"
         static i64 p[RG_N];
@@ -712,6 +903,6 @@ int main(int argc, char** argv)
         printf("fixed n=%zu mean %.1f us, random n=%zu mean %.1f us, t %.2f\n", v[0].size(), m[0], v[1].size(), m[1], t);
         return 0;
     }
-    fprintf(stderr, "usage: sign vec n depth step vectors full | samples n | bench n | ct | dudect n [rnd [byte]]\n");
+    fprintf(stderr, "usage: sign vec n depth step vectors full | hd n vectors side | pub side | samples n | bench n | ct | dudect n [rnd [byte]]\n");
     return 2;
 }

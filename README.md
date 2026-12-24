@@ -41,6 +41,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     Asm.lean             public tweaks, the msis solver as a function, the tail as n times one tweak
     Tail.lean            the norm of independent sub-gaussian coordinates, the proxy after rounding
     Ext.lean             the extractor with two runs of the adversary
+    Ckd.lean             derivation by path as a game, and the bound for it
     params.py            table 2 at the reference parameters
     estimate.py          core-svp estimates and a parameter search at a cap on signatures
     toy.py               a toy signer at the 2^20 candidate, to test it
@@ -55,6 +56,8 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     sign.cpp             a signer in integers with constant-time sampling
     cdt.py cdt.h         its 128-bit tables
     test_sign.py         its output against toy.py
+    ckd.md               derivation by path: hardened nodes and children of an account key
+    ckd.py               it again apart from sign.cpp, to check `sign hd` and `sign pub`
     tailbound.md         the chance an honest signature fails the norm check or the padding
     tailbound.py         the numbers in it
     bench.cpp            the node's verifiers against ecdsa, for the comparison below
@@ -184,6 +187,8 @@ by writing exp(θx²) as the moment generating function of a standard gaussian a
 what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, which is what a sampler run on random bits is, and their distance from the gaussians of Hint-MLWE is not part of the theorem.
 
 `Ext.lean`: `extU` as defined tries every query index, which is Q + 1 runs of the adversary. `ext2` takes the index from the first run, as the place where that run asked the hash point of its own output, and runs once more with that query answered by the new challenge. `ext2_sol` shows its output is an MSIS solution on the forking event for an algorithm that asks no point at two places, which `bH_uniq` gives for the reduction, and `hd_final2` is `hd_final` with `extU2`. so the solver in the bound is two runs of the reduction and one difference. its running time in machine steps is not modelled: the adversary is a tree and has no step count.
+
+`Ckd.lean` and `ckd.md`: public child derivation as one tweak from an account key, with the tweak a hash of the chain code, the key identifier and the whole path. `runK` is the game with that hash sampled lazily, `runK_flat` proves it is the game of `Game.lean` for an adversary that keeps the table of paths, and `hd_ckd` is the bound of `hd_final2` for it with no term for a large tweak, since derivation takes the first counter whose tweak is within the bounds. `sign hd` and `sign pub` are the two sides in `sign.cpp`, and `ckd.py` repeats them with `toy.py`'s arithmetic: 300 of 300 child keys from the extended public key alone match the private side's, and 300 of 300 signatures verify in `verify.cpp` and `toy.py`. a child of a child is not offered, see `ckd.md`.
 
 ## the bound
 

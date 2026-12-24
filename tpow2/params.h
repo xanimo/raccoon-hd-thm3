@@ -22,3 +22,5 @@
 #define RG_WEIGHT 8ULL
 #define RG_LGS2T 12U
 #define RG_LGS2W 41U
+#define RG_BS2 7553500ULL
+#define RG_BE2 8934139ULL

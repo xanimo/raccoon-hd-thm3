@@ -5,3 +5,4 @@ sign
 sign_t
 verify_t
 *.o
+*.so
