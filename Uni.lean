@@ -22,7 +22,7 @@ omit [Fintype Ω] [Fintype Ch] [Fintype M] [Fintype Msg] [Fintype W] [Inhabited 
 theorem hintEv_iff (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (t : M)
     (pk : Rho → M) (s' : Rho → L) (N : ℕ) (H : (M × Msg) × (W ⊕ Fin N) → Ch)
-    (r : (((Msg × Rho × (R × L × W)) × ℕ × List Msg) × ℕ × List Msg) × (ℕ → W)) :
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) :
     hintEv ch A p rt rnd up Nm Br enc t pk s' N H r ↔
       (∀ m ∈ r.1.1.2.2, ∀ ρ', enc r.1.1.1.1 r.1.1.1.2.1 ≠ enc m ρ') ∧
         r.1.1.1.2.2.1 = ch (H (ptH N (fkT enc t) (fwT A p rt rnd pk) r)) ∧

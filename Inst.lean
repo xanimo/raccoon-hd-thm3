@@ -54,16 +54,16 @@ theorem prog_acc (t : Ω → M) (Wf : Ω → Coin → W) (sg : Ω → Coin → C
     (sol : Ω → Out × ℕ × List Msg → Msg × W × L × M) (cR : Ω → Out × ℕ × List Msg → R)
     (hsol : ∀ ω o, A (sol ω o).2.2.1 + (sol ω o).2.2.2 - cR ω o • t ω = up (sol ω o).2.1) :
     (univ.filter fun p : ((M × Msg) × (W ⊕ Fin N) → Ch) × Ω =>
-        cR p.2 (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+        cR p.2 (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
             ((adv p.2).lift N) 0 0 [])
           = ch (p.1 (eW Wf cs N p.2 (t p.2,
-              (sol p.2 (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+              (sol p.2 (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
                 ((adv p.2).lift N) 0 0 [])).1,
-              (sol p.2 (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+              (sol p.2 (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
                 ((adv p.2).lift N) 0 0 [])).2.1))) ∧
-        Nm ((sol p.2 (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+        Nm ((sol p.2 (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
               ((adv p.2).lift N) 0 0 [])).2.2.1,
-            (sol p.2 (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+            (sol p.2 (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
               ((adv p.2).lift N) 0 0 [])).2.2.2) ≤ B).card
         * Fintype.card Ch ^ (q + N + 1)
       ≤ (univ.filter fun x : Ω × (Fin (q + N + 1) → Ch) => ∃ i : Fin (q + N + 1),
@@ -79,7 +79,7 @@ theorem prog_acc (t : Ω → M) (Wf : Ω → Coin → W) (sg : Ω → Coin → C
 /-- The candidate the reduction's converted forgery gives. -/
 def solOf (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (enc : Msg → Rho → Msg) (t : M) (pk : Rho → M) (s' : Rho → L)
-    (o : (Msg × Rho × (R × L × W)) × ℕ × List Msg) : Msg × W × L × M :=
+    (o : (Msg × Rho × (R × L × W)) × List Rho × List Msg) : Msg × W × L × M :=
   (enc o.1.1 o.1.2.1, commit A pr rt rnd (pk o.1.2.1) o.1.2.2,
     o.1.2.2.2.1 - o.1.2.2.1 • s' o.1.2.1,
     up (commit A pr rt rnd (pk o.1.2.1) o.1.2.2)
@@ -89,13 +89,13 @@ theorem short_acc (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M) (r
     (up : W → M) (Nm : AddGroupSeminorm (L × M)) (B : ℝ) (enc : Msg → Rho → Msg)
     (t : Ω → M) (pk : Ω → Rho → M) (s' : Ω → Rho → L) (Wf : Ω → Coin → W)
     (sg : Ω → Coin → Ch → R × L × W) (N q : ℕ) (cs : Ω → ℕ → Coin)
-    (adv : Ω → SA (M × Msg) W Ch (R × L × W) Msg ((Msg × Rho × (R × L × W)) × ℕ × List Msg))
+    (adv : Ω → SA (M × Msg) W Ch (R × L × W) Msg ((Msg × Rho × (R × L × W)) × List Rho × List Msg))
     (hq : ∀ ω, (adv ω).asks q) (hfit : ∀ ω, (adv ω).fits N) :
     (univ.filter fun p : ((M × Msg) × (W ⊕ Fin N) → Ch) × Ω =>
         shortEv ch A pr rt rnd up Nm B enc (t p.2) (pk p.2) (s' p.2)
           (fun x => (p.1 ∘ (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)).φ N)
             ((x.1, x.2.1), .inl x.2.2))
-          (runSim (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
+          (runSimP (progSys (fun μ => (t p.2, μ)) (Wf p.2) (sg p.2) N (cs p.2)) p.1
             ((adv p.2).lift N) 0 0 []).1).card
         * Fintype.card Ch ^ (q + N + 1)
       ≤ (univ.filter fun x : Ω × (Fin (q + N + 1) → Ch) => ∃ i : Fin (q + N + 1),

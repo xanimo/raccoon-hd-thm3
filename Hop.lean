@@ -5,7 +5,7 @@ The programmed game in a form the Hint-MLWE step can change.
 challenge: signature n takes its challenge c at the dummy point n, then its commitment
 Wh coin c is entered in the table hash queries are sent through. `runH_eq`: with a commitment
 that does not depend on the challenge and no two of the N coins on one commitment it is
-`runSim` of `progSys`. `comm_col_count` bounds the coins with two on one commitment by
+`runSimP` of `progSys`. `comm_col_count` bounds the coins with two on one commitment by
 N²·m/|Coin|, and `prog_le_runH` is the two as a count.
 
 `hintRun u` is `runH` with key u and the signer that works from the hint
@@ -45,12 +45,12 @@ theorem runH_eq (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (N
     (hd : ∀ i < N, ∀ j < N, Wf (cs i) = Wf (cs j) → i = j)
     (a : SA Kq W C Sg Msg Out) (m n : ℕ) (wc : ℕ → W) (M : List Msg) (hN : n + m ≤ N)
     (hfit : a.fits m) (hwc : ∀ i < n, wc i = Wf (cs i)) :
-    runSim (progSys key Wf sg N cs) H (a.lift N) n n M
+    runSimP (progSys key Wf sg N cs) H (a.lift N) n n M
       = (runH key (fun c _ => Wf c) sg N w0 cs H a n wc M).1 := by
   induction a generalizing m n wc M with
   | done o => rfl
   | hash κ w k ih =>
-    simp only [SA.lift, runSim, runH]
+    simp only [SA.lift, runSimP, runH]
     have e : (progSys key Wf sg N cs).φ n (κ, Sum.inl w) = (κ, swp wc N n (.inl w)) := by
       simp only [progSys]
       rw [swp_inl_congr _ wc N n n w
@@ -62,7 +62,7 @@ theorem runH_eq (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (N
     | zero => exact hfit.elim
     | succ m =>
       have hn : n < N := by omega
-      simp only [SA.lift, runSim, runH]
+      simp only [SA.lift, runSimP, runH]
       refine Eq.trans (if_pos trivial) ?_
       have e : (progSys key Wf sg N cs).signS H () μ ((progSys key Wf sg N cs).cs n)
           = sg (cs n) (H (key μ, dpt N w0 n)) := by
@@ -119,7 +119,7 @@ theorem prog_le_runH (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
     (hm : ∀ ω w, (Finset.univ.filter fun c : Coin => Wf ω c = w).card ≤ m)
     (hfit : ∀ ω, (a ω).fits N) :
     (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
-        P p.1 p.2 (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
+        P p.1 p.2 (runSimP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
           ((a p.2.1).lift N) 0 0 [])).card * Fintype.card Coin
       ≤ (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
           P p.1 p.2 ((runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)
@@ -130,7 +130,7 @@ theorem prog_le_runH (key : Ω' → Msg → Kq) (Wf : Ω' → Coin → W) (sg : 
     Finset.univ.filter fun p => ¬ ∀ i < N, ∀ j < N,
       Wf p.2.1 (str c0 N p.2.2 i) = Wf p.2.1 (str c0 N p.2.2 j) → i = j
   have hsub : (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
-        P p.1 p.2 (runSim (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
+        P p.1 p.2 (runSimP (progSys (key p.2.1) (Wf p.2.1) (sg p.2.1) N (str c0 N p.2.2)) p.1
           ((a p.2.1).lift N) 0 0 []))
       ⊆ (Finset.univ.filter fun p : (Kq × (W ⊕ Fin N) → C) × (Ω' × (Fin N → Coin)) =>
           P p.1 p.2 ((runH (key p.2.1) (fun c _ => Wf p.2.1 c) (sg p.2.1) N w0 (str c0 N p.2.2)

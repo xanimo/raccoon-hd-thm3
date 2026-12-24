@@ -266,3 +266,43 @@ theorem avoid_count (t : Avoid α) (q m : ℕ) (h : t.le q) :
 #print axioms adaptive_guess
 #print axioms guess
 #print axioms avoid_count
+
+section collisions
+variable {S : Type} [Fintype S]
+
+
+/-- Sees each value and names the values related to it. -/
+def colG (rel : S → Finset S) : ℕ → Guesser S
+  | 0 => .done
+  | n + 1 => .next fun x => .guess (rel x) (colG rel n)
+
+theorem colG_hit (rel : S → Finset S) (m : ℕ) (f : Fin m → S)
+    (h : ∃ i j, i < j ∧ f j ∈ rel (f i)) : (colG rel m).hit m f := by
+  induction m with
+  | zero => obtain ⟨i, _⟩ := h; exact i.elim0
+  | succ m ih =>
+    simp only [colG, Guesser.hit]
+    obtain ⟨i, j, hij, hr⟩ := h
+    have hj : j ≠ 0 := fun e => by rw [e] at hij; exact absurd hij (Fin.not_lt_zero _)
+    obtain ⟨j', rfl⟩ := Fin.exists_succ_eq.mpr hj
+    by_cases hi : i = 0
+    · left
+      rw [hi] at hr
+      exact ⟨j', hr⟩
+    · right
+      obtain ⟨i', rfl⟩ := Fin.exists_succ_eq.mpr hi
+      exact ih (Fin.tail f) ⟨i', j', Fin.succ_lt_succ_iff.mp hij, hr⟩
+
+theorem colG_cost (rel : S → Finset S) (c : ℕ) (hc : ∀ x, (rel x).card ≤ c) (n : ℕ) :
+    (colG rel n).cost ≤ n * c := by
+  induction n with
+  | zero => simp [colG, Guesser.cost]
+  | succ n ih =>
+    simp only [colG, Guesser.cost]
+    refine Finset.sup_le fun x _ => ?_
+    have := hc x
+    have h3 : (n + 1) * c = n * c + c := by ring
+    omega
+
+
+end collisions

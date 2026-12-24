@@ -118,14 +118,14 @@ theorem toHA_run (key : Msg → Kq) (Wf : Coin → W) (sg : Coin → C → Sg) (
     (cs : ℕ → Coin) (H : Kq × (W ⊕ Fin N) → C) (a : SA Kq W C Sg Msg Out) (n : ℕ)
     (M : List Msg) :
     ((toHA key Wf sg N cs a n M).trF H).2
-      = runSim (progSys key Wf sg N cs) H (a.lift N) n n M := by
+      = runSimP (progSys key Wf sg N cs) H (a.lift N) n n M := by
   induction a generalizing n M with
   | done o => rfl
   | hash κ w k ih =>
-    simp only [toHA, HA.trF, SA.lift, runSim]
+    simp only [toHA, HA.trF, SA.lift, runSimP]
     exact ih _ n M
   | sign μ k ih =>
-    simp only [toHA, HA.trF, SA.lift, runSim]
+    simp only [toHA, HA.trF, SA.lift, runSimP]
     rw [if_pos (by trivial)]
     exact ih _ (n + 1) (μ :: M)
 
@@ -154,7 +154,7 @@ theorem comp_count [Fintype Kq] [Fintype W] [Fintype C] [Inhabited C] (key : Msg
     (a : SA Kq W C Sg Msg Out) (P : Out × ℕ × List Msg → Prop) (hq : a.asks q)
     (hf : a.fits N) :
     (univ.filter fun H : Kq × (W ⊕ Fin N) → C =>
-        P (runSim (progSys key Wf sg N cs) H (a.lift N) 0 0 [])).card
+        P (runSimP (progSys key Wf sg N cs) H (a.lift N) 0 0 [])).card
         * Fintype.card C ^ (q + N)
       = (univ.filter fun h : Fin (q + N) → C =>
           P (((toHA key Wf sg N cs a 0 []).memo fun _ => none).out (strm h))).card
@@ -164,7 +164,7 @@ theorem comp_count [Fintype Kq] [Fintype W] [Fintype C] [Inhabited C] (key : Msg
     (HA.memo_fitsQ _ _ _ (toHA_fitsQ key Wf sg N cs a q N 0 [] hq hf))
   have e : ∀ H : Kq × (W ⊕ Fin N) → C,
       (((toHA key Wf sg N cs a 0 []).memo fun _ => none).trF H).2
-        = runSim (progSys key Wf sg N cs) H (a.lift N) 0 0 [] := fun H => by
+        = runSimP (progSys key Wf sg N cs) H (a.lift N) 0 0 [] := fun H => by
     rw [HA.memo_out _ _ H (fun x c hx => absurd hx (by simp)), toHA_run]
   simp only [e, HA.trL_out] at h
   convert h
