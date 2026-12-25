@@ -399,11 +399,21 @@ struct BitW {
 #ifdef RG_BS2
 // ---- derivation, as ckd.md has it
 
-// A private node: the seed of A, the seed of its key and its chain code.
+// A seed node: the seed of A, the seed of its key and its chain code.
 struct Node {
     unsigned char seedA[16], kseed[32], cc[32];
 };
-static const size_t XPUBLEN = 48 + (RG_K * RG_N * RG_QBITS + 7) / 8;
+// An extended key: a key, its chain code and how many tweaks it is from a seed node's key.
+// With k.s zero it is an extended public key.
+struct Ext {
+    Key k;
+    unsigned char cc[32];
+    int depth;
+};
+#ifndef RG_HD_DEPTH
+#define RG_HD_DEPTH 31
+#endif
+static const size_t XPUBLEN = 49 + (RG_K * RG_N * RG_QBITS + 7) / 8;
 
 static void le32(Shake256& h, uint32_t v)
 {
@@ -425,14 +435,15 @@ static void master(Node& m, const unsigned char* seed, size_t n)
     wipe(&h, sizeof(h));
 }
 
-// The hardened child i: a new key seed and chain code from the parent's, under the same A.
+// The hardened child i' of a seed node: a new key seed and chain code under the same A. The
+// index is hashed with bit 31 set.
 static void harden(Node& c, const Node& p, uint32_t i)
 {
     Shake256 h;
     unsigned char d = 0x11, out[64];
     h.absorb(p.kseed, 32);
     h.absorb(p.cc, 32);
-    le32(h, i);
+    le32(h, i | 0x80000000u);
     h.absorb(&d, 1);
     h.squeeze(out, 64);
     memcpy(c.seedA, p.seedA, 16);
@@ -442,23 +453,32 @@ static void harden(Node& c, const Node& p, uint32_t i)
     wipe(&h, sizeof(h));
 }
 
-// out = acct + the tweak of the path, at the first counter whose tweak is within RG_BS2 and
-// RG_BE2. The tweak is a function of cc, the identifier and the path, so nothing here is
-// secret from a holder of the extended public key. With acct.s zero this is the public side.
-static void child(Key& out, const Key& acct, const unsigned char cc[32], const uint32_t* path, int d)
+static void ext_of(Ext& x, const Node& n)
+{
+    keygen(x.k, n.seedA, n.kseed, 32);
+    memcpy(x.cc, n.cc, 32);
+    x.depth = 0;
+}
+
+// out = the child i of par: par plus a tweak at the first counter whose tweak is within RG_BS2
+// and RG_BE2, with the chain code from the same hash. The tweak is a function of par's chain
+// code, identifier and i, so nothing here is secret from a holder of par's extended public key.
+// False for a hardened index or a parent at the depth cap. out may be par.
+static bool child(Ext& out, const Ext& par, uint32_t idx)
 {
     static i64 s2[RG_L][RG_N], e2[RG_K][RG_N];
+    unsigned char I[64];
+    if (idx >> 31 || par.depth >= RG_HD_DEPTH) return false;
     for (uint32_t ctr = 0;; ctr++) {
         Shake256 h, g;
-        unsigned char rho[32], dom = 0x12, one = 1, db = (unsigned char)d;
-        h.absorb(cc, 32);
-        h.absorb(acct.tr, 32);
-        h.absorb(&db, 1);
-        for (int i = 0; i < d; i++) le32(h, path[i]);
+        unsigned char dom = 0x12, one = 1;
+        h.absorb(par.cc, 32);
+        h.absorb(par.k.tr, 32);
+        le32(h, idx);
         le32(h, ctr);
         h.absorb(&dom, 1);
-        h.squeeze(rho, 32);
-        g.absorb(rho, 32);
+        h.squeeze(I, 64);
+        g.absorb(I, 32);
         g.absorb(&one, 1);
         u64 ns = 0, ne = 0;
         for (int j = 0; j < L; j++) {
@@ -471,32 +491,39 @@ static void child(Key& out, const Key& acct, const unsigned char cc[32], const u
         }
         if (ns <= RG_BS2 && ne <= RG_BE2) break;
     }
-    out = acct;
-    add_core(out, s2, e2);
-    identifier(out);
+    if (&out != &par) out = par;
+    memcpy(out.cc, I + 32, 32);
+    out.depth++;
+    add_core(out.k, s2, e2);
+    identifier(out.k);
+    return true;
 }
 
-static void enc_xpub(const Key& k, const unsigned char cc[32], unsigned char* out)
+static void enc_xpub(const Ext& x, unsigned char* out)
 {
     memset(out, 0, XPUBLEN);
-    memcpy(out, k.seed, 16);
-    memcpy(out + 16, cc, 32);
-    BitW w = {out + 48, 0};
+    memcpy(out, x.k.seed, 16);
+    memcpy(out + 16, x.cc, 32);
+    out[48] = (unsigned char)x.depth;
+    BitW w = {out + 49, 0};
     for (int i = 0; i < K; i++)
-        for (int n = 0; n < N; n++) w.bits(k.t[i][n], RG_QBITS);
+        for (int n = 0; n < N; n++) w.bits(x.k.t[i][n], RG_QBITS);
 }
 
-// A key with no secret from an extended public key. False if a coefficient is not below Q or
-// the padding bits are not zero.
-static bool dec_xpub(Key& k, unsigned char cc[32], const unsigned char* in)
+// An extended key with no secret from its encoding. False if the depth is over the cap, a
+// coefficient is not below Q or the padding bits are not zero.
+static bool dec_xpub(Ext& x, const unsigned char* in)
 {
+    Key& k = x.k;
     memcpy(k.seed, in, 16);
-    memcpy(cc, in + 16, 32);
+    memcpy(x.cc, in + 16, 32);
+    x.depth = in[48];
+    if (x.depth > RG_HD_DEPTH) return false;
     for (int i = 0; i < K; i++)
         for (int j = 0; j < L; j++) expandA(k.seed, i, j, k.A[i][j]);
     memset(k.s, 0, sizeof(k.s));
     size_t pos = 0;
-    const unsigned char* p = in + 48;
+    const unsigned char* p = in + 49;
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) {
             u64 v = 0;
@@ -504,7 +531,7 @@ static bool dec_xpub(Key& k, unsigned char cc[32], const unsigned char* in)
             if (v >= Q) return false;
             k.t[i][n] = v;
         }
-    for (; pos < 8 * (XPUBLEN - 48); pos++)
+    for (; pos < 8 * (XPUBLEN - 49); pos++)
         if ((p[pos / 8] >> (pos % 8)) & 1) return false;
     identifier(k);
     return true;
@@ -732,74 +759,82 @@ int main(int argc, char** argv)
     }
 #ifdef RG_BS2
     if (mode == "hd" && argc == 5) {
-        // n signatures by children of the account m/44'/3'/0' at paths of one to three indices.
-        // vectors: key, digest, signature, 1. side: the master seed and the account's extended
-        // public key, then a path a line.
+        // n signatures by descendants of the account m/44'/3'/0', each a chain of steps from
+        // it: one to three, and RG_HD_DEPTH for every tenth. vectors: key, digest, signature,
+        // 1. side: the master seed and the account's extended public key, then a path a line.
         int n = atoi(argv[2]);
         FILE *fv = fopen(argv[3], "w"), *fs = fopen(argv[4], "w");
         static unsigned char xpub[XPUBLEN];
+        static Ext acct, x;
         Node m, a;
         entropy(seed, 32);
         master(m, seed, 32);
         harden(a, m, 44);
         harden(a, a, 3);
         harden(a, a, 0);
-        keygen(base_key, a.seedA, a.kseed, 32);
-        enc_xpub(base_key, a.cc, xpub);
+        ext_of(acct, a);
+        enc_xpub(acct, xpub);
         hex(fs, seed, 32); fputc(' ', fs);
         hex(fs, xpub, XPUBLEN); fputc('\n', fs);
         for (int i = 0; i < n; i++) {
-            uint32_t path[3];
-            int d = 1 + i % 3;
-            unsigned char pb[12];
-            entropy(pb, 12);
-            for (int j = 0; j < d; j++)
-                path[j] = ((uint32_t)pb[4 * j] | (uint32_t)pb[4 * j + 1] << 8 | (uint32_t)pb[4 * j + 2] << 16
-                           | (uint32_t)pb[4 * j + 3] << 24) >> (i % 5 ? 20 : 1);
-            child(cur, base_key, a.cc, path, d);
+            int d = i % 10 == 9 ? RG_HD_DEPTH : 1 + i % 3;
+            unsigned char pb[4 * RG_HD_DEPTH];
+            entropy(pb, sizeof(pb));
+            x = acct;
+            fprintf(fs, "%d", d);
+            for (int j = 0; j < d; j++) {
+                uint32_t idx = ((uint32_t)pb[4 * j] | (uint32_t)pb[4 * j + 1] << 8 | (uint32_t)pb[4 * j + 2] << 16
+                                | (uint32_t)pb[4 * j + 3] << 24) >> (i % 5 ? 20 : 1);
+                if (!child(x, x, idx)) return 1;
+                fprintf(fs, " %u", idx);
+            }
+            fputc('\n', fs);
             Shake256 h;
             h.absorb((const unsigned char*)&i, sizeof(i));
             h.squeeze(mu, 32);
             entropy(rnd, 32);
-            sign(cur, mu, rnd, sigb, NULL);
-            enc_key(cur, keyb);
+            sign(x.k, mu, rnd, sigb, NULL);
+            enc_key(x.k, keyb);
             hex(fv, keyb, RG_KEYLEN); fputc(' ', fv);
             hex(fv, mu, 32); fputc(' ', fv);
             hex(fv, sigb, RG_SIGLEN); fputs(" 1\n", fv);
-            fprintf(fs, "%d", d);
-            for (int j = 0; j < d; j++) fprintf(fs, " %u", path[j]);
-            fputc('\n', fs);
         }
         fclose(fv);
         fclose(fs);
-        wipe_key(base_key);
-        wipe_key(cur);
+        wipe_key(acct.k);
+        wipe_key(x.k);
         wipe(&m, sizeof(m));
         wipe(&a, sizeof(a));
         return 0;
     }
     if (mode == "pub" && argc == 3) {
-        // the child keys of a side file from its extended public key alone, one a line
+        // from a side file's extended public key alone: the key and the extended public key
+        // of the node at each path, a line each
         FILE* fs = fopen(argv[2], "r");
         static unsigned char xpub[XPUBLEN];
         static char line[2 * XPUBLEN + 128];
-        unsigned char cc[32];
+        static Ext acct, x;
         if (!fs || !fgets(line, sizeof(line), fs)) return 1;
-        const char* x = strchr(line, ' ');
-        if (!x) return 1;
+        const char* p = strchr(line, ' ');
+        if (!p) return 1;
         for (size_t i = 0; i < XPUBLEN; i++) {
             unsigned v;
-            if (sscanf(x + 1 + 2 * i, "%2x", &v) != 1) return 1;
+            if (sscanf(p + 1 + 2 * i, "%2x", &v) != 1) return 1;
             xpub[i] = (unsigned char)v;
         }
-        if (!dec_xpub(base_key, cc, xpub)) { fprintf(stderr, "bad extended public key\n"); return 1; }
+        if (!dec_xpub(acct, xpub)) { fprintf(stderr, "bad extended public key\n"); return 1; }
         while (fgets(line, sizeof(line), fs)) {
-            uint32_t path[3];
-            int d;
-            if (sscanf(line, "%d %u %u %u", &d, &path[0], &path[1], &path[2]) != d + 1) return 1;
-            child(cur, base_key, cc, path, d);
-            enc_key(cur, keyb);
-            hex(stdout, keyb, RG_KEYLEN); fputc('\n', stdout);
+            char* e = line;
+            long d = strtol(e, &e, 10);
+            x = acct;
+            for (long j = 0; j < d; j++)
+                if (!child(x, x, (uint32_t)strtoul(e, &e, 10))) return 1;
+            // a node at the cap has no child, and neither has a hardened index
+            if (child(x, x, 0x80000000u) || (x.depth == RG_HD_DEPTH && child(x, x, 0))) return 1;
+            enc_key(x.k, keyb);
+            enc_xpub(x, xpub);
+            hex(stdout, keyb, RG_KEYLEN); fputc(' ', stdout);
+            hex(stdout, xpub, XPUBLEN); fputc('\n', stdout);
         }
         fclose(fs);
         return 0;
