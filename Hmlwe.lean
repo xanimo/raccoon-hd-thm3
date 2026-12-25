@@ -206,6 +206,7 @@ theorem hd_le_hmlwe (g : S → Rho) (ch : Ch → (ZMod q)[X])
       pkU A (s' ω) (e' ω) (t ω) (step par (g y)) = v).card ≤ m)
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
+    (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ key, (a key).fits n) (hq : ∀ key, (a key).asks qh)
     (hs : ∀ key, (a key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
@@ -214,7 +215,7 @@ theorem hd_le_hmlwe (g : S → Rho) (ch : Ch → (ZMod q)[X])
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
@@ -259,7 +260,7 @@ theorem hd_le_hmlwe (g : S → Rho) (ch : Ch → (ZMod q)[X])
           / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
-  have h := hd_le_msis (τ := τ) g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk s' e' step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc hfit hq hs e0 ht w0 hinj
+  have h := hd_le_msis (τ := τ) g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk s' e' step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc h0 hfit hq hs e0 ht w0 hinj
   have e1 : ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)

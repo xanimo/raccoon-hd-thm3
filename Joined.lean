@@ -39,6 +39,13 @@ theorem lookupL_issued (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho)
       have h2 := List.mem_reverse.mp (List.mem_of_find?_eq_some h)
       exact congrArg some (hd.1 ρ' h2 ρ hρ (by simpa using h1))
 
+theorem lookupL_may (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho)
+    (hd : distinctKeys pk t ρ0 F) (hpk0 : pk ρ0 = t) (ρ : Rho) (hρ : ρ = ρ0 ∨ ρ ∈ F) :
+    lookupL pk t ρ0 F (pk ρ) = some ρ := by
+  rcases hρ with rfl | h
+  · simp [lookupL, hpk0]
+  · exact lookupL_issued pk t ρ0 F hd ρ h
+
 theorem lookupL_pk (pk : Rho → M) (t : M) (ρ0 : Rho) (I : List Rho) (hpk0 : pk ρ0 = t)
     (v : M) (ρ : Rho) (h : lookupL pk t ρ0 I v = some ρ) : pk ρ = v := by
   unfold lookupL at h
@@ -79,25 +86,26 @@ noncomputable def schemeSys (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M 
     (ρs : ℕ → Rho) (cs : ℕ → L × M) : Sys (M × Msg × W) Ch Rho (R × L × W) Msg (L × M) where
   ρs := ρs
   cs := cs
+  root := ρ0
   step := step
   ok := ok
   φ I := redirect (lookupL pk t ρ0 I) enc t
   signR G ρ μ c := sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2
   signS H ρ μ c := conv A p rt rnd t (pk ρ) (s' ρ) (sign (ch ∘ H) A p rt rnd t s (enc μ ρ) c.1 c.2)
 
-/-- The two signers agree on handles in F when the keys of F are distinct. -/
+/-- The two signers agree on ρ0 and on handles in F when the keys of F are distinct. -/
 theorem scheme_hsign (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : ℕ → Rho) (cs : ℕ → L × M) (F : List Rho) (hd : distinctKeys pk t ρ0 F)
-    (H : M × Msg × W → Ch) :
-    ∀ ρ ∈ F, ∀ μ c,
+    (hpk0 : pk ρ0 = t) (H : M × Msg × W → Ch) :
+    ∀ ρ, (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).may F ρ → ∀ μ c,
       (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signR
           (H ∘ (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).φ F) ρ μ c
         = (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signS H ρ μ c := by
   intro ρ hρ μ c
   exact sign_sim_redirect _ enc (ch ∘ H) A p rt rnd t (pk ρ) s (s' ρ) μ ρ c.1 c.2
-    (lookupL_issued pk t ρ0 F hd ρ hρ)
+    (lookupL_may pk t ρ0 F hd hpk0 ρ hρ)
 
 /-- A hash query is redirected differently with I than with E ++ I only if it is at a key
 that a handle in E gives: this is the event `bad` counts. -/
@@ -133,7 +141,7 @@ theorem scheme_until_bad (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M →
           (ρs q.2) (cs q.2)) q.1 a)) :=
   (until_bad _ a win _ fun q hg H =>
     scheme_hsign ch A p rt rnd enc (t q.2) (s q.2) ρ0 (pk q.2) (s' q.2) step ok (ρs q.2) (cs q.2)
-      _ hg H).of_injective
+      _ hg (hpk0 q.2) H).of_injective
     fun ω I => scheme_redirect_injective enc (pk ω) (t ω) ρ0 I henc (hpk0 ω)
 
 end counting

@@ -10,7 +10,7 @@ A path is derived only after its parent, and only from a parent of level below D
 such an adversary into an `Adv` that keeps the table of paths itself, and `runK_flat` says the
 two games are the same run. `hd_ckd` is `hd_final2` for `runK`, with fresh tweaks that are all
 within the bounds, so the tail term is gone and a handle's tweak is within D times the bounds.
-A forgery counts for a path the adversary derived. `ckd_pub_priv` and `ckd_sign_commit` say
+A signature and a forgery are under the empty path or a path the adversary derived. `ckd_pub_priv` and `ckd_sign_commit` say
 the key derived from the public side is the key of the secret derived from the secret side,
 and that a signature under that secret passes the hash check under that key.
 -/
@@ -37,6 +37,11 @@ def parentOf (ρ0 : Rho) (T : List ι → Option Rho) : List ι → Option Rho
   | [_] => some ρ0
   | _ :: j :: q => T (j :: q)
 
+/-- The handle a path signs with: the account's for the empty path, the table's otherwise. -/
+def signerOf (ρ0 : Rho) (T : List ι → Option Rho) : List ι → Option Rho
+  | [] => some ρ0
+  | i :: p => T (i :: p)
+
 /-- A handle may have children when it is the account or was issued, and its level is below
 D. -/
 def okD (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (I : List Rho) (par : Rho) : Prop :=
@@ -62,7 +67,7 @@ noncomputable def runK (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho �
         else runK S G lvl D ρ0 (k none) T I j M
       | none => runK S G lvl D ρ0 (k none) T I j M
   | .sign μ p k, T, I, j, M =>
-    match T p with
+    match signerOf ρ0 T p with
     | some ρ => runK S G lvl D ρ0 (k (some (S.signR G ρ μ (S.cs j)))) T I (j + 1) (μ :: M)
     | none => runK S G lvl D ρ0 (k none) T I j M
 
@@ -83,7 +88,7 @@ noncomputable def flat (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) :
         else flat lvl D ρ0 (k none) T
       | none => flat lvl D ρ0 (k none) T
   | .sign μ p k, T =>
-    match T p with
+    match signerOf ρ0 T p with
     | some ρ => .sign μ ρ fun o => flat lvl D ρ0 (k o) T
     | none => flat lvl D ρ0 (k none) T
 
@@ -94,9 +99,16 @@ theorem parentOf_mem (ρ0 : Rho) (T : List ι → Option Rho) (I : List Rho)
   | [_], h => exact Or.inl (Option.some.inj h).symm
   | _ :: j :: q, h => exact Or.inr (hT _ _ h)
 
+theorem signerOf_mem (ρ0 : Rho) (T : List ι → Option Rho) (I : List Rho)
+    (hT : ∀ p ρ, T p = some ρ → ρ ∈ I) (p : List ι) (ρ : Rho)
+    (h : signerOf ρ0 T p = some ρ) : ρ = ρ0 ∨ ρ ∈ I := by
+  match p, h with
+  | [], h => exact Or.inl (Option.some.inj h).symm
+  | _ :: _, h => exact Or.inr (hT _ _ h)
+
 /-- The two games are one run, when the handles in the table were issued. -/
 theorem runK_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho)
-    (hok : ∀ I par, S.ok I par ↔ okD lvl D ρ0 I par)
+    (hroot : S.root = ρ0) (hok : ∀ I par, S.ok I par ↔ okD lvl D ρ0 I par)
     (a : AdvK Q C ι Rho Sg Msg) (T : List ι → Option Rho) (I : List Rho) (j : ℕ) (M : List Msg)
     (hT : ∀ p ρ, T p = some ρ → ρ ∈ I) :
     runReal S G (flat lvl D ρ0 a T) I j M = runK S G lvl D ρ0 a T I j M := by
@@ -128,10 +140,12 @@ theorem runK_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho → ℕ
           exact ih _ T I j M hT
   | sign μ p k ih =>
     simp only [flat, runK]
-    cases h : T p with
+    cases h : signerOf ρ0 T p with
     | none => exact ih _ T I j M hT
     | some ρ =>
-      have hi : ρ ∈ I := hT p ρ h
+      have hi : S.may I ρ := by
+        rw [Sys.may, hroot]
+        exact signerOf_mem ρ0 T I hT p ρ h
       simp only [runReal, hi, ↓reduceIte]
       exact ih _ T I (j + 1) (μ :: M) hT
 
@@ -196,7 +210,7 @@ theorem flat_fits (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (a : AdvK Q C ι Rho
             exact Adv.fits_succ _ _ (ih _ T m (h _))
   | sign μ p k ih =>
     simp only [flat]
-    cases T p with
+    cases signerOf ρ0 T p with
     | none => exact ih _ T m (h _)
     | some ρ => exact fun o => ih o T m (h o)
 
@@ -225,7 +239,7 @@ theorem flat_asks (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (a : AdvK Q C ι Rho
           exact ih _ T q (h _)
   | sign μ p k ih =>
     simp only [flat]
-    cases T p with
+    cases signerOf ρ0 T p with
     | none => exact ih _ T q (h _)
     | some ρ => exact fun o => ih o T q (h o)
 
@@ -254,7 +268,7 @@ theorem flat_signs (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (a : AdvK Q C ι Rh
     | zero => exact absurd h (by simp [AdvK.signs])
     | succ m =>
       simp only [flat]
-      cases T p with
+      cases signerOf ρ0 T p with
       | none => exact Adv.signs_succ _ _ (ih _ T m (h _))
       | some ρ => exact fun o => ih o T m (h o)
 
@@ -400,7 +414,7 @@ theorem runK_scheme (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) 
       = runReal (sysS g ch A p rt rnd enc t s ρ0 pk s' step (okD lvl D ρ0) cs n f) G
         (flat lvl D ρ0 a fun _ => none) [] 0 [] :=
   (runK_flat (sysS g ch A p rt rnd enc t s ρ0 pk s' step (okD lvl D ρ0) cs n f) G lvl D ρ0
-    (fun _ _ => Iff.rfl) a _ [] 0 [] (fun _ _ h => by simp at h)).symm
+    rfl (fun _ _ => Iff.rfl) a _ [] 0 [] (fun _ _ h => by simp at h)).symm
 
 end scheme
 
@@ -446,7 +460,7 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
@@ -535,7 +549,7 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)

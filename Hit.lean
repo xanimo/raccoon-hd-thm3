@@ -25,7 +25,7 @@ noncomputable def runGen (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q �
     if sys.ok I par then runGen sys ans sg (k (sys.child I par)) (sys.child I par :: I) j M
     else runGen sys ans sg (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if ρ ∈ I then runGen sys ans sg (k (some (sg ρ μ (sys.cs j)))) I (j + 1) (μ :: M)
+    if sys.may I ρ then runGen sys ans sg (k (some (sg ρ μ (sys.cs j)))) I (j + 1) (μ :: M)
     else runGen sys ans sg (k none) I j M
 
 theorem runReal_gen (sys : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho Sg Msg Out)
@@ -76,8 +76,8 @@ def hitRun (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
       ∨ hitRun sys ans sg pk t kq (k (sys.child I par)) (sys.child I par :: I) j V))
     ∨ (¬ sys.ok I par ∧ hitRun sys ans sg pk t kq (k par) I j V)
   | .sign μ ρ k, I, j, V =>
-    (ρ ∈ I ∧ hitRun sys ans sg pk t kq (k (some (sg ρ μ (sys.cs j)))) I (j + 1) V)
-    ∨ (ρ ∉ I ∧ hitRun sys ans sg pk t kq (k none) I j V)
+    (sys.may I ρ ∧ hitRun sys ans sg pk t kq (k (some (sg ρ μ (sys.cs j)))) I (j + 1) V)
+    ∨ (¬ sys.may I ρ ∧ hitRun sys ans sg pk t kq (k none) I j V)
 
 /-- A run that is not a hit keeps the keys of its handles distinct. -/
 theorem distinct_of_not_hit (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
@@ -114,7 +114,7 @@ theorem distinct_of_not_hit (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → 
   | sign μ ρ k ih =>
     simp only [hitRun, not_or, not_and] at hh
     simp only [runGen]
-    by_cases hi : ρ ∈ I
+    by_cases hi : sys.may I ρ
     · simp only [hi, ↓reduceIte]
       exact ih _ I (j + 1) (μ :: Ms) V hd (hh.1 hi)
     · simp only [hi, ↓reduceIte]
@@ -181,7 +181,7 @@ theorem hit_of_new_key (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q →
   | sign μ ρ k ih =>
     simp only [hitRun]
     simp only [runGen] at hE
-    by_cases hi : ρ ∈ I
+    by_cases hi : sys.may I ρ
     · simp only [hi, ↓reduceIte] at hE
       exact Or.inl ⟨hi, ih _ I (j + 1) (μ :: Ms) V E hE h⟩
     · simp only [hi, ↓reduceIte] at hE
@@ -198,20 +198,20 @@ variable [Fintype S]
 
 /-- The adversary as an avoider of seeds: before a child is made it names the seeds whose child
 would have a key asked of the hash so far, the base key, or the key of a handle issued. -/
-noncomputable def toA (g : S → Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+noncomputable def toA (g : S → Rho) (root : Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (cs : ℕ → Coin) (ans : List Rho → Q → C) (sg : Rho → Msg → Coin → Sg) (pk : Rho → M) (t : M)
     (kq : Q → M) : Adv Q C Rho Sg Msg Out → List Rho → ℕ → Finset M → Avoid S
   | .done _, _, _, _ => .done
-  | .hash x k, I, j, V => toA g step ok cs ans sg pk t kq (k (ans I x)) I j (insert (kq x) V)
+  | .hash x k, I, j, V => toA g root step ok cs ans sg pk t kq (k (ans I x)) I j (insert (kq x) V)
   | .rand par k, I, j, V =>
     if ok I par then
       .next (Finset.univ.filter fun y => pk (step par (g y)) ∈ V ∨ pk (step par (g y)) = t
           ∨ ∃ ρ' ∈ I, pk (step par (g y)) = pk ρ')
-        fun y => toA g step ok cs ans sg pk t kq (k (step par (g y))) (step par (g y) :: I) j V
-    else toA g step ok cs ans sg pk t kq (k par) I j V
+        fun y => toA g root step ok cs ans sg pk t kq (k (step par (g y))) (step par (g y) :: I) j V
+    else toA g root step ok cs ans sg pk t kq (k par) I j V
   | .sign μ ρ k, I, j, V =>
-    if ρ ∈ I then toA g step ok cs ans sg pk t kq (k (some (sg ρ μ (cs j)))) I (j + 1) V
-    else toA g step ok cs ans sg pk t kq (k none) I j V
+    if ρ = root ∨ ρ ∈ I then toA g root step ok cs ans sg pk t kq (k (some (sg ρ μ (cs j)))) I (j + 1) V
+    else toA g root step ok cs ans sg pk t kq (k none) I j V
 
 /-- A hit of the run is a hit of the avoider on the seeds still to come. -/
 theorem hit_toA (g : S → Rho) (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
@@ -220,7 +220,7 @@ theorem hit_toA (g : S → Rho) (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho 
     (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (V : Finset M) (m : ℕ)
     (hN : I.length + m ≤ N) (hfit : a.fits m)
     (h : hitRun sys ans sg pk t kq a I j V) :
-    (toA g sys.step sys.ok sys.cs ans sg pk t kq a I j V).hit m
+    (toA g sys.root sys.step sys.ok sys.cs ans sg pk t kq a I j V).hit m
       (fun i : Fin m => xs (I.length + i)) := by
   induction a generalizing I j V m with
   | done o => exact h.elim
@@ -262,7 +262,7 @@ theorem hit_toA (g : S → Rho) (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho 
   | sign μ ρ k ih =>
     simp only [hitRun] at h
     simp only [toA]
-    by_cases hi : ρ ∈ I
+    by_cases hi : ρ = sys.root ∨ ρ ∈ I
     · simp only [hi, ↓reduceIte]
       rcases h with ⟨_, h⟩ | ⟨hn, _⟩
       · exact ih _ I (j + 1) V m hN (hfit _) h
@@ -273,13 +273,13 @@ theorem hit_toA (g : S → Rho) (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho 
       · exact ih _ I j V m hN (hfit _) h
 
 /-- The avoider names at most (|V| + q + 1 + |I| + n)·m seeds before each value. -/
-theorem toA_le (g : S → Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
+theorem toA_le (g : S → Rho) (root : Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (cs : ℕ → Coin) (ans : List Rho → Q → C) (sg : Rho → Msg → Coin → Sg) (pk : Rho → M) (t : M)
     (kq : Q → M) (m : ℕ)
     (hm : ∀ par v, (Finset.univ.filter fun y : S => pk (step par (g y)) = v).card ≤ m)
     (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (V : Finset M) (q n : ℕ)
     (hq : a.asks q) (hfit : a.fits n) :
-    (toA g step ok cs ans sg pk t kq a I j V).le ((V.card + q + 1 + I.length + n) * m) := by
+    (toA g root step ok cs ans sg pk t kq a I j V).le ((V.card + q + 1 + I.length + n) * m) := by
   induction a generalizing I j V q n with
   | done o => trivial
   | hash x k ih =>
@@ -342,8 +342,8 @@ theorem toA_le (g : S → Rho) (step : Rho → Rho → Rho) (ok : List Rho → R
 asks the hash q times and for at most N tweaks, when at most m seeds give one key under any
 parent. `sysOf f` is the system whose fresh tweaks are g of the seeds f. -/
 theorem hit_count (g : S → Rho) (N : ℕ) (sysOf : (Fin N → S) → Sys Q C Rho Sg Msg Coin)
-    (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (cs : ℕ → Coin)
-    (hstep : ∀ f, (sysOf f).step = step) (hok : ∀ f, (sysOf f).ok = ok)
+    (root : Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (cs : ℕ → Coin)
+    (hroot : ∀ f, (sysOf f).root = root) (hstep : ∀ f, (sysOf f).step = step) (hok : ∀ f, (sysOf f).ok = ok)
     (hcs : ∀ f, (sysOf f).cs = cs)
     (hρ : ∀ f i (hi : i < N), (sysOf f).ρs i = g (f ⟨i, hi⟩))
     (ans : List Rho → Q → C) (sg : Rho → Msg → Coin → Sg) (pk : Rho → M) (t : M) (kq : Q → M)
@@ -352,7 +352,7 @@ theorem hit_count (g : S → Rho) (N : ℕ) (sysOf : (Fin N → S) → Sys Q C R
     (Finset.univ.filter fun f : Fin N → S =>
         hitRun (sysOf f) ans sg pk t kq a [] 0 ∅).card * Fintype.card S
       ≤ (q + N + 1) * m * N * Fintype.card S ^ N := by
-  let T := toA g step ok cs ans sg pk t kq a [] 0 ∅
+  let T := toA g root step ok cs ans sg pk t kq a [] 0 ∅
   have hsub : (Finset.univ.filter fun f : Fin N → S =>
         hitRun (sysOf f) ans sg pk t kq a [] 0 ∅)
       ⊆ Finset.univ.filter fun f : Fin N → S => T.hit N f := by
@@ -361,7 +361,7 @@ theorem hit_count (g : S → Rho) (N : ℕ) (sysOf : (Fin N → S) → Sys Q C R
     refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
     have := hit_toA g (sysOf f) ans sg pk t kq (str x0 N f) N
       (fun i hi => by rw [hρ f i hi]; simp [str, hi]) a [] 0 ∅ N (by simp) hfit hb
-    rw [hstep, hok, hcs] at this
+    rw [hroot, hstep, hok, hcs] at this
     have e : (fun i : Fin N => str x0 N f (([] : List Rho).length + i)) = f := by
       funext i
       simp [str]
@@ -369,7 +369,7 @@ theorem hit_count (g : S → Rho) (N : ℕ) (sysOf : (Fin N → S) → Sys Q C R
     exact this
   have hle : T.le ((q + N + 1) * m) := by
     refine Avoid.le_mono _ _ _ (Nat.mul_le_mul_right _ ?_)
-      (toA_le g step ok cs ans sg pk t kq m hm a [] 0 ∅ q N hq hfit)
+      (toA_le g root step ok cs ans sg pk t kq m hm a [] 0 ∅ q N hq hfit)
     simp
     omega
   calc _ ≤ (Finset.univ.filter fun f : Fin N → S => T.hit N f).card * Fintype.card S :=

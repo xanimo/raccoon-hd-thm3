@@ -84,8 +84,8 @@ theorem bad_countS (G : M × Msg × W → Ch) (m : ℕ)
         * Fintype.card S
       ≤ (q + N + 1) * m * N * Fintype.card S ^ N := by
   refine le_trans (Nat.mul_le_mul_right _ (Finset.card_le_card ?_))
-    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) step ok cs
-      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
+    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
+      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi]) (fun _ => G)
       (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2) pk t (fun x => x.1)
       m hm x0 a q hq hfit)
@@ -105,8 +105,8 @@ theorem col_countS (G : M × Msg × W → Ch) (m : ℕ)
         * Fintype.card S
       ≤ (q + N + 1) * m * N * Fintype.card S ^ N := by
   refine le_trans (Nat.mul_le_mul_right _ (Finset.card_le_card ?_))
-    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) step ok cs
-      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
+    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
+      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi]) (fun _ => G)
       (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2) pk t (fun x => x.1)
       m hm x0 a q hq hfit)
@@ -132,8 +132,8 @@ theorem col_countSim (H : M × Msg × W → Ch) (m : ℕ)
         * Fintype.card S
       ≤ (q + N + 1) * m * N * Fintype.card S ^ N := by
   refine le_trans (Nat.mul_le_mul_right _ (Finset.card_le_card ?_))
-    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) step ok cs
-      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
+    (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
+      (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi])
       (fun I x => H (redirect (lookupL pk t ρ0 I) enc t x))
       (fun ρ μ c => conv A p rt rnd t (pk ρ) (s' ρ)
@@ -313,10 +313,11 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
     (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
+    (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : a.fits n) (hq : a.asks qh) :
     realWins (fun ω : Ω' × (Fin n → S) => sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt)
         (rndV q Pw midw) enc (t ω.1) (sk ω.1) ρ0 (pk ω.1) (s' ω.1) step ok (cs ω.1) n ω.2) a
-        (fun G ω o => o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+        (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) o.1.1 o.1.2.2)
         * (Fintype.card S * Fintype.card (Fin n → S))
@@ -344,7 +345,7 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
               (Ω' × (Fin n → S)) := by
   have h1 := scheme_real_leS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc ρ0 t
     sk pk s' step ok cs n qh m x0 a
-    (fun G ω o => o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+    (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
       verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
         (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) o.1.1 o.1.2.2)
     henc hpk0 hm hfit hq
@@ -373,8 +374,8 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
     obtain ⟨u, hu, hc⟩ := hch _
     have hr := raccoon_win_residual ch (ch ∘ H) A B hPt hmidt hqt hPw hmidw hqw enc (t ω.1)
       (sk ω.1) ρ0 (pk ω.1) (s' ω.1) (e' ω.1) step ok (str ρ0 n (g ∘ ω.2)) (cs ω.1) _ hd
-      (hkey ω.1) _ _ _ Finset.univ u (fun i _ => hu i) (hv.1.trans hc) hiss hv
-    have hb := hbig _ hiss
+      (hpk0 ω.1) (hkey ω.1) _ _ _ Finset.univ u (fun i _ => hu i) (hv.1.trans hc) hiss hv
+    have hb := hiss.elim (fun h => by rw [h]; exact h0 ω.1) (hbig _)
     refine ⟨?_, rverify_mono hr ?_⟩
     · intro m hm ρ' he
       exact hfr ((henc _ _ _ _ he).1 ▸ hm)

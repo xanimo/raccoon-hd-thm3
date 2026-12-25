@@ -31,7 +31,7 @@ and the first counter with ‖s'‖² ≤ 7553500 and ‖e'‖² ≤ 8934139 is 
 
 and a node at depth 31 has no child by this step. the two bounds are `RG_BS2` and `RG_BE2` in `params.h`, which are (c·σt)²·d for d = 1024 and 1280 with c = `tail_factor(d, σt)` of `estimate.py`, 1.342 and 1.305. `rounded_gaussian_tail` in `Tail.lean` puts the chance that a tweak of exact rounded gaussians is over either at 2^-148 or less, so the counter is 0 in practice. the bounds are there because `hd_ckd` asks that every fresh tweak is within them, and then has no tail term.
 
-the on-chain key of a node is the rounded t with tr of t, as `enc_key` writes it. m/44'/3'/0'/1/5 is three hardened steps from the master seed and then the child 5 of the child 1 of the account. the model has no signature under the account key itself.
+the on-chain key of a node is the rounded t with tr of t, as `enc_key` writes it. m/44'/3'/0'/1/5 is three hardened steps from the master seed and then the child 5 of the child 1 of the account.
 
 `capcost.py` puts the cap in the estimate:
 
@@ -59,9 +59,9 @@ the cap is 31 because the msis bound of the tpow2 set was sized for 1000 tweaks 
 
 the game of `Game.lean` has an adversary that names a handle it holds and gets a child of it: `Sys.step par ρ` for the next of n uniform seeds, with `ok` saying which parents are allowed. a handle's tweak is its parent's plus the fresh one (`hsP`, `heP`) and its level is its parent's plus one (`hlvl`). `hd_final2` is the bound for an `ok` that allows only the account and issued handles below level D.
 
-`AdvK` is an adversary that asks the hash, asks for the handle of a path, asks for a signature under a path and stops with a message, a path and a signature. a path is a list of indices with the last step first. `runK` is its game with the derivation hash sampled lazily: the first use of a path whose parent has been derived and is below level D draws the next seed and later uses repeat it. a signature and the forgery are under derived paths. `flat` turns an `AdvK` into the `Adv` of `Game.lean` by keeping the table of paths, `runK_flat` proves the two games are the same run, and `flat_fits`, `flat_asks` and `flat_signs` carry the query bounds over. `hd_ckd` is then `hd_final2` for `runK`: for an adversary that derives at most n paths, asks the hash qh times and for ns signatures, with every fresh tweak within bs and be,
+`AdvK` is an adversary that asks the hash, asks for the handle of a path, asks for a signature under a path and stops with a message, a path and a signature. a path is a list of indices with the last step first. `runK` is its game with the derivation hash sampled lazily: the first use of a path whose parent has been derived and is below level D draws the next seed and later uses repeat it. a signature and the forgery are under the empty path, which is the account, or a derived path. `flat` turns an `AdvK` into the `Adv` of `Game.lean` by keeping the table of paths, `runK_flat` proves the two games are the same run, and `flat_fits`, `flat_asks` and `flat_signs` carry the query bounds over. `hd_ckd` is then `hd_final2` for `runK`: for an adversary that derives at most n paths, asks the hash qh times and for ns signatures, with every fresh tweak within bs and be,
 
-    Pr[forgery under a derived path] ≤ (qh+ns+1)/|C| + √((qh+ns+1)·Pr[ext2 solves msis at a uniform key]) + Adv_hint-mlwe
+    Pr[forgery under the account or a derived path] ≤ (qh+ns+1)/|C| + √((qh+ns+1)·Pr[ext2 solves msis at a uniform key]) + Adv_hint-mlwe
                                        + ((ns + 2·qh + 1)·mc·ns)/|Coin| + 3·(qh+n+1)·m·n/|S|
 
 with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and no term for a large tweak. S is the set of seeds whose tweak is within the bounds, which is what taking the first good counter samples from. m bounds the seeds that give one key under any one parent.
@@ -69,11 +69,11 @@ with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and 
 `AdvK.close` is the same adversary deriving the path of its output before it stops, when that path is at most D steps, and `hd_ckd_any` is `hd_ckd` for it: the bound holds for a forgery under any path of at most D steps, derived by the adversary or not, with n the adversary's derivations plus D.
 
     $ lake build
-    info: Ckd.lean:589:0: 'runK_flat' depends on axioms: [propext, choice, Quot.sound]
-    info: Ckd.lean:590:0: 'ckd_pub_priv' depends on axioms: [propext]
-    info: Ckd.lean:591:0: 'ckd_sign_commit' depends on axioms: [propext]
-    info: Ckd.lean:592:0: 'hd_ckd' depends on axioms: [propext, choice, Quot.sound]
-    info: Ckd.lean:593:0: 'hd_ckd_any' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:603:0: 'runK_flat' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:604:0: 'ckd_pub_priv' depends on axioms: [propext]
+    info: Ckd.lean:605:0: 'ckd_sign_commit' depends on axioms: [propext]
+    info: Ckd.lean:606:0: 'hd_ckd' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:607:0: 'hd_ckd_any' depends on axioms: [propext, choice, Quot.sound]
     Build completed successfully (18609 jobs).
 
 ## the code
@@ -93,7 +93,6 @@ the 270 are the paths with no hardened step. the fifth count is `ckd.py` derivin
 
 ## what this does not do
 
-- a signature by the account key, the node of depth 0, is not in the game.
 - the extended public key of a node with the secret of one of its descendants gives the node's secret, as in bip32, and so the secret of every other descendant.
 - the derivation hash is a random oracle sampled lazily in `runK`, keyed by the path. the code keys it by the parent's chain code and identifier, which are themselves outputs of it. the step from a function oracle to lazy sampling is `lazy_count` in `Lazy.lean` for a hash-only algorithm and is not carried through this game. the adversary's own queries to it are not modelled, and neither is SHAKE256 serving as both it and the signer's hash. the inputs of the uses differ in length or in the last byte.
 - m, the number of seeds whose tweak gives one key under one parent, is a hypothesis. it is 1 if no two seeds give the same (s', e') up to the kernel of the map to the key, which is not proved for SHAKE256.

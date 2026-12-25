@@ -52,12 +52,13 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
+    (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) (hs : ∀ ω, (a ω).signs ns) :
     countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) o.1.1 o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
@@ -111,7 +112,7 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     hqt hPw hmidw hqw enc henc ρ0 (fun ω => t ω.1) (fun ω => sk ω.1) (fun ω => pk ω.1)
     (fun ω => s' ω.1) (fun ω => e' ω.1) step ok (fun ω i => γ (str c0 ns ω.2 i)) n qh m x0
     (fun ω => a ω.1) (fun ω => hpk0 ω.1) (fun ω => hm ω.1) (fun ω => hkey ω.1)
-    (fun ω => hfit ω.1) (fun ω => hq ω.1)
+    (fun ω => h0 ω.1) (fun ω => hfit ω.1) (fun ω => hq ω.1)
   have h2 := short_le_prog ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc t sk ρ0
     pk s' step ok (fun (_ : Ω0) (f : Fin n → S) => str ρ0 n (g ∘ f)) γ c0 ns qh mc a
     (fun H ω o => shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)

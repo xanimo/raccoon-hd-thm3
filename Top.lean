@@ -90,7 +90,7 @@ theorem toSA_base (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     · exact ih _ _ ML nb wc Mb h0
     · exact ih _ I ML nb wc Mb h0
   | sign μ ρ k ih =>
-    by_cases hi : ρ ∈ I
+    by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · have e : toSA A p rt rnd enc t ρ0 pk s' step ok ρs (Adv.sign μ ρ k) I ML
           = .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
             (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML) := by
@@ -140,6 +140,7 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hmc : ∀ w, (Finset.univ.filter fun c : Coin =>
       rndV q Pw midw (A (γ c).1 + (γ c).2) = w).card ≤ mc)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
+    (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) (hs : ∀ ω, (a ω).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) :
@@ -147,7 +148,7 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) o.1.1 o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
@@ -194,7 +195,7 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin))) := by
   have h1 := hd_le_prog g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk pk s' e'
-    step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc hkey hfit hq hs
+    step ok γ c0 n ns qh m mc x0 a hpk0 hm hmc hkey h0 hfit hq hs
   have h2 := prog_le_runT (Ω' := Ω0 × (Fin n → S)) (fun ω μ => (t ω.1, μ))
     (fun _ (c : Coin) => rndV q Pw midw (A (γ c).1 + (γ c).2))
     (fun ω c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω.1) (sk ω.1) (γ c)) ns mc qh w0 c0

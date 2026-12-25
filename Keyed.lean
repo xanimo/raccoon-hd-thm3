@@ -116,12 +116,13 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
     (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
+    (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) :
     Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) //
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
@@ -153,7 +154,7 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          o.1.2.1 ∈ o.2.1 ∧ o.1.1 ∉ o.2.2 ∧
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
@@ -178,7 +179,7 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
   exact raccoon_reduction_weak g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0
     (fun _ => t ω') (fun _ => sk ω') (fun _ => pk ω') (fun _ => s' ω') (fun _ => e' ω')
     step ok (fun _ => cs ω') n qh m x0 (a ω') (fun _ => hpk0 ω') (fun _ => hm ω')
-    (fun _ => hkey ω') (hfit ω') (hq ω')
+    (fun _ => hkey ω') (fun _ => h0 ω') (hfit ω') (hq ω')
 
 end reduction
 

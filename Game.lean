@@ -3,7 +3,8 @@ The identical-until-bad step of the reduction, with the adversary as an interact
 tweaks that chain: a call for a tweak names a parent, and the child is the parent with the next
 fresh tweak added.
 
-The state of a run is the list I of handles issued so far. The reduction answers a hash query x
+The state of a run is the list I of handles issued so far. A signature is made under the
+account's handle `root` or a handle in I. The reduction answers a hash query x
 with H (φ I x), where φ I redirects the keys of the handles in I. The real game answers with one
 fixed oracle. `ident` says the two runs are the same run when the real oracle is H ∘ φ F for F
 the handles the real run ends with, unless a query is redirected differently at the time it is
@@ -29,6 +30,8 @@ structure Sys (Q C Rho Sg Msg Coin : Type) where
   ρs : ℕ → Rho
   /-- the signer's coins, in order -/
   cs : ℕ → Coin
+  /-- the handle of the account key -/
+  root : Rho
   /-- a parent with a fresh tweak added -/
   step : Rho → Rho → Rho
   /-- whether a handle may be a parent, given the handles issued -/
@@ -46,6 +49,10 @@ variable {Q C Rho Sg Msg Out Coin : Type}
 def Sys.child (S : Sys Q C Rho Sg Msg Coin) (I : List Rho) (par : Rho) : Rho :=
   S.step par (S.ρs I.length)
 
+/-- A handle that may sign: the account's or an issued one. -/
+def Sys.may (S : Sys Q C Rho Sg Msg Coin) (I : List Rho) (ρ : Rho) : Prop :=
+  ρ = S.root ∨ ρ ∈ I
+
 /-- The UF-CMA-HRK game with oracle G. State: handles issued, signatures made, messages asked. -/
 noncomputable def runReal (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) :
     Adv Q C Rho Sg Msg Out → List Rho → ℕ → List Msg → Out × List Rho × List Msg
@@ -55,7 +62,7 @@ noncomputable def runReal (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) :
     if S.ok I par then runReal S G (k (S.child I par)) (S.child I par :: I) j M
     else runReal S G (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if ρ ∈ I then runReal S G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M)
+    if S.may I ρ then runReal S G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M)
     else runReal S G (k none) I j M
 
 /-- The reduction's run inside the base game with oracle H. -/
@@ -67,7 +74,7 @@ noncomputable def runSim (S : Sys Q C Rho Sg Msg Coin) (H : Q → C) :
     if S.ok I par then runSim S H (k (S.child I par)) (S.child I par :: I) j M
     else runSim S H (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if ρ ∈ I then runSim S H (k (some (S.signS H ρ μ (S.cs j)))) I (j + 1) (μ :: M)
+    if S.may I ρ then runSim S H (k (some (S.signS H ρ μ (S.cs j)))) I (j + 1) (μ :: M)
     else runSim S H (k none) I j M
 
 /-- A real run is bad for F if a hash query is redirected differently when made than with the
@@ -80,8 +87,8 @@ def bad (S : Sys Q C Rho Sg Msg Coin) (F : List Rho) (G : Q → C) :
     (S.ok I par ∧ bad S F G (k (S.child I par)) (S.child I par :: I) j M)
     ∨ (¬ S.ok I par ∧ bad S F G (k par) I j M)
   | .sign μ ρ k, I, j, M =>
-    (ρ ∈ I ∧ bad S F G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M))
-    ∨ (ρ ∉ I ∧ bad S F G (k none) I j M)
+    (S.may I ρ ∧ bad S F G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M))
+    ∨ (¬ S.may I ρ ∧ bad S F G (k none) I j M)
 
 /-- The handles a real run ends with. -/
 noncomputable def fin (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho Sg Msg Out) :
@@ -126,7 +133,7 @@ theorem runReal_suffix (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C 
 handles the real run ends with. -/
 theorem ident (S : Sys Q C Rho Sg Msg Coin) (G H : Q → C) (F : List Rho)
     (hG : G = H ∘ S.φ F)
-    (hsign : ∀ ρ ∈ F, ∀ μ c, S.signR G ρ μ c = S.signS H ρ μ c)
+    (hsign : ∀ ρ, S.may F ρ → ∀ μ c, S.signR G ρ μ c = S.signS H ρ μ c)
     (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (M : List Msg)
     (hF : (runReal S G a I j M).2.1 = F) (hb : ¬ bad S F G a I j M) :
     runSim S H a I j M = runReal S G a I j M := by
@@ -149,11 +156,11 @@ theorem ident (S : Sys Q C Rho Sg Msg Coin) (G H : Q → C) (F : List Rho)
   | sign μ ρ k ih =>
     simp only [bad, not_or, not_and] at hb
     simp only [runSim, runReal] at hF ⊢
-    by_cases hi : ρ ∈ I
+    by_cases hi : S.may I ρ
     · simp only [hi, ↓reduceIte] at hF ⊢
-      have hρ : ρ ∈ F := by
+      have hρ : S.may F ρ := by
         rw [← hF]
-        exact runReal_sub S G _ I (j + 1) (μ :: M) ρ hi
+        exact hi.imp id (runReal_sub S G _ I (j + 1) (μ :: M) ρ)
       rw [← hsign ρ hρ]
       exact ih _ I (j + 1) (μ :: M) hF (hb.1 hi)
     · simp only [hi, ↓reduceIte] at hF ⊢
@@ -179,7 +186,7 @@ def UntilBad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
 /-- It holds when the two signers agree on the runs in `good`. -/
 theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
     (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) (good : (Q → C) × Ω → Prop)
-    (hsign : ∀ p : (Q → C) × Ω, good p → ∀ H : Q → C, ∀ ρ ∈ fin (S p.2) p.1 a, ∀ μ c,
+    (hsign : ∀ p : (Q → C) × Ω, good p → ∀ H : Q → C, ∀ ρ, (S p.2).may (fin (S p.2) p.1 a) ρ → ∀ μ c,
       (S p.2).signR (H ∘ (S p.2).φ (fin (S p.2) p.1 a)) ρ μ c = (S p.2).signS H ρ μ c) :
     UntilBad S a win good := by
   unfold UntilBad

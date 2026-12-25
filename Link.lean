@@ -47,7 +47,7 @@ noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W
         (step par (ρs I.length) :: I) ML
     else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k par) I ML
   | .sign μ ρ k, I, ML =>
-    if ρ ∈ I then
+    if ρ = ρ0 ∨ ρ ∈ I then
       .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
         (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML)
     else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML
@@ -78,10 +78,11 @@ theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd
       refine Eq.trans ?_ (if_neg ho).symm
       exact ih _ I j n' ML Ml'
   | sign μ ρ k ih =>
-    by_cases hi : ρ ∈ I
-    · simp only [toSA, if_pos hi, SA.lift, runRealP, runSim, progSys, schemeSys, if_true]
+    by_cases hi : ρ = ρ0 ∨ ρ ∈ I
+    · simp only [toSA, hi, ↓reduceIte, SA.lift, runRealP, runSim, progSys, schemeSys, Sys.may,
+        if_true]
       exact ih _ I (j + 1) (n' + 1) (μ :: ML) (enc μ ρ :: Ml')
-    · simp only [toSA, if_neg hi, runSim, schemeSys]
+    · simp only [toSA, hi, ↓reduceIte, runSim, schemeSys, Sys.may]
       exact ih none I j n' ML Ml'
 
 theorem SA.fits_succ {Kq W C Sg Msg Out : Type} (a : SA Kq W C Sg Msg Out) (m : ℕ)
@@ -113,7 +114,7 @@ theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     cases m with
     | zero => exact hs.elim
     | succ m =>
-      by_cases hi : ρ ∈ I
+      by_cases hi : ρ = ρ0 ∨ ρ ∈ I
       · simp only [toSA, if_pos hi]
         exact fun o => ih _ m I _ (hs _)
       · simp only [toSA, if_neg hi]
@@ -138,7 +139,7 @@ theorem toSA_asks (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     · exact ih _ q _ ML (hq _)
     · exact ih _ q I ML (hq _)
   | sign μ ρ k ih =>
-    by_cases hi : ρ ∈ I
+    by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [toSA, if_pos hi]
       exact fun o => ih _ q I _ (hq _)
     · simp only [toSA, if_neg hi]

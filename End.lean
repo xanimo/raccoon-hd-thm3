@@ -1,6 +1,6 @@
 /-
 The reduction's win in Z_q[x]/(x^N+1): a forgery that verifies in the reduction's transcript
-of `Joined`, under the key of an issued handle, yields z' and a residual for the base key
+of `Joined`, under the account key or the key of an issued handle, yields z' and a residual for the base key
 under the base oracle on ⟨μ, ρ⟩, within the bound of `raccoon_residual`.
 -/
 import Poly
@@ -21,12 +21,12 @@ theorem raccoon_win_residual {ℓ Pt Pw midt midw : ℕ} [NeZero (q / Pt)] [NeZe
     (e' : Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : ℕ → Rho)
     (cs : ℕ → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (F : List Rho)
-    (hd : distinctKeys pk t ρ0 F) (hkey : ∀ ρ, pk ρ = t + A (s' ρ) + e' ρ)
+    (hd : distinctKeys pk t ρ0 F) (hpk0 : pk ρ0 = t) (hkey : ∀ ρ, pk ρ = t + A (s' ρ) + e' ρ)
     (μ : Msg) (ρ : Rho)
     (σ : (ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))
     (s : Finset ι) (u : ι → (ZMod q)[X])
     (hu : ∀ i ∈ s, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) (hc : σ.1 = ∑ i ∈ s, u i)
-    (hiss : ρ ∈ F)
+    (hiss : ρ = ρ0 ∨ ρ ∈ F)
     (hv : verify (H ∘ (schemeSys ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc t sk
         ρ0 pk s' step ok ρs cs).φ F) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
       (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ρ) μ σ) :
@@ -38,7 +38,7 @@ theorem raccoon_win_residual {ℓ Pt Pw midt midw : ℕ} [NeZero (q / Pt)] [NeZe
   raccoon_residual H _ A B hPt hmidt hqt hPw hmidw hqw t (pk ρ) (e' ρ)
     (s' ρ) μ (enc μ ρ) σ s u hu hc (hkey _)
     (fun w => redirect_apply (lookupL pk t ρ0 F) enc t H (pk ρ) ρ
-      (lookupL_issued pk t ρ0 F hd ρ hiss) μ w) hv
+      (lookupL_may pk t ρ0 F hd hpk0 ρ hiss) μ w) hv
 
 theorem rverify_mono {R L M W Msg : Type*} [CommRing R] [AddCommGroup L] [Module R L]
     [AddCommGroup M] [Module R M] [AddCommGroup W] {H : M × Msg × W → R} {A : L →ₗ[R] M}
