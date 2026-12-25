@@ -66,11 +66,14 @@ the game of `Game.lean` has an adversary that names a handle it holds and gets a
 
 with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and no term for a large tweak. S is the set of seeds whose tweak is within the bounds, which is what taking the first good counter samples from. m bounds the seeds that give one key under any one parent.
 
+`AdvK.close` is the same adversary deriving the path of its output before it stops, when that path is at most D steps, and `hd_ckd_any` is `hd_ckd` for it: the bound holds for a forgery under any path of at most D steps, derived by the adversary or not, with n the adversary's derivations plus D.
+
     $ lake build
-    info: Ckd.lean:402:0: 'runK_flat' depends on axioms: [propext, choice, Quot.sound]
-    info: Ckd.lean:403:0: 'ckd_pub_priv' depends on axioms: [propext]
-    info: Ckd.lean:404:0: 'ckd_sign_commit' depends on axioms: [propext]
-    info: Ckd.lean:405:0: 'hd_ckd' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:589:0: 'runK_flat' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:590:0: 'ckd_pub_priv' depends on axioms: [propext]
+    info: Ckd.lean:591:0: 'ckd_sign_commit' depends on axioms: [propext]
+    info: Ckd.lean:592:0: 'hd_ckd' depends on axioms: [propext, choice, Quot.sound]
+    info: Ckd.lean:593:0: 'hd_ckd_any' depends on axioms: [propext, choice, Quot.sound]
     Build completed successfully (18609 jobs).
 
 ## the code
@@ -90,7 +93,6 @@ the 270 are the paths with no hardened step. the fifth count is `ckd.py` derivin
 
 ## what this does not do
 
-- the forgery must be under a path the adversary derived in the game. a forger at any other path can derive it first, at a cost of up to 31 of its n derivations.
 - a signature by the account key, the node of depth 0, is not in the game.
 - the extended public key of a node with the secret of one of its descendants gives the node's secret, as in bip32, and so the secret of every other descendant.
 - the derivation hash is a random oracle sampled lazily in `runK`, keyed by the path. the code keys it by the parent's chain code and identifier, which are themselves outputs of it. the step from a function oracle to lazy sampling is `lazy_count` in `Lazy.lean` for a hash-only algorithm and is not carried through this game. the adversary's own queries to it are not modelled, and neither is SHAKE256 serving as both it and the signer's hash. the inputs of the uses differ in length or in the last byte.
