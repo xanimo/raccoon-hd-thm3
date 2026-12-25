@@ -333,6 +333,8 @@ the 128-bit code is the `wide-inputs` branch of ctgauss at 9a0efab. on it: 0 mis
 
 the upstream estimator at 6876cd0 (`upstream/sets-tpow2.json`, `upstream/out-tpow2.txt`) gives usvp 549 and 477, bdd 539 and 468 which is 136 bits for the hints, and SIS 440. `SET=tpow2 binsec/run.sh` gives 24 secure and the failing control (`binsec/matrix-tpow2.txt`). 8/8 signatures at depths 0 to 7000 in steps of 1000 verify in `verify.cpp` and `toy.py` with the norm at 0.814 of the bound at most.
 
+`RG_SET=tq30` is tpow2 at q = 1053818881, νt 18 and νw 20, which the search of `capcost.py` puts 142 bytes under tpow2 by entropy. it is not the working set. `RG_SET=tq30 python3 -I tailbound.py` needs the factor 1.40 on the verifier's bound for a proved chance of 2^-131.7 that the norm check fails, where tpow2 has 1.26, and at 1.40 `estimate.py` gives msis 437 blocks which is 127.6 bits. the signature pads to 3576 bytes for 2^-82.8, so a spend is 5544 bytes which is 80 under tpow2. the upstream estimator at 6876cd0 and the factor 1.26 (`upstream/sets-tq30.json`, `upstream/out-tq30.txt`) gives usvp 515 and 449, bdd 504 and 440 which is 128.5 bits for the hints where tpow2 has 136, and SIS 439. 4/4 vectors of `toy.py` verify in `verify.cpp`, and `sign.cpp` was not run on it.
+
 `fuzz.py` is a verifier from bytes written on `toy.py`, and it mutates valid signatures and has `verify.cpp` match its verdicts. the mutations are bit and byte flips in the signature, its padding, the digest and each part of the key, changed lengths, and re-encoded signatures with a coefficient moved by one, negated, swapped, given as a negative zero, put at or one past the unary limit, or moved by q.
 
     $ ./sign vec 200 3 1 v.txt full.txt

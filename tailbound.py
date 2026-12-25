@@ -10,7 +10,7 @@ import sys
 from math import ceil, erfc, exp, log, log1p, pi, sqrt
 
 SET = os.environ.setdefault("RG_SET", "tight")
-assert SET in ("tight", "margin", "pow2", "tpow2")
+assert SET in ("tight", "margin", "pow2", "tpow2", "tq30")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from estimate import derive, security  # noqa: E402
 from toy import Scheme, find_q, pick  # noqa: E402
@@ -21,7 +21,9 @@ if SET == "pow2":  # sigma_t is 64 where the others have 48
     TH.update(s2=73400.0, sinf=13400, xinf=28000)
 if SET == "tpow2":  # sigma_t 64 and nu_w 19, so |x|/P is twice the tight set's
     TH.update(s2=73400.0, sinf=13400, x2=2.76, xinf=80000)
-F0 = float(os.environ.get("RG_TIGHT", "1.26" if SET == "tpow2" else "1.15"))
+if SET == "tq30":  # sigma_t 64, and nu_t 18 with nu_w 20 where tpow2 has 17 with 19
+    TH.update(s2=73400.0, sinf=13400, x2=2.76, xinf=160000)
+F0 = float(os.environ.get("RG_TIGHT", "1.40" if SET == "tq30" else "1.26" if SET == "tpow2" else "1.15"))
 LN2 = log(2)
 pick()  # sets the encoding constants of the set
 
@@ -33,6 +35,9 @@ def params(f):
     if SET == "pow2":
         q = find_q(29, 18)
         return derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q
+    if SET == "tq30":
+        q = find_q(30, 20)
+        return derive(256, 5, 4, 30, 18, 20, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q
     if SET == "tpow2":
         q = find_q(29, 19)
         return derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q
@@ -312,6 +317,7 @@ if __name__ == "__main__":
             print("2^-%d %s: factor %.3f, estimate.py bits key %.0f hint %.0f msis %.0f, B_MSIS/q %.3f"
                   % (bits, "model" if model else "proved", f, .292 * bk, .292 * bh, .292 * bs, p["BM"] / q))
     print("length at factor %.3f:" % F0)
-    for L in ((3480, 3496, 3512, 3520, 3528) if SET == "tight" else (3608, 3624, 3640, 3656, 3672)):
+    for L in ((3480, 3496, 3512, 3520, 3528) if SET == "tight" else (3528, 3544, 3560, 3576, 3592) if SET == "tq30"
+              else (3608, 3624, 3640, 3656, 3672)):
         lp, cap = length_bound(F0, L, verbose=(L == 3480))
         print("  padded to %d: log2 Pr[does not encode] <= %.1f" % (L, lp))

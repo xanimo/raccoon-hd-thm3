@@ -288,6 +288,13 @@ def pick():
         f = float(os.environ.get("RG_TIGHT", "1.26"))
         return (derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q,
                 int(os.environ.get("RG_SIGLEN", "3656")))
+    if os.environ.get("RG_SET") == "tq30":
+        # tpow2 with q near 2^30, nu_t 18 and nu_w 20. not the working set: see the readme
+        q = find_q(30, 20)
+        Scheme.HK = int(os.environ.get("RG_HK", "1"))
+        f = float(os.environ.get("RG_TIGHT", "1.40"))
+        return (derive(256, 5, 4, 30, 18, 20, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q,
+                int(os.environ.get("RG_SIGLEN", "3576")))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 
