@@ -460,6 +460,34 @@ static void ext_of(Ext& x, const Node& n)
     x.depth = 0;
 }
 
+// out = the hardened child i' of a node that is not a seed node, as a seed node's key: its
+// key seed and chain code are hashed from the secret, the chain code and the index. out may be p.
+static void harden_ext(Ext& out, const Ext& p, uint32_t i)
+{
+    Shake256 h;
+    Node c;
+    unsigned char d = 0x13, o[64];
+    for (int j = 0; j < L; j++)
+        for (int n = 0; n < N; n++) {
+            u64 v = (u64)p.k.s[j][n];
+            unsigned char b[8];
+            for (int a = 0; a < 8; a++) b[a] = (unsigned char)(v >> (8 * a));
+            h.absorb(b, 8);
+            wipe(b, 8);
+        }
+    h.absorb(p.cc, 32);
+    le32(h, i | 0x80000000u);
+    h.absorb(&d, 1);
+    h.squeeze(o, 64);
+    memcpy(c.seedA, p.k.seed, 16);
+    memcpy(c.kseed, o, 32);
+    memcpy(c.cc, o + 32, 32);
+    ext_of(out, c);
+    wipe(o, sizeof(o));
+    wipe(&c, sizeof(c));
+    wipe(&h, sizeof(h));
+}
+
 // out = the child i of par: par plus a tweak at the first counter whose tweak is within RG_BS2
 // and RG_BE2, with the chain code from the same hash. The tweak is a function of par's chain
 // code, identifier and i, so nothing here is secret from a holder of par's extended public key.
@@ -760,8 +788,9 @@ int main(int argc, char** argv)
 #ifdef RG_BS2
     if (mode == "hd" && argc == 5) {
         // n signatures by descendants of the account m/44'/3'/0', each a chain of steps from
-        // it: one to three, and RG_HD_DEPTH for every tenth. vectors: key, digest, signature,
-        // 1. side: the master seed and the account's extended public key, then a path a line.
+        // it: one to three, and RG_HD_DEPTH for every tenth. where i is 4 mod 10 a hardened step
+        // and one more step follow. vectors: key, digest, signature, 1. side: the master seed
+        // and the account's extended public key, then a path a line, a hardened index with '.
         int n = atoi(argv[2]);
         FILE *fv = fopen(argv[3], "w"), *fs = fopen(argv[4], "w");
         static unsigned char xpub[XPUBLEN];
@@ -787,6 +816,12 @@ int main(int argc, char** argv)
                                 | (uint32_t)pb[4 * j + 3] << 24) >> (i % 5 ? 20 : 1);
                 if (!child(x, x, idx)) return 1;
                 fprintf(fs, " %u", idx);
+            }
+            if (i % 10 == 4) {
+                uint32_t hi = ((uint32_t)pb[40] | (uint32_t)pb[41] << 8 | (uint32_t)pb[42] << 16) + 1;
+                harden_ext(x, x, hi);
+                if (!child(x, x, pb[43])) return 1;
+                fprintf(fs, " %u' %u", hi, (unsigned)pb[43]);
             }
             fputc('\n', fs);
             Shake256 h;
@@ -825,6 +860,8 @@ int main(int argc, char** argv)
         if (!dec_xpub(acct, xpub)) { fprintf(stderr, "bad extended public key\n"); return 1; }
         while (fgets(line, sizeof(line), fs)) {
             char* e = line;
+            // a path with a hardened step needs the secret
+            if (strchr(line, '\'')) { puts("- -"); continue; }
             long d = strtol(e, &e, 10);
             x = acct;
             for (long j = 0; j < d; j++)

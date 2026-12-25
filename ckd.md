@@ -1,6 +1,6 @@
 # derivation by path
 
-derives a non-hardened child from its parent's extended key by one tweak, with the tweak and the child's chain code a hash of the parent's chain code, the parent's key identifier and the index, so a path is a chain of steps as in bip32 and any node's extended public key gives the public keys of its subtree. a key is at most 31 tweaks from the seed node it descends from, which is the depth cap D of `hd_ckd`. a hardened child is a new key from a seed. `sign.cpp` and `ckd.py` implement it at the tpow2 set and `Ckd.lean` has the statement. not read by anyone else, and the scheme is not a standard.
+derives a non-hardened child from its parent's extended key by one tweak, with the tweak and the child's chain code a hash of the parent's chain code, the parent's key identifier and the index, so a path is a chain of steps as in bip32 and any node's extended public key gives the public keys of its subtree. a key is at most 31 tweaks from the seed node it descends from, which is the depth cap D of `hd_ckd`. a hardened child is a new seed node, hashed from its parent's secret. `sign.cpp` and `ckd.py` implement it at the tpow2 set and `Ckd.lean` has the statement. not read by anyone else, and the scheme is not a standard.
 
 ## nodes
 
@@ -9,7 +9,11 @@ a seed node is seedA (16 bytes, the seed of the matrix A), kseed (32) and a chai
     master(seed)       seedA ‖ kseed ‖ cc = SHAKE256(seed ‖ 10)[0:80]
     hardened(node, i)  kseed' ‖ cc' = SHAKE256(kseed ‖ cc ‖ le32(i + 2^31) ‖ 11)[0:64], seedA kept
 
-an index is 32 bits and is hardened if bit 31 is set, as in bip32. only a seed node has hardened children, since they are made from kseed and a non-hardened child has a secret and no seed.
+an index is 32 bits and is hardened if bit 31 is set, as in bip32. a node that is not a seed node has a secret s and no kseed, and its hardened child is a seed node under the same seedA with
+
+    hardened(node, i)  kseed' ‖ cc' = SHAKE256(s ‖ cc ‖ le32(i + 2^31) ‖ 13)[0:64]
+
+where s is ℓ·N coefficients of eight bytes, little-endian and two's complement.
 
 the extended public key of a node is seedA ‖ cc ‖ depth ‖ t with depth one byte and t at 29 bits a coefficient, 4689 bytes. depth is the number of tweaks since the seed node and is 0 for a seed node. it carries the full t and not the rounded key of 1968 bytes that goes on chain, since a child is t plus a tweak and the rounding drops 17 bits a coefficient. a decoder rejects a depth above 31 and a coefficient at or above q.
 
@@ -25,7 +29,7 @@ and the first counter with ‖s'‖² ≤ 7553500 and ‖e'‖² ≤ 8934139 is 
     public   t' = t + A·s' + e', with cc' and depth + 1
     private  s_child = s + s'
 
-and there is no child if depth is 31 or i is hardened. the two bounds are `RG_BS2` and `RG_BE2` in `params.h`, which are (c·σt)²·d for d = 1024 and 1280 with c = `tail_factor(d, σt)` of `estimate.py`, 1.342 and 1.305. `rounded_gaussian_tail` in `Tail.lean` puts the chance that a tweak of exact rounded gaussians is over either at 2^-148 or less, so the counter is 0 in practice. the bounds are there because `hd_ckd` asks that every fresh tweak is within them, and then has no tail term.
+and a node at depth 31 has no child by this step. the two bounds are `RG_BS2` and `RG_BE2` in `params.h`, which are (c·σt)²·d for d = 1024 and 1280 with c = `tail_factor(d, σt)` of `estimate.py`, 1.342 and 1.305. `rounded_gaussian_tail` in `Tail.lean` puts the chance that a tweak of exact rounded gaussians is over either at 2^-148 or less, so the counter is 0 in practice. the bounds are there because `hd_ckd` asks that every fresh tweak is within them, and then has no tail term.
 
 the on-chain key of a node is the rounded t with tr of t, as `enc_key` writes it. m/44'/3'/0'/1/5 is three hardened steps from the master seed and then the child 5 of the child 1 of the account. the model has no signature under the account key itself.
 
@@ -71,7 +75,7 @@ with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and 
 
 ## the code
 
-`sign hd` makes a master seed, the account m/44'/3'/0', and signs under descendants at paths of one to three steps and, for every tenth, 31. `sign pub` rebuilds each key and each extended public key from the account's extended public key alone, and checks that a node at depth 31 and a hardened index give no child. `ckd.py` does both sides again with `toy.py`'s hashing and arithmetic, and shares only the sampler, through `ctgauss` as a library. half way along each path it encodes the node's extended public key, decodes it and goes on from that.
+`sign hd` makes a master seed, the account m/44'/3'/0', and signs under descendants at paths of one to three steps and, for every tenth, 31. another tenth go on with a hardened step and one more step, which `sign pub` skips. `sign pub` rebuilds each key and each extended public key from the account's extended public key alone, and checks that a node at depth 31 and a hardened index give no child. `ckd.py` does both sides again with `toy.py`'s hashing and arithmetic, and shares only the sampler, through `ctgauss` as a library. half way along each path it encodes the node's extended public key, decodes it and goes on from that.
 
     $ cc -O2 -c ctgauss/ctgauss.c && cc -O2 -shared -fPIC -o libctgauss.so ctgauss/ctgauss.c
     $ g++ -O2 -DRG_PARAMS='"tpow2/params.h"' -o sign sign.cpp ctgauss.o
@@ -80,16 +84,15 @@ with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and 
     300 vectors, 300 valid, 0 mismatches
     $ RG_SET=tpow2 python3 ckd.py side.txt v.txt pub.txt
     account key from the master seed is the one in side: True
-    300 paths, 30 at depth 31: 300 keys match vectors, 300 match pub, 300 extended keys match pub, 300 signatures verify, 300 secrets fit their key and sign, 300 refuse a hardened index and a child past the cap
+    300 paths, 30 at depth 31, 30 with a hardened step: 300 keys match vectors, 270 match pub, 270 extended keys match pub, 300 signatures verify, 300 secrets fit their key and sign, 300 refuse a hardened index and a child past the cap
 
-the fifth count is `ckd.py` deriving the secret a step at a time from the private side, checking t − A·s is short and signing a second message with it that verifies under the key from the public side. with the bounds lowered to 4194400 and 5243000 in both programs, which rejects about three tweaks in four, 30 of 30 keys still match, and `ckd.py` at the real bounds then matches 2 of those 30. `tpow2/hd-vectors.txt` and `tpow2/hd-side.txt` are 12 vectors from `RG_SEED=ckd ./sign hd 12`, the tenth at depth 31.
+the 270 are the paths with no hardened step. the fifth count is `ckd.py` deriving the secret a step at a time from the private side, checking t − A·s is short and signing a second message with it that verifies under the key from the public side. with the bounds lowered to 4194400 and 5243000 in both programs, which rejects about three tweaks in four, 30 of 30 keys still match, and `ckd.py` at the real bounds then matches 2 of those 30. `tpow2/hd-vectors.txt` and `tpow2/hd-side.txt` are 12 vectors from `RG_SEED=ckd ./sign hd 12`, the fifth with a hardened step and the tenth at depth 31.
 
 ## what this does not do
 
 - the forgery must be under a path the adversary derived in the game. a forger at any other path can derive it first, at a cost of up to 31 of its n derivations.
 - a signature by the account key, the node of depth 0, is not in the game.
 - the extended public key of a node with the secret of one of its descendants gives the node's secret, as in bip32, and so the secret of every other descendant.
-- a non-hardened node has no hardened children.
 - the derivation hash is a random oracle sampled lazily in `runK`, keyed by the path. the code keys it by the parent's chain code and identifier, which are themselves outputs of it. the step from a function oracle to lazy sampling is `lazy_count` in `Lazy.lean` for a hash-only algorithm and is not carried through this game. the adversary's own queries to it are not modelled, and neither is SHAKE256 serving as both it and the signer's hash. the inputs of the uses differ in length or in the last byte.
 - m, the number of seeds whose tweak gives one key under one parent, is a hypothesis. it is 1 if no two seeds give the same (s', e') up to the kernel of the map to the key, which is not proved for SHAKE256.
 - the forgery's message must not have been signed under any path. a wallet signs a digest that commits to the key, and the signer hashes tr of the child key, but the statement does not use either.

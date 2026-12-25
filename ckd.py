@@ -111,6 +111,13 @@ def harden(node, i):
     return node[0], o[:32], o[32:]
 
 
+def harden_ext(x, s, i):
+    """The hardened child i' of a node that is not a seed node, from its secret s: a seed node."""
+    raw = b"".join(v.to_bytes(8, "little", signed=True) for u in s for v in u)
+    o = shake(64, raw, x[1], le32(i | 1 << 31), b"\x13")
+    return x[0], o[:32], o[32:]
+
+
 def tweak(cc, tr, i):
     """The tweak and the chain code of child i, at the first counter within the bounds."""
     ctr = 0
@@ -168,25 +175,32 @@ if __name__ == "__main__":
     print("account key from the master seed is the one in side: %s" % acct_ok)
     acct = dec_xpub(xpub)
     pub = [l.split() for l in open(sys.argv[3])] if len(sys.argv) > 3 else None
-    okk = oks = okp = okz = okx = okc = n = deep = 0
+    okk = oks = okp = okz = okx = okc = n = deep = nh = 0
     rng = random.Random(7)
     for i, (lv, lp) in enumerate(zip(open(sys.argv[2]), side[1:])):
         key, mu, raw, _ = lv.split()
-        path = [int(x) for x in lp.split()[1:]]
+        path = lp.split()[1:]
+        hard = any(t.endswith("'") for t in path)
         # the public side a step at a time, the private side beside it, and at the middle of
         # the path the rest from the encoding of that node alone
         x, sc, cut = acct, s0, len(path) // 2
         for j, idx in enumerate(path):
             if j == cut:
                 x = dec_xpub(enc_xpub(x))
-            sc = ckd_priv(x, sc, idx)
-            x = ckd_pub(x, idx)
+            if idx.endswith("'"):
+                nd = harden_ext(x, sc, int(idx[:-1]))
+                t1, sc = keygen(nd[0], nd[1])
+                x = (nd[0], nd[2], 0, t1)
+                continue
+            sc = ckd_priv(x, sc, int(idx))
+            x = ckd_pub(x, int(idx))
         tc = x[3]
         okk += S.enc_key(tc).hex() == key
-        okp += pub is None or pub[i][0] == key
-        okx += pub is None or pub[i][1] == enc_xpub(x).hex()
+        okp += pub is None or hard or pub[i][0] == key
+        okx += pub is None or hard or pub[i][1] == enc_xpub(x).hex()
         okc += ckd_pub(x, 1 << 31) is None and (x[2] < DEPTH or ckd_pub(x, 0) is None)
         deep += x[2] == DEPTH
+        nh += hard
         oks += S.verify(tc, bytes.fromhex(mu), decode(bytes.fromhex(raw)))
         # the secret from the private side is the secret of the key from the public side
         d = S.centre(S.sub(tc, S.mulA(sc)), S.q)
@@ -195,7 +209,7 @@ if __name__ == "__main__":
         m2 = hashlib.sha256(b"ckd %d" % i).digest()
         okz += sum(v * v for u in d for v in u) <= (1 + len(path)) ** 2 * BE2 and S.verify(tc, m2, S.sign(tc, sc, m2))
         n += 1
-    print("%d paths, %d at depth %d: %d keys match vectors, %d match pub, %d extended keys match pub, "
+    print("%d paths, %d at depth %d, %d with a hardened step: %d keys match vectors, %d match pub, %d extended keys match pub, "
           "%d signatures verify, %d secrets fit their key and sign, %d refuse a hardened index and a child past the cap"
-          % (n, deep, DEPTH, okk, okp, okx, oks, okz, okc))
-    sys.exit(not (okk == okp == okx == oks == okz == okc == n and acct_ok))
+          % (n, deep, DEPTH, nh, okk, okp - nh, okx - nh, oks, okz, okc))
+    sys.exit(not (okk == okp == okx == oks == okz == okc == n and acct_ok))  # okp and okx count a hardened path as met
