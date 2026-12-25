@@ -29,6 +29,22 @@ and there is no child if depth is 31 or i is hardened. the two bounds are `RG_BS
 
 the on-chain key of a node is the rounded t with tr of t, as `enc_key` writes it. m/44'/3'/0'/1/5 is three hardened steps from the master seed and then the child 5 of the child 1 of the account. the model has no signature under the account key itself.
 
+`capcost.py` puts the cap in the estimate:
+
+    working set:
+      D 31  B_MSIS/q 0.5943  msis block 440  key 1966 + signature 3564
+      D 16  B_MSIS/q 0.5869  msis block 441  key 1966 + signature 3564
+      D  8  B_MSIS/q 0.5829  msis block 441  key 1966 + signature 3564
+      D  4  B_MSIS/q 0.5809  msis block 442  key 1966 + signature 3564
+      D  1  B_MSIS/q 0.5794  msis block 442  key 1966 + signature 3564
+    smallest spend with msis and hints at 128 bits:
+      D 31  5388 bytes at q 2^30, nu_t 18, nu_w 20, msis block 440
+      D  8  5388 bytes at q 2^30, nu_t 18, nu_w 20, msis block 441
+      D  4  5388 bytes at q 2^30, nu_t 18, nu_w 20, msis block 441
+      D  1  5388 bytes at q 2^30, nu_t 18, nu_w 20, msis block 442
+
+so a cap below 31 moves B_MSIS/q by 0.015 at most and saves no byte of key or signature, since the tweak term is under 3% of the bound. the last four lines are at q = 2^30 + 1 which is not a modulus the code can use, and are the same at every cap.
+
 the cap is 31 because the msis bound of the tpow2 set was sized for 1000 tweaks that add as independent gaussians, τ·√1000·(bs + be) with bs and be the roots of the two bounds, and `hd_ckd` charges a chain of D tweaks at τ·D·(bs + be), so D can be at most √1000 which is 31.6. the security estimates of the readme hold unchanged at D = 31.
 
 ## what lean has
@@ -78,7 +94,6 @@ the fifth count is `ckd.py` deriving the secret a step at a time from the privat
 - m, the number of seeds whose tweak gives one key under one parent, is a hypothesis. it is 1 if no two seeds give the same (s', e') up to the kernel of the map to the key, which is not proved for SHAKE256.
 - the forgery's message must not have been signed under any path. a wallet signs a digest that commits to the key, and the signer hashes tr of the child key, but the statement does not use either.
 - the cap of 2^20 signatures counts every signature under one seed node, across its descendants.
-- the parameters are not retuned for a cap below 31.
 - that children cannot be linked without the chain code is not claimed.
 - hardened derivation is a hash and has no statement here.
 - the sampler is `ctgauss` and not an exact rounded gaussian, see `sampler-distance.md`, so 2^-148 is for the exact one.

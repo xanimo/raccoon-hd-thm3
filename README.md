@@ -60,6 +60,7 @@ a repair of theorem 3 of eprint 2026/380 (lattice hd wallets on raccoon-g), with
     test_sign.py         its output against toy.py
     ckd.md               derivation by path: hardened nodes and chains of non-hardened children
     ckd.py               it again apart from sign.cpp, to check `sign hd` and `sign pub`
+    capcost.py           the msis bound and the sizes at lower depth caps
     tailbound.md         the chance an honest signature fails the norm check or the padding
     tailbound.py         the numbers in it
     bench.cpp            the node's verifiers against ecdsa, for the comparison below
