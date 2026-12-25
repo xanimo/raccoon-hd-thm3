@@ -193,6 +193,8 @@ what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, 
 
 `Ckd.lean` and `ckd.md`: public child derivation as in bip32, a tweak a step, with the tweak and the child's chain code a hash of the parent's chain code, its key identifier and the index, and at most 31 tweaks from a seed node. `runK` is the game with that hash sampled lazily by path, `runK_flat` proves it is the game of `Game.lean` for an adversary that keeps the table of paths, and `hd_ckd` is the bound of `hd_final2` for it with no term for a large tweak, since derivation takes the first counter whose tweak is within the bounds. `sign hd` and `sign pub` are the two sides in `sign.cpp`, and `ckd.py` repeats them with `toy.py`'s arithmetic: for 300 paths of which 30 are at depth 31, 300 of 300 keys and extended public keys from the account's extended public key alone match the private side's, and 300 of 300 signatures verify in `verify.cpp` and `toy.py`.
 
+`Kdf.lean`: the same game with the derivation hash keyed by a node's chain code and key identifier and asked by the adversary itself. `hd_kdf` is the bound of `hd_ckd` for it, and `walk_count` bounds the runs in which a key the wallet derives is not a handle the game issued by (2n+1)·m·n/|S|.
+
 ## the bound
 
 `raccoon_residual`: a forgery under the rerandomized key gives z' and u with A·z' + u − c·t = 2^νw·w and c the hash of w under the base key, and

@@ -1,5 +1,5 @@
 name = "thm3"
-defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd"]
+defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd", "Kdf"]
 allowNonModules = true
 
 [[require]]
@@ -129,3 +129,6 @@ name = "Ext"
 
 [[lean_lib]]
 name = "Ckd"
+
+[[lean_lib]]
+name = "Kdf"

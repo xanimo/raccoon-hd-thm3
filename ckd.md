@@ -66,6 +66,8 @@ the game of `Game.lean` has an adversary that names a handle it holds and gets a
 
 with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and no term for a large tweak. S is the set of seeds whose tweak is within the bounds, which is what taking the first good counter samples from. m bounds the seeds that give one key under any one parent.
 
+`Kdf.lean` keys the derivation hash as the code does. a node has a key κ, in the code its chain code and key identifier, and `AdvC` asks the hash at (κ, i) itself and gets the fresh tweak, where `AdvK` names a path and gets a handle. `runC` samples it lazily: the first query at (κ, i) draws the next seed and issues the child of the first node with key κ below level D, or of the account when no node has that key. `flatC` and `runC_flat` reduce it to the game of `Game.lean` as `flat` and `runK_flat` do, and `hd_kdf` is the bound of `hd_ckd` for `runC` with n the number of queries to the derivation hash. `InvC` says the nodes have distinct keys and every child a wallet computes from the hash's answers, starting at the account, is a handle the game issued, so the wallet's keys are among those `hd_kdf` covers. `walk_inv` proves a run ends with `InvC` unless a fresh child's key was asked earlier or is the key of the account or an earlier handle, and `walk_count` bounds those runs by (2n+1)·m·n/|S| over the seeds, for at most m seeds to a node key under one parent.
+
 `AdvK.close` is the same adversary deriving the path of its output before it stops, when that path is at most D steps, and `hd_ckd_any` is `hd_ckd` for it: the bound holds for a forgery under any path of at most D steps, derived by the adversary or not, with n the adversary's derivations plus D.
 
     $ lake build
@@ -94,7 +96,9 @@ the 270 are the paths with no hardened step. the fifth count is `ckd.py` derivin
 ## what this does not do
 
 - the extended public key of a node with the secret of one of its descendants gives the node's secret, as in bip32, and so the secret of every other descendant.
-- the derivation hash is a random oracle sampled lazily in `runK`, keyed by the path. the code keys it by the parent's chain code and identifier, which are themselves outputs of it. the step from a function oracle to lazy sampling is `lazy_count` in `Lazy.lean` for a hash-only algorithm and is not carried through this game. the adversary's own queries to it are not modelled, and neither is SHAKE256 serving as both it and the signer's hash. the inputs of the uses differ in length or in the last byte.
+- the derivation hash is a random oracle sampled lazily in `runC`. the step from a function oracle to lazy sampling is `lazy_count` in `Lazy.lean` for a hash-only algorithm and is not carried through this game. SHAKE256 serving as both it and the signer's hash is not modelled. the inputs of the uses differ in length or in the last byte.
+- `hd_kdf` and `walk_count` are two statements and are not joined into one inequality. `walk_count` is over the seeds with the oracle, keys and coins fixed, and its m, the number of seeds that give one node key under one parent, is a hypothesis: it is |S|/2^256 if the chain code is uniform given the tweak.
+- `runC` issues a handle for a query at a key no node has, the account with the answer added, and the adversary may sign and forge under it. the code has no such key.
 - m, the number of seeds whose tweak gives one key under one parent, is a hypothesis. it is 1 if no two seeds give the same (s', e') up to the kernel of the map to the key, which is not proved for SHAKE256.
 - the forgery's message must not have been signed under any path. a wallet signs a digest that commits to the key, and the signer hashes tr of the child key, but the statement does not use either.
 - the cap of 2^20 signatures counts every signature under one seed node, across its descendants.
