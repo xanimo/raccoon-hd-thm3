@@ -195,6 +195,8 @@ what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, 
 
 `Kdf.lean`: the same game with the derivation hash keyed by a node's chain code and key identifier and asked by the adversary itself. `hd_kdf` is the bound of `hd_ckd` for it, and `walk_count` bounds the runs in which a key the wallet derives is not a handle the game issued by (2n+1)·m·n/|S|.
 
+`Hard.lean`: hardened derivation in the random oracle model. `hard_seed` says a game given the hash at points that hold a seed node's uniform secret is won at most q/|K| more often than the game given independent uniform values there, for q hash queries, so a hardened child is an independent seed node.
+
 ## the bound
 
 `raccoon_residual`: a forgery under the rerandomized key gives z' and u with A·z' + u − c·t = 2^νw·w and c the hash of w under the base key, and

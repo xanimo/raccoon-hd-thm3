@@ -68,6 +68,12 @@ with the msis norm bound B + τ·D·bs + τ·D·be plus the rounding terms, and 
 
 `Kdf.lean` keys the derivation hash as the code does. a node has a key κ, in the code its chain code and key identifier, and `AdvC` asks the hash at (κ, i) itself and gets the fresh tweak, where `AdvK` names a path and gets a handle. `runC` samples it lazily: the first query at (κ, i) draws the next seed and issues the child of the first node with key κ below level D, or of the account when no node has that key. `flatC` and `runC_flat` reduce it to the game of `Game.lean` as `flat` and `runK_flat` do, and `hd_kdf` is the bound of `hd_ckd` for `runC` with n the number of queries to the derivation hash. `InvC` says the nodes have distinct keys and every child a wallet computes from the hash's answers, starting at the account, is a handle the game issued, so the wallet's keys are among those `hd_kdf` covers. `walk_inv` proves a run ends with `InvC` unless a fresh child's key was asked earlier or is the key of the account or an earlier handle, and `walk_count` bounds those runs by (2n+1)·m·n/|S| over the seeds, for at most m seeds to a node key under one parent.
 
+`Hard.lean` is hardened derivation in the random oracle model. a seed node's secret κ goes only into hash points that hold it: its key material, its chain code and each hardened child. the game is a tree `b ω' ys` that is given the values ys at those points and asks the hash. `hard_many`: for distinct points, the real game, where ys is the hash at the points, is won at most as often as the ideal game, where ys is uniform and independent of the hash, plus the runs in which the tree asks a point. `HA.hits_card`: a run of q queries asks a point of at most q values of κ, when a point determines its κ. `hard_seed` joins them for uniform κ that the tree does not depend on:
+
+    Pr[real game won] ≤ Pr[ideal game won] + q/|K|
+
+so each hardened child is a seed node with a uniform seed and chain code independent of its parent and its siblings, up to q/2^256.
+
 `AdvK.close` is the same adversary deriving the path of its output before it stops, when that path is at most D steps, and `hd_ckd_any` is `hd_ckd` for it: the bound holds for a forgery under any path of at most D steps, derived by the adversary or not, with n the adversary's derivations plus D.
 
     $ lake build
@@ -103,5 +109,7 @@ the 270 are the paths with no hardened step. the fifth count is `ckd.py` derivin
 - the forgery's message must not have been signed under any path. a wallet signs a digest that commits to the key, and the signer hashes tr of the child key, but the statement does not use either.
 - the cap of 2^20 signatures counts every signature under one seed node, across its descendants.
 - that children cannot be linked without the chain code is not claimed.
-- hardened derivation is a hash and has no statement here.
+- `hard_seed` takes the whole game as a tree that only asks the hash. `runC` is not written as such a tree, so `hard_seed` and `hd_kdf` are not joined, and a chain of hardened steps is `hard_seed` once a level, by hand.
+- for the hardened child of a node that is not a seed node the points hold s. `hard_many` applies with the term for a run that asks a point holding s, which is finding the secret key and is not bounded here.
+- the ideal game's values are uniform hash outputs. that a key made from one is distributed as a fresh account key is the sampler's bound in `ctgauss`, not in lean.
 - the sampler is `ctgauss` and not an exact rounded gaussian, see `sampler-distance.md`, so 2^-148 is for the exact one.
