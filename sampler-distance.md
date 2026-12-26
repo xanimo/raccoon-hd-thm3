@@ -28,7 +28,7 @@ take c ≠ 0 and Λ_c = Λ(a_c, b_c). the frontier of cell⁺ is four segments o
 
     |n_c·h² − A_c| ≤ 16·(1 + 2δ)·Λ_c·h + 17·h² + (A_c⁺ − A_c⁻).
 
-`rect_count` in `Cell.lean` is the count for one closed rectangle with each side in n pieces, h²·(16n + 1), and `sandwich` joins the two rectangles.
+`rect_count` in `Cell.lean` is the count for one closed rectangle with each side in n pieces, h²·(16n + 1), and `sandwich` joins the two rectangles. `cell_dev` in `Samp.lean` is the display above with n pieces a side in place of the ceiling, and `ncnt_between` is the statement that n_c lies between the two counts.
 
 by (5) A_c ≥ ρ(b_c)²/(2σ'²) and A_c⁺ − A_c⁻ ≤ 8δ·ρ(a_c)²/(2σ'²) ≤ 8δ·v²·A_c (`frame_area` for the first), where v = ρ(a_c)/ρ(b_c) = exp((b_c² − a_c²)/(4σ'²)) ≤ 1.231 for a near cell, since b_c − a_c ≤ √2·(1 + 2δ). so
 
@@ -66,4 +66,4 @@ with inputs of 64 bits, h = 2^-63, R_h = 13.22σ' and R1 = 13.3σ', `sampler_con
 
 ## what is in lean
 
-the five facts, ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. the count for one rectangle and the area of the frame. not yet: the sampler and its cells stated in lean, the sums over cells, the cell 0, the circle and r.
+the five facts, ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. the count for one cell and the area of the frame. not yet: the sums over cells, the cell 0, the circle and r.
