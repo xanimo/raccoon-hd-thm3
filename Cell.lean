@@ -1,6 +1,7 @@
 /-
 The count for one cell of `sampler-distance.md`.
 
+`frontier_count`: fact (2) with the frontier covered by pieces of width at most h.
 `pre_count`: if the frontier of S is covered by finitely many pieces, each between radii a and
 b and short enough that psi moves it by at most h, then the grid points in ymap⁻¹(S) times h²
 are within h²·(4·pieces + 1) of its area. `rect_count`: for a closed rectangle between radii
@@ -20,22 +21,16 @@ theorem ymap_measurable (w : ℝ) : Measurable (ymap w) := by
   fun_prop
 
 open Classical in
-theorem pre_count {h w : ℝ} (hh : 0 < h) (hw : 0 < w) {S : Set (ℝ × ℝ)} (hm : MeasurableSet S)
-    (h0 : (0 : ℝ × ℝ) ∉ frontier S) {ι : Type} [Fintype ι] (Γ : ι → Set (ℝ × ℝ))
-    (hcov : frontier S ⊆ ⋃ i, Γ i) {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b)
-    (hΓ : ∀ i, ∀ y ∈ Γ i, ∀ y' ∈ Γ i, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2 ∧
-      phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2)
-        * Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ h)
-    (I : Finset (ℤ × ℤ)) (hsub : ymap w ⁻¹' S ⊆ ⋃ k ∈ I, gsq h k) :
-    |((I.filter fun k : ℤ × ℤ => ((k.1 : ℝ) * h, (k.2 : ℝ) * h) ∈ ymap w ⁻¹' S).card : ℝ) * h ^ 2
-      - (volume (ymap w ⁻¹' S)).toReal| ≤ h ^ 2 * (4 * Fintype.card ι + 1) := by
+/-- Fact (2) with the frontier covered by pieces of width at most h, and the point 0. -/
+theorem frontier_count {h : ℝ} (hh : 0 < h) {E : Set (ℝ × ℝ)} (hE : MeasurableSet E)
+    {ι : Type} [Fintype ι] (G : ι → Set (ℝ × ℝ))
+    (hcov : ∀ z ∈ frontier E, z = 0 ∨ ∃ i, z ∈ G i)
+    (hG : ∀ i, ∀ x ∈ G i, ∀ x' ∈ G i, |x.1 - x'.1| ≤ h ∧ |x.2 - x'.2| ≤ h)
+    (I : Finset (ℤ × ℤ)) (hsub : E ⊆ ⋃ k ∈ I, gsq h k) :
+    |((I.filter fun k : ℤ × ℤ => ((k.1 : ℝ) * h, (k.2 : ℝ) * h) ∈ E).card : ℝ) * h ^ 2
+      - (volume E).toReal| ≤ h ^ 2 * (4 * Fintype.card ι + 1) := by
   have hF : ∀ i, ∃ F : Finset (ℤ × ℤ), F.card ≤ 4 ∧
-      ∀ k, (psi w '' Γ i ∩ gsq h k).Nonempty → k ∈ F := fun i => few_squares hh _ (by
-    rintro _ ⟨y, hy, rfl⟩ _ ⟨y', hy', rfl⟩
-    obtain ⟨h1, h2, h3⟩ := hΓ i y hy y' hy'
-    obtain ⟨g1, g2, _⟩ := hΓ i y' hy' y hy
-    have := psi_lip hw ha h1 g1 h2 g2 hb
-    exact ⟨this.1.trans h3, this.2.trans h3⟩)
+      ∀ k, (G i ∩ gsq h k).Nonempty → k ∈ F := fun i => few_squares hh _ (hG i)
   choose F hF4 hFk using hF
   set B : Finset (ℤ × ℤ) := (Finset.univ.biUnion F) ∪ {(0, 0)} with hBdef
   have hBc : (B.card : ℝ) ≤ 4 * Fintype.card ι + 1 := by
@@ -50,20 +45,50 @@ theorem pre_count {h w : ℝ} (hh : 0 < h) (hw : 0 < w) {S : Set (ℝ × ℝ)} (
     have := corner_mem_gsq hh (0, 0)
     rw [← Prod.mk_zero_zero]
     simpa using this
-  refine (count_area hh I B _ ((ymap_measurable w) hm) hsub ?_).trans
+  refine (count_area hh I B _ hE hsub ?_).trans
     (mul_le_mul_of_nonneg_left hBc (sq_nonneg h))
   rintro k hk ⟨x, hx, hxE⟩ ⟨x', hx', hxE'⟩
   obtain ⟨z, hz, hzf⟩ :=
     mixed_frontier (gsq_convex h k).isPreconnected hx hxE hx' hxE'
-  rcases frontier_pre hw h0 hzf with rfl | ⟨y, hy, rfl⟩
+  rcases hcov z hzf with rfl | ⟨i, hi⟩
   · have hk0 : k = (0, 0) := by
       by_contra hne
       exact Set.disjoint_left.mp (gsq_disjoint hh hne) hz hz0
     rw [hBdef, hk0]
     exact Finset.mem_union_right _ (Finset.mem_singleton_self _)
+  · exact Finset.mem_union_left _
+      (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ _, hFk i k ⟨_, hi, hz⟩⟩)
+
+/-- The image under psi of a piece between radii a and b has width at most h. -/
+theorem psi_piece {h w : ℝ} (hw : 0 < w) {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b)
+    {Γ : Set (ℝ × ℝ)}
+    (hΓ : ∀ y ∈ Γ, ∀ y' ∈ Γ, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2 ∧
+      phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2)
+        * Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ h) :
+    ∀ x ∈ psi w '' Γ, ∀ x' ∈ psi w '' Γ, |x.1 - x'.1| ≤ h ∧ |x.2 - x'.2| ≤ h := by
+  rintro _ ⟨y, hy, rfl⟩ _ ⟨y', hy', rfl⟩
+  obtain ⟨h1, h2, h3⟩ := hΓ y hy y' hy'
+  obtain ⟨g1, g2, _⟩ := hΓ y' hy' y hy
+  have := psi_lip hw ha h1 g1 h2 g2 hb
+  exact ⟨this.1.trans h3, this.2.trans h3⟩
+
+open Classical in
+theorem pre_count {h w : ℝ} (hh : 0 < h) (hw : 0 < w) {S : Set (ℝ × ℝ)} (hm : MeasurableSet S)
+    (h0 : (0 : ℝ × ℝ) ∉ frontier S) {ι : Type} [Fintype ι] (Γ : ι → Set (ℝ × ℝ))
+    (hcov : frontier S ⊆ ⋃ i, Γ i) {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b)
+    (hΓ : ∀ i, ∀ y ∈ Γ i, ∀ y' ∈ Γ i, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2 ∧
+      phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2)
+        * Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ h)
+    (I : Finset (ℤ × ℤ)) (hsub : ymap w ⁻¹' S ⊆ ⋃ k ∈ I, gsq h k) :
+    |((I.filter fun k : ℤ × ℤ => ((k.1 : ℝ) * h, (k.2 : ℝ) * h) ∈ ymap w ⁻¹' S).card : ℝ) * h ^ 2
+      - (volume (ymap w ⁻¹' S)).toReal| ≤ h ^ 2 * (4 * Fintype.card ι + 1) := by
+  refine frontier_count hh ((ymap_measurable w) hm) (fun i => psi w '' Γ i) ?_
+    (fun i => psi_piece hw ha hb (hΓ i)) I hsub
+  intro z hz
+  rcases frontier_pre hw h0 hz with rfl | ⟨y, hy, rfl⟩
+  · exact Or.inl rfl
   · obtain ⟨i, hi⟩ := Set.mem_iUnion.mp (hcov hy)
-    exact Finset.mem_union_left _
-      (Finset.mem_biUnion.mpr ⟨i, Finset.mem_univ _, hFk i k ⟨_, ⟨y, hi, rfl⟩, hz⟩⟩)
+    exact Or.inr ⟨i, y, hi, rfl⟩
 
 /-- A point of [p, q] lies in one of n equal pieces. -/
 theorem piece {p q : ℝ} (hpq : p < q) {n : ℕ} (hn : 0 < n) {t : ℝ} (ht : t ∈ Icc p q) :
@@ -112,8 +137,104 @@ theorem piece_in {p q : ℝ} (hpq : p < q) {n : ℕ} (hn : 0 < n) (j : Fin n) {t
   · nlinarith
   · nlinarith
 
+/-- The pieces of the frontier of a rectangle: a side, an end and an index. -/
+def rectΓ (p q : ℝ × ℝ) (n : ℕ) (i : Bool × Bool × Fin n) : Set (ℝ × ℝ) :=
+  if i.1 then {y | y.1 = (if i.2.1 then q.1 else p.1) ∧
+      p.2 + i.2.2 * ((q.2 - p.2) / n) ≤ y.2 ∧ y.2 ≤ p.2 + (i.2.2 + 1) * ((q.2 - p.2) / n)}
+  else {y | y.2 = (if i.2.1 then q.2 else p.2) ∧
+      p.1 + i.2.2 * ((q.1 - p.1) / n) ≤ y.1 ∧ y.1 ≤ p.1 + (i.2.2 + 1) * ((q.1 - p.1) / n)}
+
+/-- A frontier point of a closed rectangle is in it and on a side. -/
+theorem rect_frontier {p q : ℝ × ℝ} (h1 : p.1 < q.1) (h2 : p.2 < q.2) {y : ℝ × ℝ}
+    (hy : y ∈ frontier (Icc p.1 q.1 ×ˢ Icc p.2 q.2)) :
+    y ∈ Icc p.1 q.1 ×ˢ Icc p.2 q.2 ∧ (y.1 = p.1 ∨ y.1 = q.1 ∨ y.2 = p.2 ∨ y.2 = q.2) := by
+  have hyR := (isClosed_Icc.prod isClosed_Icc).frontier_subset hy
+  refine ⟨hyR, ?_⟩
+  rw [frontier_prod_eq, closure_Icc, closure_Icc, frontier_Icc h1.le, frontier_Icc h2.le] at hy
+  rcases hy with ⟨_, e | e⟩ | ⟨e | e, _⟩
+  · exact Or.inr (Or.inr (Or.inl e))
+  · exact Or.inr (Or.inr (Or.inr e))
+  · exact Or.inl e
+  · exact Or.inr (Or.inl e)
+
+theorem rectΓ_cover {p q : ℝ × ℝ} (h1 : p.1 < q.1) (h2 : p.2 < q.2) {n : ℕ} (hn : 0 < n) :
+    frontier (Icc p.1 q.1 ×ˢ Icc p.2 q.2) ⊆ ⋃ i, rectΓ p q n i := by
+  intro y hy
+  rw [frontier_prod_eq, closure_Icc, closure_Icc, frontier_Icc h1.le, frontier_Icc h2.le] at hy
+  rw [mem_iUnion]
+  rcases hy with ⟨hy1, hy2⟩ | ⟨hy1, hy2⟩
+  · obtain ⟨j, j1, j2⟩ := piece h1 hn hy1
+    rcases hy2 with e | e
+    · exact ⟨(false, false, j), by simp only [rectΓ]; exact ⟨e, j1, j2⟩⟩
+    · exact ⟨(false, true, j), by simp only [rectΓ]; exact ⟨e, j1, j2⟩⟩
+  · obtain ⟨j, j1, j2⟩ := piece h2 hn hy2
+    rcases hy1 with e | e
+    · exact ⟨(true, false, j), by simp only [rectΓ]; exact ⟨e, j1, j2⟩⟩
+    · exact ⟨(true, true, j), by simp only [rectΓ]; exact ⟨e, j1, j2⟩⟩
+
+/-- Two points of one piece are in the rectangle, on a side and close. -/
+theorem rectΓ_prop {p q : ℝ × ℝ} (h1 : p.1 < q.1) (h2 : p.2 < q.2) {n : ℕ} (hn : 0 < n)
+    {d : ℝ} (hd1 : (q.1 - p.1) / n ≤ d) (hd2 : (q.2 - p.2) / n ≤ d)
+    (i : Bool × Bool × Fin n) {y y' : ℝ × ℝ} (hy : y ∈ rectΓ p q n i) (hy' : y' ∈ rectΓ p q n i) :
+    y ∈ Icc p.1 q.1 ×ˢ Icc p.2 q.2 ∧ (y.1 = p.1 ∨ y.1 = q.1 ∨ y.2 = p.2 ∨ y.2 = q.2) ∧
+      Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ d := by
+  obtain ⟨s, e, j⟩ := i
+  cases s
+  · simp only [rectΓ, Bool.false_eq_true, ↓reduceIte, mem_ofPred_eq] at hy hy'
+    obtain ⟨e1, l1, u1⟩ := hy
+    obtain ⟨e1', l1', u1'⟩ := hy'
+    refine ⟨⟨piece_in h1 hn j l1 u1, ?_⟩, ?_, ?_⟩
+    · rw [e1]
+      cases e <;> simp [h2.le]
+    · cases e
+      · exact Or.inr (Or.inr (Or.inl (by simpa using e1)))
+      · exact Or.inr (Or.inr (Or.inr (by simpa using e1)))
+    · rw [e1, e1', sub_self]
+      have hd0 : 0 ≤ d := by
+        have : 0 < (q.1 - p.1) / n := div_pos (by linarith) (by exact_mod_cast hn)
+        linarith
+      refine Real.sqrt_le_iff.mpr ⟨hd0, ?_⟩
+      nlinarith
+  · simp only [rectΓ, ↓reduceIte, mem_ofPred_eq] at hy hy'
+    obtain ⟨e1, l1, u1⟩ := hy
+    obtain ⟨e1', l1', u1'⟩ := hy'
+    refine ⟨⟨?_, piece_in h2 hn j l1 u1⟩, ?_, ?_⟩
+    · rw [e1]
+      cases e <;> simp [h1.le]
+    · cases e
+      · exact Or.inl (by simpa using e1)
+      · exact Or.inr (Or.inl (by simpa using e1))
+    · rw [e1, e1', sub_self]
+      have hd0 : 0 ≤ d := by
+        have : 0 < (q.2 - p.2) / n := div_pos (by linarith) (by exact_mod_cast hn)
+        linarith
+      refine Real.sqrt_le_iff.mpr ⟨hd0, ?_⟩
+      nlinarith
+
+/-- The pieces of a rectangle whose sides lie between radii a and b, for `psi_piece`. -/
+theorem rectΓ_psi {h w : ℝ} {p q : ℝ × ℝ} (h1 : p.1 < q.1) (h2 : p.2 < q.2) {a b : ℝ}
+    (ha : 0 < a)
+    (hR : ∀ y ∈ Icc p.1 q.1 ×ˢ Icc p.2 q.2, (y.1 = p.1 ∨ y.1 = q.1 ∨ y.2 = p.2 ∨ y.2 = q.2) →
+      a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2)
+    {n : ℕ} (hn : 0 < n)
+    (hd1 : phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2) * ((q.1 - p.1) / n) ≤ h)
+    (hd2 : phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2) * ((q.2 - p.2) / n) ≤ h)
+    (hw : 0 < w) (i : Bool × Bool × Fin n) :
+    ∀ y ∈ rectΓ p q n i, ∀ y' ∈ rectΓ p q n i, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2 ∧
+      phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2)
+        * Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ h := by
+  intro y hy y' hy'
+  have hΛ0 : 0 ≤ phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2) :=
+    mul_nonneg (phi_pos w (by positivity)).le (by positivity)
+  obtain ⟨m1, m2, m3⟩ := rectΓ_prop h1 h2 hn (le_max_left _ _) (le_max_right _ _) i hy hy'
+  refine ⟨(hR y m1 m2).1, (hR y m1 m2).2, ?_⟩
+  refine (mul_le_mul_of_nonneg_left m3 hΛ0).trans ?_
+  rcases max_cases ((q.1 - p.1) / n) ((q.2 - p.2) / n) with ⟨e, _⟩ | ⟨e, _⟩ <;> rw [e]
+  · exact hd1
+  · exact hd2
+
 open Classical in
-/-- The count for a closed rectangle between radii a and b. -/
+/-- The count for a closed rectangle whose sides lie between radii a and b. -/
 theorem rect_count {h w : ℝ} (hh : 0 < h) (hw : 0 < w) {p q : ℝ × ℝ} (h1 : p.1 < q.1)
     (h2 : p.2 < q.2) {a b : ℝ} (ha : 0 < a) (hb : 0 ≤ b)
     (hR : ∀ y ∈ Icc p.1 q.1 ×ˢ Icc p.2 q.2, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2)
@@ -125,72 +246,14 @@ theorem rect_count {h w : ℝ} (hh : 0 < h) (hw : 0 < w) {p q : ℝ × ℝ} (h1 
     |((I.filter fun k : ℤ × ℤ =>
         ((k.1 : ℝ) * h, (k.2 : ℝ) * h) ∈ ymap w ⁻¹' (Icc p.1 q.1 ×ˢ Icc p.2 q.2)).card : ℝ) * h ^ 2
       - (volume (ymap w ⁻¹' (Icc p.1 q.1 ×ˢ Icc p.2 q.2))).toReal| ≤ h ^ 2 * (16 * n + 1) := by
-  set R : Set (ℝ × ℝ) := Icc p.1 q.1 ×ˢ Icc p.2 q.2 with hRdef
-  set Λ := phi w (a ^ 2) * (1 + b ^ 2 / (2 * w) + b ^ 2 / a ^ 2) with hΛ
-  have hΛ0 : 0 ≤ Λ := mul_nonneg (phi_pos w (by positivity)).le (by positivity)
-  set d1 := (q.1 - p.1) / n with hd1def
-  set d2 := (q.2 - p.2) / n with hd2def
-  have hfr : frontier R ⊆ R := isClosed_Icc.prod isClosed_Icc |>.frontier_subset
-  have h0 : (0 : ℝ × ℝ) ∉ frontier R := fun hc => by
-    have := (hR 0 (hfr hc)).1
+  have h0 : (0 : ℝ × ℝ) ∉ frontier (Icc p.1 q.1 ×ˢ Icc p.2 q.2) := fun hc => by
+    have := (hR 0 (rect_frontier h1 h2 hc).1).1
     have e : nsq (0 : ℝ × ℝ) = 0 := by simp [nsq]
     rw [e] at this
     nlinarith [sq_pos_of_pos ha]
-  -- the pieces: a side, an end and an index
-  let Γ : Bool × Bool × Fin n → Set (ℝ × ℝ) := fun i =>
-    if i.1 then {y | y.1 = (if i.2.1 then q.1 else p.1) ∧
-        p.2 + i.2.2 * d2 ≤ y.2 ∧ y.2 ≤ p.2 + (i.2.2 + 1) * d2}
-    else {y | y.2 = (if i.2.1 then q.2 else p.2) ∧
-        p.1 + i.2.2 * d1 ≤ y.1 ∧ y.1 ≤ p.1 + (i.2.2 + 1) * d1}
-  have hcov : frontier R ⊆ ⋃ i, Γ i := by
-    intro y hy
-    have hyR := hfr hy
-    rw [hRdef, frontier_prod_eq, closure_Icc, closure_Icc, frontier_Icc h1.le,
-      frontier_Icc h2.le] at hy
-    rw [mem_iUnion]
-    rcases hy with ⟨hy1, hy2⟩ | ⟨hy1, hy2⟩
-    · obtain ⟨j, j1, j2⟩ := piece h1 hn hy1
-      rcases hy2 with e | e
-      · exact ⟨(false, false, j), by simp only [Γ]; exact ⟨e, j1, j2⟩⟩
-      · exact ⟨(false, true, j), by simp only [Γ]; exact ⟨e, j1, j2⟩⟩
-    · obtain ⟨j, j1, j2⟩ := piece h2 hn hy2
-      rcases hy1 with e | e
-      · exact ⟨(true, false, j), by simp only [Γ]; exact ⟨e, j1, j2⟩⟩
-      · exact ⟨(true, true, j), by simp only [Γ]; exact ⟨e, j1, j2⟩⟩
-  have hΓ : ∀ i, ∀ y ∈ Γ i, ∀ y' ∈ Γ i, a ^ 2 ≤ nsq y ∧ nsq y ≤ b ^ 2 ∧
-      Λ * Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ h := by
-    rintro ⟨s, e, j⟩ y hy y' hy'
-    cases s
-    · simp only [Γ, Bool.false_eq_true, ↓reduceIte, mem_ofPred_eq] at hy hy'
-      obtain ⟨e1, l1, u1⟩ := hy
-      obtain ⟨e1', l1', u1'⟩ := hy'
-      have hyR : y ∈ R := by
-        refine ⟨piece_in h1 hn j l1 u1, ?_⟩
-        rw [e1]
-        cases e <;> simp [h2.le]
-      refine ⟨(hR y hyR).1, (hR y hyR).2, ?_⟩
-      have : Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ d1 := by
-        rw [e1, e1', sub_self]
-        have hd0 : 0 ≤ d1 := by linarith
-        refine Real.sqrt_le_iff.mpr ⟨hd0, ?_⟩
-        nlinarith
-      exact (mul_le_mul_of_nonneg_left this hΛ0).trans hd1
-    · simp only [Γ, ↓reduceIte, mem_ofPred_eq] at hy hy'
-      obtain ⟨e1, l1, u1⟩ := hy
-      obtain ⟨e1', l1', u1'⟩ := hy'
-      have hyR : y ∈ R := by
-        refine ⟨?_, piece_in h2 hn j l1 u1⟩
-        rw [e1]
-        cases e <;> simp [h1.le]
-      refine ⟨(hR y hyR).1, (hR y hyR).2, ?_⟩
-      have : Real.sqrt ((y.1 - y'.1) ^ 2 + (y.2 - y'.2) ^ 2) ≤ d2 := by
-        rw [e1, e1', sub_self]
-        have hd0 : 0 ≤ d2 := by linarith
-        refine Real.sqrt_le_iff.mpr ⟨hd0, ?_⟩
-        nlinarith
-      exact (mul_le_mul_of_nonneg_left this hΛ0).trans hd2
-  have hm : MeasurableSet R := measurableSet_Icc.prod measurableSet_Icc
-  have key := pre_count hh hw hm h0 Γ hcov ha hb hΓ I hsub
+  have key := pre_count hh hw (measurableSet_Icc.prod measurableSet_Icc) h0 (rectΓ p q n)
+    (rectΓ_cover h1 h2 hn) ha hb
+    (rectΓ_psi h1 h2 ha (fun y hy _ => hR y hy) hn hd1 hd2 hw) I hsub
   have hc : (Fintype.card (Bool × Bool × Fin n) : ℝ) = 4 * n := by
     simp only [Fintype.card_prod, Fintype.card_bool, Fintype.card_fin]
     push_cast
@@ -271,6 +334,7 @@ theorem sandwich {m mlo mhi A Alo Ahi K t : ℝ} (ht : 0 ≤ t) (h1 : |mlo * t -
 
 end
 
+#print axioms frontier_count
 #print axioms pre_count
 #print axioms rect_count
 #print axioms frame_area

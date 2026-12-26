@@ -36,7 +36,7 @@ by (5) A_c ≥ ρ(b_c)²/(2σ'²) and A_c⁺ − A_c⁻ ≤ 8δ·ρ(a_c)²/(2σ'
 
 ## the sum
 
-the same count on the unit circle, cut into ⌈2π/h⌉ arcs, gives n_D·h² = π(1 + ε) with |ε| ≤ 9h, and (`cell_alg` in `Chi.lean`)
+the same count on the unit circle gives n_D·h² = π(1 + ε) with |ε| ≤ 10.2h (`disc_count` in `Disc.lean`). the circle is covered by 4⌈2/h⌉ pieces, each the graph over one coordinate of a function of slope at most 1 on a slab of width at most h, so no angles are used. then (`cell_alg` in `Chi.lean`)
 
     (P_c − Q_c)²/Q_c ≤ 2/(π(1 − |ε|)²) · ((n_c·h² − A_c)²/A_c + ε²·A_c).
 
@@ -50,13 +50,13 @@ both kinds have Λ_c²·h²/A_c with a factor of at most (2/π)·3·16² = 489. 
 
 the first from the sum of 1/k up to 18.8·2^48 + 1, the second from the number of cells and the third from the sum of k³.
 
-the cell 0. its frontier in D is the unit circle and the image of the frontier of the square, on which 1/2 − δ ≤ |y| ≤ (1/2 + δ)·√2 and Λ ≤ 6.01, so it meets at most 122.2/h squares. A_0 ≥ 0.49/σ² by (5), which gives at most 1.94·10^4·σ²·h².
+the cell 0. its frontier in D is the unit circle and the image of the frontier of the square, on which 1/2 − δ ≤ |y| ≤ (1/2 + δ)·√2 and Λ ≤ 6.01, so it meets at most 129.1/h squares (`zero_count`). A_0 ≥ 0.49/σ² by (5), which gives at most 2.17·10^4·σ²·h².
 
 r. a cell that is neither 0 nor near has |y| > R1 on it, so its preimage is inside the disc of radius ρ(R1), and r ≤ ρ(R1)² = 0.52·h².
 
 ## total
 
-    S − 1 ≤ (489·1.83·10^7 + 1.2·10^6 + 399 + 1.94·10^4 + 1)·σ²·h² = 8.92·10^9·σ²·h² = 2^33.05·σ²·h² < 2^35·σ²·h².
+    S − 1 ≤ (489·1.83·10^7 + 1.2·10^6 + 399 + 2.17·10^4 + 1)·σ²·h² = 8.92·10^9·σ²·h² = 2^33.05·σ²·h² < 2^35·σ²·h².
 
 at σ² = 2^41 the bound 2^35·σ²·h² is 2^-178 a pair and at σ² = 2^12 it is 2^-207. a signature draws 1152 pairs at σ² = 2^41, each from its own 32 bytes of the stream and so independent, and a rejected attempt draws a new pair with the same law, so over 2^20 signatures the χ² distance of everything the signer samples from the ideal is at most 2^-147.8 and the statistical distance at most half its square root, 2^-74.9. `signer_distance` in `Chi.lean` checks this last step with 2^-74.
 
@@ -66,4 +66,4 @@ with inputs of 64 bits, h = 2^-63, R_h = 13.22σ' and R1 = 13.3σ', `sampler_con
 
 ## what is in lean
 
-the five facts, ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. the count for one cell and the area of the frame. not yet: the sums over cells, the cell 0, the circle and r.
+the five facts, ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. the count for one cell, the area of the frame, the count for the unit disc and the count for the cell 0. not yet: the sums over cells, r, the numeric constants and the theorem that joins them.
