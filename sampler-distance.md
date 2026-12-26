@@ -1,47 +1,67 @@
 # distance of the polar sampler from a rounded gaussian
 
-bounds the order 2 rényi divergence of one output pair of ctgauss from two independent rounded gaussians by 1 + 2^35·σ²·h², for inputs of b = 128 bits with h = 2^-(b-1) = 2^-127 and 64 ≤ σ ≤ 2^48, by counting grid points against areas cell by cell. the bound for one pair is written out by hand and not machine-checked. `Chi.lean` checks the last step of the section on the total, from one pair to every event over 2^20 signatures, and the inequality that follows the three facts. a second pass rederived each step and recomputed every constant and the total by script, and its corrections to wording and to intermediate constants are in the text. none moves the bound. no person other than the author has read it. it uses that the 128-bit code returns the correct rounding outside a band of less than 2^-127 around the half-integers, which ctgauss's proofs give.
+bounds the order 2 rényi divergence of one output pair of ctgauss from two independent rounded gaussians by 1 + 2^35·σ²·h², for inputs of b = 128 bits with h = 2^-(b-1) = 2^-127 and 64 ≤ σ ≤ 2^48, by counting grid points against areas cell by cell. `sampler_consts.py` computes every constant below and gives 2^33.05 for the total. the argument is written for lean: it uses no curve lengths and no isoperimetric inequality. the steps marked with a file name are checked there, and the rest are by hand and read by no person other than the author. it uses that the 128-bit code returns the correct rounding outside a band of δ = 2^-128 + 2^-148 < h around the half-integers, which ctgauss's proofs give.
 
 ## setting
 
-σ'² = σ² − 1/12. the grid G is the points (a0·h, a1·h) with a in [−2^(b−1), 2^(b−1))², D is 0 < |x|² < 1, and the sampler draws x uniform on G ∩ D and returns round(y(x)) with y(x) = x·sqrt(2σ'²·(−ln s)/s), s = |x|². for x uniform on D, y(x) is exactly N(0, σ'²·I), so with ψ(y) = (y/R)·ρ(R), ρ(R) = exp(−R²/(4σ'²)), R = |y|, the inverse of y, and E_c = ψ(c + [−1/2, 1/2)²) for c in Z², the ideal probability of c is Q_c = A_c/π with A_c the area of E_c. the sampler's is P_c = n_c/n_D with n_c the number of grid points sent to c and n_D = |G ∩ D|. the divergence minus 1 is Σ_c (P_c − Q_c)²/Q_c.
+σ'² = σ² − 1/12. the grid G is the points (a0·h, a1·h) with a in [−2^(b−1), 2^(b−1))², D is 0 < |x|² < 1, and the sampler draws x uniform on G ∩ D and returns out(x) in Z². y(x) = x·sqrt(2σ'²·(−ln s)/s) with s = |x|², and ψ(y) = y·φ(|y|²) with φ(t) = exp(−t/(4σ'²))/√t, so that ψ(y(x)) = x on D (`psi_ymap` in `Polar.lean`). ρ(R) = exp(−R²/(4σ'²)) = R·φ(R²) is |ψ(y)| at |y| = R.
 
-Dψ has singular values λ_r = R·ρ/(2σ'²) along the radius and λ_t = ρ/R across it, and determinant ρ²/(2σ'²).
+for c in Z² the cell is c + [−1/2, 1/2)², cell⁺ is c + [−1/2 − δ, 1/2 + δ]² and cell⁻ is c + [−1/2 + δ, 1/2 − δ]². E_c, E_c⁺ and E_c⁻ are their preimages under y in D, with areas A_c, A_c⁺ and A_c⁻. the ideal probability of c is Q_c = A_c/π, and the sampler's is P_c = n_c/n_D with n_c the number of grid points sent to c and n_D = |G ∩ D|. ctgauss gives y(x) in cell⁻ ⇒ out(x) = c ⇒ y(x) in cell⁺, so n_c lies between the numbers of grid points in E_c⁻ and E_c⁺.
 
-## three facts
+a_c and b_c are the least and greatest |y| on cell⁺. a cell c ≠ 0 is near if a_c ≤ R1 = 18.8σ'. T is the cell 0 and the near cells. a grid point has |x| ≥ h, so |y(x)| ≤ R_h = σ'·sqrt(4·127·ln 2) = 18.77σ', and every cell some grid point is sent to is in T. with S = Σ_T P²/Q, S − 1 = Σ_T (P − Q)²/Q + r and r = 1 − Σ_T Q.
 
-(1) a curve of length ℓ meets at most 4(ℓ/h + 1) of the squares g + [0, h)², g in G, since a piece of length h has diameter at most h and meets at most 4.
+## five facts
 
-(2) a square that does not meet the boundary of E_c lies inside or outside it, so |m_c·h² − A_c| ≤ h²·b_c, with m_c the number of grid points in E_c and b_c the number of squares that meet the boundary.
+(1) a set whose coordinates each vary by at most h meets at most 4 of the squares g + [0, h)² (`few_squares` in `Grid.lean`).
 
-(3) ctgauss returns the correct rounding unless a coordinate of y is within δ < 2^-127 of a half-integer, and then possibly the neighbouring integer. such a point is within 2√2·δ < 2h of the boundary of E_c in x, the √2 for a point near a corner with both coordinates off, since λ_r, λ_t ≤ 2 where there is a half-integer line, so each of its coordinates is within 2h of a boundary point's and that boundary point lies in one of 16 squares around it. a square counted in b_c therefore accounts for at most 16 such points and |n_c − m_c| ≤ 16·b_c. with (2), |n_c·h² − A_c| ≤ 17·h²·b_c. ctgauss's lean proof gives δ = 2^-128 + 2^-148 for the 128-bit code, from integer facts cbmc checks on it.
+(2) for a measurable E the number m of grid points in E has |m·h² − area(E)| ≤ h²·b, with b the number of squares that hold a point of E and a point outside (`count_area`), and each of those holds a point of the frontier of E (`mixed_frontier`, a square being convex).
 
-the same count on the unit circle, with the origin left out of D, gives n_D·h² = π(1 + ε) with |ε| ≤ 9h, and
+(3) y is continuous away from 0, so the frontier of y⁻¹(S) lies in y⁻¹ of the frontier of S and the point 0. by ψ(y(x)) = x the first is the image under ψ of the frontier of S.
+
+(4) between two points with a ≤ |y| ≤ b each coordinate of ψ moves by at most Λ(a, b) = φ(a²)·(1 + b²/(2σ'²) + b²/a²) times their distance (`psi_lip` in `Polar.lean`), from |φ'| ≤ φ(a²)·(1/(4σ'²) + 1/(2a²)) and ||y|² − |y'|²| ≤ 2b·|y − y'|.
+
+(5) the area of y⁻¹(S) is the integral over S of ρ²/(2σ'²), by the change of variables ψ whose jacobian has determinant −ρ²/(2σ'²).
+
+## one cell
+
+take c ≠ 0 and Λ_c = Λ(a_c, b_c). the frontier of cell⁺ is four segments of length 1 + 2δ. cut each into ⌈(1 + 2δ)·Λ_c/h⌉ pieces. by (4) the image of a piece varies by at most h in each coordinate, so by (1), (3) and (2), with one more square for the point 0, and the same for cell⁻,
+
+    |n_c·h² − A_c| ≤ 16·(1 + 2δ)·Λ_c·h + 17·h² + (A_c⁺ − A_c⁻).
+
+by (5) A_c ≥ ρ(b_c)²/(2σ'²) and A_c⁺ − A_c⁻ ≤ 8δ·ρ(a_c)²/(2σ'²) ≤ 8δ·v²·A_c, where v = ρ(a_c)/ρ(b_c) = exp((b_c² − a_c²)/(4σ'²)) ≤ 1.231 for a near cell, since b_c − a_c ≤ √2·(1 + 2δ). so
+
+    Λ_c²/A_c ≤ 2σ'²·v²·(1 + b_c²/a_c² + b_c²/(2σ'²))²/a_c².
+
+## the sum
+
+the same count on the unit circle, cut into ⌈2π/h⌉ arcs, gives n_D·h² = π(1 + ε) with |ε| ≤ 9h, and (`cell_alg` in `Chi.lean`)
 
     (P_c − Q_c)²/Q_c ≤ 2/(π(1 − |ε|)²) · ((n_c·h² − A_c)²/A_c + ε²·A_c).
 
-the last term sums to at most 81π·h².
+near cells that a grid point g is sent to. (n_c·h² − A_c)² ≤ 3·((16(1 + 2δ)·Λ_c·h)² + (17h²)² + (8δ·v²·A_c)²). for the middle term |g| = ρ(|y(g)|) ≥ ρ(b_c), so h⁴/A_c ≤ 2σ'²·v²·h²/|m|² with m = g/h in Z², and distinct cells have distinct m. the sum of 1/|m|² over 0 < |m|_∞ ≤ 2^127 is at most 8·(1 + 127·ln 2), by 8k points with |m|_∞ = k.
 
-## the cells
+near cells that no grid point is sent to. (P − Q)²/Q = Q = A_c/π, and A_c·(1 − 8δ·v²) ≤ 16(1 + 2δ)·Λ_c·h + 17h². if 16(1 + 2δ)·Λ_c ≥ 17h then A_c ≤ (32(1 + 2δ)·Λ_c·h)²/A_c up to the factor on the left. otherwise ρ(a_c)/a_c ≤ Λ_c < (17/16)·h, so E_c is inside the disc of radius (17/16)·R1·h, and these cells have Q summing to at most ((17/16)·18.8)²·σ'²·h² = 399·σ'²·h².
 
-no grid point has R above R_h = σ'·sqrt(4·127·ln 2) = 18.77σ'. on one cell R varies by at most √2, so on a cell that reaches below 18.8σ' ρ varies by a factor of at most exp((2√2·18.8σ' + 2)/(4σ'²)) ≤ 1.232.
+both kinds have Λ_c²·h²/A_c with a factor of at most (2/π)·3·16² = 489. for the sum, a cell with |c|_∞ = k has a_c ≥ k − 1/2 − δ ≥ 0.4999k and b_c ≤ √2·(k + 1/2 + δ) ≤ 2.1215k, there are 8k of them, and k ≤ R1 + 1. expanding the square,
 
-bulk cells: c ≠ 0 with ρ ≥ 8σ'h on the whole cell. then A_c ≥ 32h², and the isoperimetric inequality gives the boundary length L_c ≥ 2·sqrt(π·A_c) ≥ 20h, so b_c ≤ 4.2·L_c/h and (n_c·h² − A_c)² ≤ 5098·h²·L_c². L_c ≤ 4·max(λ_r, λ_t) over the cell and A_c ≥ min ρ²/(2σ'²), which with |c| − √2/2 ≤ R ≤ |c| + √2/2 give
+    Σ Λ_c²/A_c ≤ (1.30·10^6 + 1.47·10^6 + 1.54·10^7)·σ² = 1.83·10^7·σ²,
 
-    L_c²/A_c ≤ 35.5·|c|²/σ'² + 577·σ'²/|c|².
+the first from the sum of 1/k up to 18.8·2^48 + 1, the second from the number of cells and the third from the sum of k³.
 
-summed over 0 < |c| ≤ 18.9σ' the first term is at most 7.14·10^6·σ'², by the integral out to 18.9σ' + √2/2, and the second at most 1.33·10^5·σ'² for σ ≤ 2^48, which is 7.3·10^6·σ'² together, so the bulk cells give Σ (n_c·h² − A_c)²/A_c ≤ 3.8·10^10·σ²·h².
+the cell 0. its frontier in D is the unit circle and the image of the frontier of the square, on which 1/2 − δ ≤ |y| ≤ (1/2 + δ)·√2 and Λ ≤ 6.01, so it meets at most 122.2/h squares. A_0 ≥ 0.49/σ² by (5), which gives at most 1.94·10^4·σ²·h².
 
-the cell c = 0: its boundary is the unit circle and the image of the square's boundary, of length at most 14.3 in two pieces, and A_0 ≥ π(1 − exp(−1/(8σ'²))) ≥ 0.39/σ². it gives at most (17·4.2·14.3)²/0.39 ≤ 2.7·10^6·σ²·h², and 3.2·10^6 is used below.
-
-small cells: the rest, whose preimages lie in |x| ≤ 9.9σ'h. (P − Q)²/Q ≤ P²/Q + Q. the Q sum to at most (9.9σ'h)² = 98·σ'²·h². a small cell that no grid point is sent to contributes only its Q. one that a grid point g is sent to has g within 2h of it and A_c ≥ |g|²/(5.1σ'²) and n_c·h² ≤ A_c + 68·L_c·h + 68h², so P_c²/Q_c ≤ (3/(π(1 − |ε|)²))(A_c + 4624·h²·L_c²/A_c + 4624·h⁴/A_c), and the factor (1 − |ε|)^-2 is below 1 + 2^-120 and inside the rounding of the constants that follow. the first sums to 3·98·σ'²·h². the second is (2/π)·6936·h²·L_c²/A_c, and since no cell is both bulk and small it is covered by taking 7000 in place of 5098 against the sum of L_c²/A_c above. the third is at most (13872/π)·5.1·σ'²·h²·Σ 1/|m|² over 0 < |m| ≤ 9.9σ' in Z², which is at most 5.1·10^6·σ²·h².
+r. a cell that is neither 0 nor near has |y| > R1 on it, so its preimage is inside the disc of radius ρ(R1), and r ≤ ρ(R1)² = 0.52·h².
 
 ## total
 
-    Σ_c (P_c − Q_c)²/Q_c ≤ (2/π)·1.01·(7000·7.3·10^6 + 3.2·10^6 + 81π)·σ²·h² + 5.2·10^6·σ²·h² < 3.3·10^10·σ²·h² < 2^35·σ²·h².
+    S − 1 ≤ (489·1.83·10^7 + 1.2·10^6 + 399 + 1.94·10^4 + 1)·σ²·h² = 8.92·10^9·σ²·h² = 2^33.05·σ²·h² < 2^35·σ²·h².
 
-at σ² = 2^41 this is 2^-178 a pair and at σ² = 2^12 it is 2^-207. a signature draws 1152 pairs at σ² = 2^41, each from its own 32 bytes of the stream and so independent, and a rejected attempt draws a new pair with the same law, so over 2^20 signatures the χ² distance of everything the signer samples from the ideal is at most 2^-147.8 and the statistical distance at most half its square root, 2^-74.9.
+at σ² = 2^41 the bound 2^35·σ²·h² is 2^-178 a pair and at σ² = 2^12 it is 2^-207. a signature draws 1152 pairs at σ² = 2^41, each from its own 32 bytes of the stream and so independent, and a rejected attempt draws a new pair with the same law, so over 2^20 signatures the χ² distance of everything the signer samples from the ideal is at most 2^-147.8 and the statistical distance at most half its square root, 2^-74.9. `signer_distance` in `Chi.lean` checks this last step with 2^-74.
 
-`polar_dist.py` measures 2^4·σ²·h² at b from 12 to 15, against 2^35 here. the gap is that (1) charges every boundary square a full h² with one sign.
+`polar_dist.py` measures 2^4·σ²·h² at b from 12 to 15, against 2^33 here. the gap is that (1) and (2) charge every square on a frontier a full h² with one sign, and that the sum over cells bounds b_c/a_c by its value at k = 1.
 
-with inputs of 64 bits, h = 2^-63, R_h = 13.22σ' and δ = 2^-128 + 2^-149 is far below h, so 4 squares stand in place of 16 and the constant is 2^30. that is 2^-55 a pair at σ² = 2^41 and only 2^-13.4 in statistical distance over 2^20 signatures, which is why `ctgauss/` here is the 128-bit branch.
+with inputs of 64 bits, h = 2^-63, R_h = 13.22σ' and R1 = 13.3σ', `sampler_consts.py 64` gives 2^31.25 and so at most 2^32·σ²·h². that is 2^-53 a pair at σ² = 2^41 and only 2^-12.4 in statistical distance over 2^20 signatures, which is why `ctgauss/` here is the 128-bit branch.
+
+## what is in lean
+
+(1), (2), (4), ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. not yet: (3), (5), the count for one cell, the sums over cells, the cell 0, the circle and r.
