@@ -16,11 +16,11 @@ a_c and b_c are the least and greatest |y| on cell⁺. a cell c ≠ 0 is near if
 
 (2) for a measurable E the number m of grid points in E has |m·h² − area(E)| ≤ h²·b, with b the number of squares that hold a point of E and a point outside (`count_area`), and each of those holds a point of the frontier of E (`mixed_frontier`, a square being convex).
 
-(3) y is continuous away from 0, so the frontier of y⁻¹(S) lies in y⁻¹ of the frontier of S and the point 0. by ψ(y(x)) = x the first is the image under ψ of the frontier of S.
+(3) y is continuous away from 0, so the frontier of y⁻¹(S) lies in y⁻¹ of the frontier of S and the point 0. by ψ(y(x)) = x the first is the image under ψ of the frontier of S (`frontier_pre` in `Area.lean`, for S with 0 not on its frontier, y being 0 outside the disc).
 
 (4) between two points with a ≤ |y| ≤ b each coordinate of ψ moves by at most Λ(a, b) = φ(a²)·(1 + b²/(2σ'²) + b²/a²) times their distance (`psi_lip` in `Polar.lean`), from |φ'| ≤ φ(a²)·(1/(4σ'²) + 1/(2a²)) and ||y|² − |y'|²| ≤ 2b·|y − y'|.
 
-(5) the area of y⁻¹(S) is the integral over S of ρ²/(2σ'²), by the change of variables ψ whose jacobian has determinant −ρ²/(2σ'²).
+(5) the area of y⁻¹(S) is the integral over S of ρ²/(2σ'²), by the change of variables ψ whose jacobian has determinant −ρ²/(2σ'²) (`area_pre`, and `area_bounds` for the two bounds used below).
 
 ## one cell
 
@@ -64,4 +64,4 @@ with inputs of 64 bits, h = 2^-63, R_h = 13.22σ' and R1 = 13.3σ', `sampler_con
 
 ## what is in lean
 
-(1), (2), (4), ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. not yet: (3), (5), the count for one cell, the sums over cells, the cell 0, the circle and r.
+the five facts, ψ(y(x)) = x, the inequality for one term and the step from one pair to the signer. not yet: the count for one cell, the sums over cells, the cell 0, the circle and r.
