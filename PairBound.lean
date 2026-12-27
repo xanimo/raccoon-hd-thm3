@@ -1,9 +1,9 @@
 /-
 The bound for one pair of `sampler-distance.md`, for the sampler's own counts.
 
-`pair_bound`: for h = 2^-127, 4095 ≤ w ≤ 2^96 and 0 < δ ≤ h there is a box T with Σ_T P = 1,
-Q > 0 on T, Σ_T Q ≤ 1 and Σ_T P²/Q ≤ 1 + 2^35·w·h². `signer_grid` puts it into
-`signer_distance` for w ≤ 2^41.
+`pair_bound`: for h = 2^-127, 4095 ≤ w ≤ 2^96 and 0 < δ ≤ h there is a box T that holds every
+output, with Σ_T P = 1, Q > 0 on T, Σ_T Q ≤ 1 and Σ_T P²/Q ≤ 1 + 2^35·w·h². `signer_grid`
+puts it into `signer_distance` for w ≤ 2^41.
 -/
 import Join
 import Num
@@ -140,6 +140,7 @@ theorem pair_bound_gen {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ
     (hhi : ∀ k ∈ box N, 0 < nsq (pt h k) → nsq (pt h k) < 1 →
       ymap w (pt h k) ∈ cellP δ (out k)) :
     ∃ M : ℕ,
+      (∀ k ∈ box N, 0 < nsq (pt h k) → nsq (pt h k) < 1 → out k ∈ boxI M) ∧
       (∑ c ∈ boxI M, (ncnt h N out c : ℝ) / nDisc h N = 1) ∧
       (∀ c ∈ boxI M, 0 < (volume (pre w (cell c))).toReal / Real.pi) ∧
       ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 1 ∧
@@ -190,7 +191,8 @@ theorem pair_bound_gen {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ
       exact lt_irrefl _ hp
     exact_mod_cast this
   obtain ⟨f1, f2, f3⟩ := pair_facts (out := out) hh hw0 hδ0 hδ3 hN hM1 hMM hhi hnD
-  refine ⟨f1, f2, f3, ?_⟩
+  refine ⟨fun k hk h0 h1 => out_in_box hh hw0 hδ0 hδ3 hN hM1 hMM h0 h1 (hhi k hk h0 h1),
+    f1, f2, f3, ?_⟩
   -- the tail
   have hρ2 : Real.exp (-((M : ℝ) + 1 / 2) ^ 2 / (2 * w)) ≤ h ^ 2 := by
     refine le_trans (Real.exp_le_exp.mpr ?_) ht
@@ -257,6 +259,7 @@ theorem pair_bound {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ} (h
     (hhi : ∀ k ∈ box N, 0 < nsq (pt h k) → nsq (pt h k) < 1 →
       ymap w (pt h k) ∈ cellP δ (out k)) :
     ∃ M : ℕ,
+      (∀ k ∈ box N, 0 < nsq (pt h k) → nsq (pt h k) < 1 → out k ∈ boxI M) ∧
       (∑ c ∈ boxI M, (ncnt h N out c : ℝ) / nDisc h N = 1) ∧
       (∀ c ∈ boxI M, 0 < (volume (pre w (cell c))).toReal / Real.pi) ∧
       ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 1 ∧
@@ -293,7 +296,7 @@ theorem signer_grid {ι : Type} [Fintype ι] [DecidableEq ι] {h w δ : ℝ} {N 
           + (1 / 2 : ℝ) ^ 74 := by
   have hw96 : w ≤ 2 ^ 96 := hw41.trans (by norm_num)
   have hNr : (N : ℝ) = 2 ^ 127 := by rw [hNe]; norm_num
-  obtain ⟨M, f1, f2, f3, f4⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
+  obtain ⟨M, -, f1, f2, f3, f4⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
   have hx : ∑ c ∈ boxI M, ((ncnt h N out c : ℝ) / nDisc h N) ^ 2
       / ((volume (pre w (cell c))).toReal / Real.pi) ≤ 1 + (1 / 2 : ℝ) ^ 178 := by
     refine f4.trans (add_le_add le_rfl ?_)
