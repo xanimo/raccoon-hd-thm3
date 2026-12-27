@@ -13,6 +13,7 @@ import KdfWalk
 import KdfHard
 import KdfDraw
 import MuRnd
+import Seed
 
 open Finset Classical
 
@@ -413,9 +414,246 @@ theorem hd_all_mu (g : S → Rho) (ch : Ch → (ZMod q)[X])
       qh m mk x0 hkP hk (rhoMu Pw H σ2 ^ Fintype.card Jb) (pow_nonneg (rhoMu_nonneg Pw H hσ0) _) aH
       hgood hpk0 hm hmk hmu hfit hq hs qH hqH xs hx hpt e0 ht w0 hinj
 
+open Polynomial in
+/-- `hd_all_mu` when a seed is the sampler's inputs for the tweak: the seed gives the draws
+of Ta ⊕ Tb with at most cS seeds on one, the pairs of Ta give the first part of the tweak
+and each pair of Tb gives two coefficients of the second. m is `mSeed` and mk bounds the
+seeds with one value of a part cc of the seed that the node key gives. -/
+theorem hd_all_seed (g : S → Rho)
+    (ch : Ch →
+    (ZMod q)[X])
+    (hch : ∀ c, ∃ u : Fin τ →
+    (ZMod q)[X],
+    (∀ i, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) ∧ ch c = ∑ i, u i)
+    (A : MV q
+    (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q
+    (Fin k × Fin N))
+    (B bs be : ℝ)
+    (hPt : 0 < Pt)
+    (hmidt : 2 * midt = Pt)
+    (hqt : 2 * Pt ≤ q)
+    (hPw : 0 < Pw)
+    (hmidw : 2 * midw = Pw)
+    (hqw : 2 * Pw ≤ q)
+    (enc : Msg → Rho → Msg)
+    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (ρ0 : Rho)
+    (t :
+    (ιh → Ch') → MV q
+    (Fin k × Fin N))
+    (sk :
+    (ιh → Ch') → MV q
+    (Fin ℓ × Fin N))
+    (sP : Rho → MV q
+    (Fin ℓ × Fin N))
+    (eP : Rho → MV q
+    (Fin k × Fin N))
+    (step : Rho → Rho → Rho)
+    (lvl : Rho → ℕ)
+    (D : ℕ)
+    (un : Rho → Rho → Rho)
+    (hun : ∀ a b, un a
+    (step a b) = b)
+    (hD : lvl ρ0 < D)
+    (nk : MV q
+    (Fin k × Fin N) → Rho → Kx)
+    (hbs : 0 ≤ bs)
+    (hbe : 0 ≤ be)
+    (hsP : ∀ a b, sP
+    (step a b) = sP a + sP b)
+    (heP : ∀ a b, eP
+    (step a b) = eP a + eP b)
+    (hs0 : sP ρ0 = 0)
+    (he0 : eP ρ0 = 0)
+    (hlvl : ∀ a b, lvl
+    (step a b) = lvl a + 1)
+    {hG σ2 δ : ℝ}
+    {NG : ℕ}
+    {out : ℤ × ℤ → ℤ × ℤ}
+    (hh : 0 < hG)
+    (hNe : NG = 2 ^ 127)
+    (hNG :
+    (NG : ℝ) * hG = 1)
+    (hσ : 4095 ≤ σ2)
+    (hσ41 : σ2 ≤ 2 ^ 41)
+    (hδ0 : 0 < δ)
+    (hδ : δ ≤ hG)
+    (hlo : ∀ c, ∀ z ∈ box NG, 0 < nsq
+    (pt hG z) → nsq
+    (pt hG z) < 1 → ymap σ2
+    (pt hG z) ∈ cellM δ c → out z = c)
+    (hhi : ∀ z ∈ box NG, 0 < nsq
+    (pt hG z) → nsq
+    (pt hG z) < 1 → ymap σ2
+    (pt hG z) ∈ cellP δ
+    (out z))
+    (γ' :
+    (Fin P → ℤ × ℤ) → MV q
+    (Fin ℓ × Fin N) × MV q
+    (Fin k × Fin N))
+    (c0 : Fin P → Pts hG NG)
+    {R : ℕ}
+    (c0L : Fin P → Fin R → Box NG)
+    (hc0 : ∀ j, firstAcc
+    (decG hG NG)
+    (c0L j) = some
+    (c0 j))
+    (d : ℤ × ℤ)
+    (n ns qh mk : ℕ)
+    (x0 : S)
+    (hkP : P ≤ 1152 * 2 ^ 20)
+    (hk : ns * P ≤ 1152 * 2 ^ 20)
+    (aH : MV q
+    (Fin k × Fin N) → AdvH Qh Ch'
+    (MV q
+    (Fin k × Fin N) × Msg × MV
+    (q / Pw)
+    (Fin k × Fin N)) Ch Kx ι Rho
+    ((ZMod q)[X] × MV q
+    (Fin ℓ × Fin N) × MV
+    (q / Pw)
+    (Fin k × Fin N)) Msg)
+    (hgood : ∀ y, ‖sP
+    (g y)‖ ≤ bs ∧ ‖eP
+    (g y)‖ ≤ be)
+    (hpk0 : ∀ ω, pkU A sP eP
+    (t ω) ρ0 = t ω)
+    (hfit : ∀ Gh key,
+    (rsv Gh
+    (aH key)).paths n)
+    (hq : ∀ Gh key,
+    (rsv Gh
+    (aH key)).asks qh)
+    (hs : ∀ Gh key,
+    (rsv Gh
+    (aH key)).signs ns)
+    (qH : ℕ)
+    (hqH : ∀ key,
+    (aH key).hards qH)
+    (xs : K → ιh → Qh)
+    (hx : ∀ κ, Function.Injective
+    (xs κ))
+    (hpt : ∀ κ κ' i j, xs κ i = xs κ' j → κ = κ')
+    (e0 :
+    (ιh → Ch') → MV q
+    (Fin k × Fin N))
+    (ht : ∀ ω, t ω = A
+    (sk ω) + e0 ω)
+    (w0 : MV
+    (q / Pw)
+    (Fin k × Fin N))
+    (hinj : Function.Injective ch)
+    {Ja Jb : Type} [Fintype Ja] [Fintype Jb] [DecidableEq Ja] [DecidableEq Jb]
+    (e : Ja ⊕ Jb ≃ Fin P)
+    (Rm :
+    (Ja → ℤ × ℤ) → MV q
+    (Fin ℓ × Fin N))
+    (Em :
+    (Jb → ℤ × ℤ) → MV q
+    (Fin k × Fin N))
+    (i1 i2 : Jb → Fin k × Fin N)
+    (hE1 : ∀ b j, Em b
+    (i1 j) =
+    ((b j).1 : ZMod q))
+    (hE2 : ∀ b j, Em b
+    (i2 j) =
+    ((b j).2 : ZMod q))
+    (hγ : ∀ g, γ' g =
+    (Rm fun i => g
+    (e
+    (Sum.inl i)), Em fun j => g
+    (e
+    (Sum.inr j))))
+    (H : ℕ)
+    (hH : 2 * H + 1 ≤ q)
+    {σt2 : ℝ} {outT : ℤ × ℤ → ℤ × ℤ} (hσt : 4095 ≤ σt2) (hσt41 : σt2 ≤ 2 ^ 41)
+    (hloT : ∀ c, ∀ z ∈ box NG, 0 < nsq (pt hG z) → nsq (pt hG z) < 1 →
+      ymap σt2 (pt hG z) ∈ cellM δ c → outT z = c)
+    (hhiT : ∀ z ∈ box NG, 0 < nsq (pt hG z) → nsq (pt hG z) < 1 →
+      ymap σt2 (pt hG z) ∈ cellP δ (outT z))
+    {Ta Tb Cc : Type} [Fintype Ta] [Fintype Tb]
+    (emb : S → (Ta ⊕ Tb → Pts hG NG)) (cS : ℕ)
+    (hemb : ∀ f, (Finset.univ.filter fun y => emb y = f).card ≤ cS)
+    (Rt : (Ta → ℤ × ℤ) → MV q (Fin ℓ × Fin N)) (Et : (Tb → ℤ × ℤ) → MV q (Fin k × Fin N))
+    (j1 j2 : Tb → Fin k × Fin N)
+    (hEt1 : ∀ b j, Et b (j1 j) = ((b j).1 : ZMod q))
+    (hEt2 : ∀ b j, Et b (j2 j) = ((b j).2 : ZMod q))
+    (hgs : ∀ y, sP (g y) = Rt fun i => outT (emb y (Sum.inl i)).1)
+    (hge : ∀ y, eP (g y) = Et fun j => outT (emb y (Sum.inr j)).1)
+    (cc : S → Cc) (fk : Kx → Cc) (hfk : ∀ key par y, fk (nk key (step par (g y))) = cc y)
+    (hcc : ∀ c, (Finset.univ.filter fun y => cc y = c).card ≤ mk) :
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
+        Msg × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
+        → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
+        Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉
+        o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pairSemi (Pw
+        : ℝ) (Nat.cast_nonneg _)) B (pkU A sP eP (t ys) o.1.2.1) o.1.1 o.1.2.2) (runC (sysS g ch A
+        (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0 (pkU A sP eP (t
+        ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d (c j)) (str c0L ns
+        cn i)) n sd) G (nk (t ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0 []) ∨ ¬ ∃ V',
+        InvC (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0
+        (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d (c
+        j)) (str c0L ns cn i)) n sd) (nk (t ys)) lvl D ρ0 (tabC (sysS g ch A (C (Pt : ZMod q)) (rtV
+        q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0 (pkU A sP eP (t ys)) sP step (okD lvl D
+        ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d (c j)) (str c0L ns cn i)) n sd) G (nk (t
+        ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0) (runC (sysS g ch A (C (Pt : ZMod
+        q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0 (pkU A sP eP (t ys)) sP step
+        (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d (c j)) (str c0L ns cn i)) n sd)
+        G (nk (t ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0 []).2.1 V') xs ≤ ((qh + ns
+        + 1 : ℕ) : ℝ) / Fintype.card Ch + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ) * (mixQ (boxI M) (Qid
+        σ2) (fun (x : ((MV q (Fin k × Fin N) × ((ιh → Ch') × (Fin n → S))) × (Fin (qh + ns + 1) →
+        Ch)) × Ch) (v : Fin ns × Fin P → ℤ × ℤ) => msisSol A (pairSemi (q' := q) (1 : ℝ)
+        zero_le_one) ((B + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q
+        % Pw : ℕ)) * Real.sqrt (k * N)) + (B + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt :
+        ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))) x.1.1.1 (extU2 ch A (C (Pt : ZMod q))
+        (rtV q Pt midt) (rndV q Pw midw) (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one) (B + τ
+        * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) *
+        Real.sqrt (k * N)) enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ' (fun j
+        => out (c0 j).1) n ns w0 (fun key => flatC un (nk key) lvl D ρ0 (rsv Gh0 (aH key)) (fun _
+        => none) []) (qh + ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2))) + (1
+        / 2 : ℝ) ^ 74)) + (mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q
+        / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((ιh → Ch') × (Fin n → S))) × (Fin ns → Ch)) (v :
+        Fin ns × Fin P → ℤ × ℤ) => gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
+        (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one) (B + τ * (D * bs) + τ * (D * be) + (τ *
+        (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N)) enc ρ0 g step (okD
+        lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ' (fun j => out (c0 j).1) n ns w0 (fun key =>
+        flatC un (nk key) lvl D ρ0 (rsv Gh0 (aH key)) (fun _ => none) []) (t x.1.2.1) ((x.1.1,
+        (x.1.2, fun s j => v (s, j))), x.2)) - mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k ×
+        Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((ιh
+        → Ch') × (Fin n → S)))) × (Fin ns → Ch)) (v : Fin ns × Fin P → ℤ × ℤ) => gameEvS ch A (C
+        (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw) (pairSemi (q' := q) (1 : ℝ)
+        zero_le_one) (B + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q
+        % Pw : ℕ)) * Real.sqrt (k * N)) enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ =>
+        eP) γ' (fun j => out (c0 j).1) n ns w0 (fun key => flatC un (nk key) lvl D ρ0 (rsv Gh0 (aH
+        key)) (fun _ => none) []) x.1.2.1 ((x.1.1, (x.1.2.2, fun s j => v (s, j))), x.2)) + 2 * (1
+        / 2 : ℝ) ^ 74) + ((ns * ns + (qh + 1) * ns : ℕ) : ℝ) * ((rhoMu Pw H σ2 ^ Fintype.card Jb) +
+        (1 / 2 : ℝ) ^ 74) + ((qh * ns : ℕ) : ℝ) * ((rhoMu Pw H σ2 ^ Fintype.card Jb) + (1 / 2 : ℝ)
+        ^ 74) + ((((qh + n + 1) * (mSeed cS (Fintype.card (Pts hG NG)) (Fintype.card Ta +
+        Fintype.card Tb) (Fintype.card Tb) (Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey H σt2))) *
+        n : ℕ) : ℝ) + 2 * (((qh + n + 1) * (mSeed cS (Fintype.card (Pts hG NG)) (Fintype.card Ta +
+        Fintype.card Tb) (Fintype.card Tb) (Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey H σt2))) *
+        n : ℕ) : ℝ)) / Fintype.card S + ((ns * P : ℕ) : ℝ) * (1 / 4 : ℝ) ^ R + (qH : ℝ) /
+        Fintype.card K + (((n + n + 1) * mk * n : ℕ) : ℝ) / Fintype.card S := by
+  have hσt0 : 0 < σt2 := by linarith
+  obtain ⟨hne, MT, hT, hQ, _, hxx⟩ := grid_facts hh hNe hNG hσt hσt41 hδ0 hδ hloT hhiT
+  have hm : ∀ ω par v, (Finset.univ.filter fun y : S =>
+      pkU A sP eP (t ω) (step par (g y)) = v).card ≤ mSeed cS (Fintype.card (Pts hG NG))
+          (Fintype.card Ta + Fintype.card Tb) (Fintype.card Tb) (Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178)
+          * rhoKey H σt2)) :=
+    fun ω par v => hm_seed A sP eP g step hsP heP (fun ω : Pts hG NG => outT ω.1) MT _
+      (Real.sqrt_nonneg _) hT (res_law _ hσt0 H MT hH hT hQ hxx) emb cS hemb Rt Et j1 j2 hEt1
+      hEt2 hgs hge (t ω) par v
+  exact hd_all_mu g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk sP eP step lvl D
+      un hun hD nk hbs hbe hsP heP hs0 he0 hlvl hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi γ' c0 c0L hc0 d n
+      ns qh (mSeed cS (Fintype.card (Pts hG NG)) (Fintype.card Ta + Fintype.card Tb) (Fintype.card
+      Tb) (Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey H σt2))) mk x0 hkP hk aH hgood hpk0 hm (fun
+      ω par v => hmk_cc nk g step cc fk hfk mk hcc (t ω) par v) hfit hq hs qH hqH xs hx hpt e0 ht
+      w0 hinj e Rm Em i1 i2 hE1 hE2 hγ H hH
+
 end final
 
 end
 
 #print axioms hd_all
 #print axioms hd_all_mu
+#print axioms hd_all_seed
