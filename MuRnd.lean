@@ -140,30 +140,35 @@ theorem layE_snd {q : ℕ} {J ι : Type} (f : ι ≃ J × Bool) (b : J → ℤ �
     layE (q := q) f b (f.symm (j, true)) = ((b j).2 : ZMod q) := by
   simp [layE]
 
-/-- `rhoMu` at 19 bits dropped and σ'² = 2^41, with H = 2^27. -/
-theorem rhoMu_tpow2 : rhoMu (2 ^ 19) (2 ^ 27) (2 ^ 41) ≤ 1 / 12 := by
+/-- `rhoMu` at 19 bits dropped with H = 2^27, for 2^41 − 1 ≤ w ≤ 2^41: the sampler's w is
+σ'² − 1/12. -/
+theorem rhoMu_tpow2 {w : ℝ} (hlo : 2 ^ 41 - 1 ≤ w) (hhi : w ≤ 2 ^ 41) :
+    rhoMu (2 ^ 19) (2 ^ 27) w ≤ 1 / 12 := by
   unfold rhoMu
+  have hw : (0 : ℝ) < w := by linarith [show (1 : ℝ) < 2 ^ 41 by norm_num]
   have hpi := Real.pi_gt_three
-  have he : Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 41)) ≤ 1 / 4097 := by
-    have e1 : -((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 41) = -4096 := by norm_num
-    rw [e1, Real.exp_neg, one_div]
+  have he : Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w)) ≤ 1 / 4097 := by
+    have e1 : -((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w) ≤ -4096 := by
+      rw [div_le_iff₀ (by positivity)]
+      push_cast
+      nlinarith
+    refine (Real.exp_le_exp.mpr e1).trans ?_
+    rw [Real.exp_neg, one_div]
     apply inv_anti₀ (by norm_num)
     have := Real.add_one_le_exp (4096 : ℝ)
     linarith
-  have h1 : ((2 * 2 ^ 19 : ℕ) : ℝ) * ((2 * 2 ^ 19 : ℕ) : ℝ) / (2 * Real.pi * 2 ^ 41)
-      = 1 / (4 * Real.pi) := by
+  have h1 : ((2 * 2 ^ 19 : ℕ) : ℝ) * ((2 * 2 ^ 19 : ℕ) : ℝ) / (2 * Real.pi * w)
+      ≤ 2 ^ 40 / (2 * 3.14 * (2 ^ 41 - 1)) := by
     push_cast
-    field_simp
-    norm_num
-  rw [h1]
-  have h2 : 4 * Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 41)) / Real.pi
+    rw [show (1048576 : ℝ) * 1048576 = 2 ^ 40 by norm_num]
+    apply div_le_div_of_nonneg_left (by positivity) (by norm_num)
+    have := Real.pi_gt_d2
+    nlinarith
+  have h2 : 4 * Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w)) / Real.pi
       ≤ 4 * (1 / 4097) / 3 := by
     apply div_le_div₀ (by norm_num) (by linarith) (by norm_num) hpi.le
-  have h3 : 1 / (4 * Real.pi) ≤ 1 / (4 * 3.14) := by
-    apply one_div_le_one_div_of_le (by norm_num)
-    linarith [Real.pi_gt_d2]
-  norm_num at h2 h3 ⊢
-  linarith
+  refine (add_le_add h1 h2).trans ?_
+  norm_num
 
 end
 

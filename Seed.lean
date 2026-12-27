@@ -239,32 +239,38 @@ theorem hmk_cc {S Rho Kx Cc X : Type} [Fintype S] (nk : X → Rho → Kx) (g : S
   simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
   rw [← hf key par y, hy]
 
-/-- One pair of the tweak at σt² = 2^12, with H = 2^27. -/
-theorem rhoKey_tpow2 :
-    Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey (2 ^ 27) (2 ^ 12)) ≤ 1 / 128 := by
+/-- One pair of the tweak with H = 2^27, for 2^12 − 1 ≤ w ≤ 2^12: the sampler's w is
+σt² − 1/12. -/
+theorem rhoKey_tpow2 {w : ℝ} (hlo : 2 ^ 12 - 1 ≤ w) (hhi : w ≤ 2 ^ 12) :
+    Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey (2 ^ 27) w) ≤ 1 / 128 := by
   rw [Real.sqrt_le_iff]
   refine ⟨by norm_num, ?_⟩
+  have hw : (0 : ℝ) < w := by linarith [show (1 : ℝ) < 2 ^ 12 by norm_num]
   have hpi := Real.pi_gt_three
-  have he : Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 12)) ≤ 1 / 2 ^ 41 := by
-    have e1 : -((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 12) = -2 ^ 41 := by norm_num
-    rw [e1, Real.exp_neg, one_div]
+  have he : Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w)) ≤ 1 / 2 ^ 41 := by
+    have e1 : -((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w) ≤ -2 ^ 41 := by
+      rw [div_le_iff₀ (by positivity)]
+      push_cast
+      nlinarith
+    refine (Real.exp_le_exp.mpr e1).trans ?_
+    rw [Real.exp_neg, one_div]
     apply inv_anti₀ (by norm_num)
     have := Real.add_one_le_exp ((2 : ℝ) ^ 41)
     linarith
-  have h1 : ((1 : ℕ) : ℝ) * ((1 : ℕ) : ℝ) / (2 * Real.pi * 2 ^ 12) ≤ 1 / (2 * 3 * 2 ^ 12) := by
+  have h1 : ((1 : ℕ) : ℝ) * ((1 : ℕ) : ℝ) / (2 * Real.pi * w) ≤ 1 / (2 * 3 * (2 ^ 12 - 1)) := by
     rw [Nat.cast_one, one_mul]
     apply one_div_le_one_div_of_le (by norm_num)
     nlinarith
-  have h2 : 4 * Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * 2 ^ 12)) / Real.pi
+  have h2 : 4 * Real.exp (-((2 ^ 27 : ℕ) : ℝ) ^ 2 / (2 * w)) / Real.pi
       ≤ 4 * (1 / 2 ^ 41) / 3 := by
     apply div_le_div₀ (by norm_num) (by linarith) (by norm_num) hpi.le
-  have h3 : rhoKey (2 ^ 27) (2 ^ 12) ≤ 1 / 20000 := by
+  have h3 : rhoKey (2 ^ 27) w ≤ 1 / 20000 := by
     unfold rhoKey
     refine (add_le_add h1 h2).trans ?_
     norm_num
   have h4 : (1 / 2 : ℝ) ^ 178 ≤ 1 / 100 := by norm_num
-  have h5 := rhoKey_nonneg (2 ^ 27) (w := (2 : ℝ) ^ 12) (by norm_num)
-  calc (1 + (1 / 2 : ℝ) ^ 178) * rhoKey (2 ^ 27) (2 ^ 12)
+  have h5 := rhoKey_nonneg (2 ^ 27) hw
+  calc (1 + (1 / 2 : ℝ) ^ 178) * rhoKey (2 ^ 27) w
       ≤ (1 + 1 / 100) * (1 / 20000) := mul_le_mul (by linarith) h3 h5 (by norm_num)
     _ ≤ (1 / 128) ^ 2 := by norm_num
 
