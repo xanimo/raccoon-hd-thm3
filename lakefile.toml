@@ -1,5 +1,5 @@
 name = "thm3"
-defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd", "Kdf", "Hard", "Cost", "Chi", "Grid", "Polar", "Area", "Cell", "Samp", "Disc", "Lat", "Rest", "Radii", "Term", "Gap", "Term2", "Sums", "Zero", "HitSum", "Cellt", "Sumt", "Pair", "Num", "Outs"]
+defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd", "Kdf", "Hard", "Cost", "Chi", "Grid", "Polar", "Area", "Cell", "Samp", "Disc", "Lat", "Rest", "Radii", "Term", "Gap", "Term2", "Sums", "Zero", "HitSum", "Cellt", "Sumt", "Pair", "Num", "Outs", "Join"]
 allowNonModules = true
 
 [[require]]
@@ -201,3 +201,6 @@ name = "Num"
 
 [[lean_lib]]
 name = "Outs"
+
+[[lean_lib]]
+name = "Join"
