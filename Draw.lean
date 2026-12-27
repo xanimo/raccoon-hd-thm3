@@ -85,7 +85,76 @@ theorem draw_event [Nonempty Ω₀] (f : Ω₀ → α) (T : Finset α) (hT : ∀
   rw [hsame, prod_law f E', abs_le]
   constructor <;> linarith
 
+open Classical in
+/-- `draw_event` for a property R of the outputs. -/
+theorem draw_prop [Nonempty Ω₀] (f : Ω₀ → α) (T : Finset α) (hT : ∀ ω, f ω ∈ T)
+    (Q : α → ℝ) (hQ : ∀ c ∈ T, 0 < Q c) (hQ1 : ∑ c ∈ T, Q c ≤ 1)
+    (hx : ∑ c ∈ T, law f c ^ 2 / Q c ≤ 1 + (1 / 2 : ℝ) ^ 178)
+    (hk : Fintype.card ι ≤ 1152 * 2 ^ 20) (R : (ι → α) → Prop) :
+    |((univ.filter fun ω : ι → Ω₀ => R fun i => f (ω i)).card : ℝ) / Fintype.card (ι → Ω₀)
+        - ∑ g ∈ (Fintype.piFinset fun _ : ι => T).filter R, ∏ i, Q (g i)|
+      ≤ (1 / 2 : ℝ) ^ 74 := by
+  have h := draw_event f T hT Q hQ hQ1 hx hk ((Fintype.piFinset fun _ : ι => T).filter R)
+  have e1 : (univ.filter fun ω : ι → Ω₀ =>
+        (fun i => f (ω i)) ∈ (Fintype.piFinset fun _ : ι => T).filter R)
+      = univ.filter fun ω : ι → Ω₀ => R fun i => f (ω i) := by
+    ext ω
+    simp only [mem_filter, mem_univ, true_and, Fintype.mem_piFinset]
+    exact ⟨fun h => h.2, fun h => ⟨fun i => hT (ω i), h⟩⟩
+  have e2 : ((Fintype.piFinset fun _ : ι => T).filter R).filter
+        (fun g => g ∈ Fintype.piFinset fun _ : ι => T)
+      = (Fintype.piFinset fun _ : ι => T).filter R := by
+    ext g
+    simp only [mem_filter]
+    exact ⟨fun h => h.1, fun h => ⟨h, h.1⟩⟩
+  rwa [e1, e2] at h
+
+open Classical in
+/-- `draw_prop` with other uniform randomness x: the chance over (x, ω) is within 2^-74 of the
+average over x of the ideal chance. -/
+theorem draw_mix {X : Type} [Fintype X] [Nonempty X] [Nonempty Ω₀] (f : Ω₀ → α)
+    (T : Finset α) (hT : ∀ ω, f ω ∈ T)
+    (Q : α → ℝ) (hQ : ∀ c ∈ T, 0 < Q c) (hQ1 : ∑ c ∈ T, Q c ≤ 1)
+    (hx : ∑ c ∈ T, law f c ^ 2 / Q c ≤ 1 + (1 / 2 : ℝ) ^ 178)
+    (hk : Fintype.card ι ≤ 1152 * 2 ^ 20) (R : X → (ι → α) → Prop) :
+    |((univ.filter fun p : X × (ι → Ω₀) => R p.1 fun i => f (p.2 i)).card : ℝ)
+          / (Fintype.card X * Fintype.card (ι → Ω₀))
+        - (∑ x : X, ∑ g ∈ (Fintype.piFinset fun _ : ι => T).filter (R x), ∏ i, Q (g i))
+          / Fintype.card X|
+      ≤ (1 / 2 : ℝ) ^ 74 := by
+  have hX : (0 : ℝ) < Fintype.card X := by exact_mod_cast Fintype.card_pos
+  have hfib : ((univ.filter fun p : X × (ι → Ω₀) => R p.1 fun i => f (p.2 i)).card : ℝ)
+      = ∑ x : X, ((univ.filter fun ω : ι → Ω₀ => R x fun i => f (ω i)).card : ℝ) := by
+    rw [← Nat.cast_sum]
+    congr 1
+    rw [card_eq_sum_card_fiberwise (f := Prod.fst) (t := univ) fun _ _ => mem_univ _]
+    refine sum_congr rfl fun x _ => ?_
+    rw [← card_image_of_injective (univ.filter fun ω : ι → Ω₀ => R x fun i => f (ω i))
+      (Prod.mk_right_injective x)]
+    congr 1
+    ext p
+    simp only [mem_filter, mem_univ, true_and, mem_image]
+    constructor
+    · rintro ⟨hR, rfl⟩
+      exact ⟨p.2, hR, rfl⟩
+    · rintro ⟨ω, hR, rfl⟩
+      exact ⟨hR, rfl⟩
+  have e : ((univ.filter fun p : X × (ι → Ω₀) => R p.1 fun i => f (p.2 i)).card : ℝ)
+        / (Fintype.card X * Fintype.card (ι → Ω₀))
+      - (∑ x : X, ∑ g ∈ (Fintype.piFinset fun _ : ι => T).filter (R x), ∏ i, Q (g i))
+        / Fintype.card X
+      = (∑ x : X, (((univ.filter fun ω : ι → Ω₀ => R x fun i => f (ω i)).card : ℝ)
+            / Fintype.card (ι → Ω₀)
+          - ∑ g ∈ (Fintype.piFinset fun _ : ι => T).filter (R x), ∏ i, Q (g i)))
+        / Fintype.card X := by
+    rw [hfib, sum_sub_distrib, ← sum_div, sub_div, div_div, mul_comm]
+  rw [e, abs_div, abs_of_pos hX, div_le_iff₀ hX]
+  refine (abs_sum_le_sum_abs _ _).trans ?_
+  refine (sum_le_sum fun x _ => draw_prop f T hT Q hQ hQ1 hx hk (R x)).trans ?_
+  rw [sum_const, card_univ, nsmul_eq_mul, mul_comm]
+
 end
 
 #print axioms prod_law
 #print axioms draw_event
+#print axioms draw_mix
