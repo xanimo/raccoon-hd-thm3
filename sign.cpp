@@ -6,6 +6,7 @@
 //   python3 cdt.py > cdt.h && g++ -O2 -o sign sign.cpp
 //   ./sign vec 200 3 1 out.txt full.txt && ./verify out.txt
 //   ./sign hd 60 out.txt side.txt && ./verify out.txt && ./sign pub side.txt
+//   ./sign one "a seed string" [mu as 64 hex digits]
 //
 // What is treated as public: the seed of A, the key t, the rounded commitment w and the
 // challenge of every attempt, whether an attempt passed the norm and size checks, and z and h
@@ -783,6 +784,28 @@ int main(int argc, char** argv)
         }
         fclose(fv);
         fclose(ff);
+        return 0;
+    }
+    if (mode == "one" && (argc == 3 || argc == 4)) {
+        // the key of a seed string, and with a 64-digit mu its signature beneath
+        unsigned char both[48];
+        Shake256 h;
+        h.absorb((const unsigned char*)argv[2], strlen(argv[2]));
+        h.squeeze(both, 48);
+        keygen(base_key, both, both + 16, 32);
+        enc_key(base_key, keyb);
+        hex(stdout, keyb, RG_KEYLEN); putchar('\n');
+        if (argc == 4) {
+            if (strlen(argv[3]) != 64) return 2;
+            for (int i = 0; i < 32; i++) {
+                unsigned v;
+                if (sscanf(argv[3] + 2 * i, "%2x", &v) != 1) return 2;
+                mu[i] = (unsigned char)v;
+            }
+            entropy(rnd, 32);
+            sign(base_key, mu, rnd, sigb, NULL);
+            hex(stdout, sigb, RG_SIGLEN); putchar('\n');
+        }
         return 0;
     }
 #ifdef RG_BS2
