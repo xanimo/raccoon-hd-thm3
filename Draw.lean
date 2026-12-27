@@ -153,8 +153,51 @@ theorem draw_mix {X : Type} [Fintype X] [Nonempty X] [Nonempty Ω₀] (f : Ω₀
   refine (sum_le_sum fun x _ => draw_prop f T hT Q hQ hQ1 hx hk (R x)).trans ?_
   rw [sum_const, card_univ, nsmul_eq_mul, mul_comm]
 
+open Classical in
+/-- The chance of R x g with x uniform and the g i independent with weights Q on T. -/
+def mixQ {X : Type} [Fintype X] (T : Finset α) (Q : α → ℝ) (R : X → (ι → α) → Prop) : ℝ :=
+  (∑ x : X, ∑ g ∈ (Fintype.piFinset fun _ : ι => T).filter (R x), ∏ i, Q (g i))
+    / Fintype.card X
+
+open Classical in
+/-- `draw_mix` on a type Y that is X × (ι → Ω₀) in some order. -/
+theorem draw_via {X Y : Type} [Fintype X] [Nonempty X] [Fintype Y] [Nonempty Ω₀]
+    (e : Y ≃ X × (ι → Ω₀)) (f : Ω₀ → α)
+    (T : Finset α) (hT : ∀ ω, f ω ∈ T)
+    (Q : α → ℝ) (hQ : ∀ c ∈ T, 0 < Q c) (hQ1 : ∑ c ∈ T, Q c ≤ 1)
+    (hx : ∑ c ∈ T, law f c ^ 2 / Q c ≤ 1 + (1 / 2 : ℝ) ^ 178)
+    (hk : Fintype.card ι ≤ 1152 * 2 ^ 20) (R : X → (ι → α) → Prop) :
+    |((univ.filter fun y : Y => R (e y).1 fun i => f ((e y).2 i)).card : ℝ) / Fintype.card Y
+        - mixQ T Q R| ≤ (1 / 2 : ℝ) ^ 74 := by
+  have h := draw_mix f T hT Q hQ hQ1 hx hk R
+  have e1 : (univ.filter fun y : Y => R (e y).1 fun i => f ((e y).2 i)).card
+      = (univ.filter fun p : X × (ι → Ω₀) => R p.1 fun i => f (p.2 i)).card := by
+    rw [← card_map e.toEmbedding]
+    congr 1
+    ext p
+    simp only [mem_map, mem_filter, mem_univ, true_and, Equiv.coe_toEmbedding]
+    constructor
+    · rintro ⟨y, hy, rfl⟩
+      exact hy
+    · intro hp
+      exact ⟨e.symm p, by simpa using hp, by simp⟩
+  have e2 : (Fintype.card Y : ℝ) = Fintype.card X * Fintype.card (ι → Ω₀) := by
+    rw [Fintype.card_congr e, Fintype.card_prod]
+    push_cast
+    rfl
+  rw [e1, e2]
+  exact h
+
+/-- Two chances each within ε of its ideal have their difference within 2ε. -/
+theorem sub_close {a b c d ε : ℝ} (h1 : |a - c| ≤ ε) (h2 : |b - d| ≤ ε) :
+    a - b ≤ c - d + 2 * ε := by
+  have := abs_le.mp h1
+  have := abs_le.mp h2
+  linarith
+
 end
 
+#print axioms draw_via
 #print axioms prod_law
 #print axioms draw_event
 #print axioms draw_mix

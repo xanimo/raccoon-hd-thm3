@@ -86,4 +86,4 @@ with inputs of 64 bits, h = 2^-63 and M = ⌈13.3σ'⌉ + 1, `sampler_consts.py 
 
 ## what is not in lean
 
-the sampler is taken as a function out from grid points to Z² with the two properties in the setting. that the fixed-point code is such a function with δ = 2^-128 + 2^-148 is the error analysis of the code. the pairs are independent by hypothesis, which is the product in the statement of `signer_grid`, and the loop that redraws a rejected attempt is not modelled. `signer_grid` is not joined to `hd_ckd`.
+the sampler is taken as a function out from grid points to Z² with the two properties in the setting. that the fixed-point code is such a function with δ = 2^-128 + 2^-148 is the error analysis of the code. the pairs are independent by hypothesis, which is the product in the statement of `signer_grid`, and the loop that redraws a rejected attempt is not modelled. `hd_ckd_grid` in `CkdGrid.lean` joins the bound to `hd_ckd`, with a coin of the game P uniform grid points.
