@@ -198,7 +198,7 @@ what is not done: sk, e0 and the r_i, e₂_i are functions of a uniform sample, 
 
 `Kdf.lean`: the same game with the derivation hash keyed by a node's chain code and key identifier and asked by the adversary itself. `hd_kdf` is the bound of `hd_ckd` for it, and `walk_count` bounds the runs in which a key the wallet derives is not a handle the game issued by (2n+1)·m·n/|S|. `KdfWalk.lean` puts the two in one inequality: `walk_runs` is `walk_count` counted over the hash, the account and the coins as well as the seeds, and `hd_kdf_walk` bounds the chance that the adversary forges or the run does not end with the invariant by the bound of `hd_kdf` plus (2n+1)·mk·n/|S|.
 
-`Hard.lean`: hardened derivation in the random oracle model. `hard_seed` says a game given the hash at points that hold a seed node's uniform secret is won at most q/|K| more often than the game given independent uniform values there, for q hash queries, so a hardened child is an independent seed node.
+`Hard.lean`: hardened derivation in the random oracle model. `hard_seed` says a game given the hash at points that hold a seed node's uniform secret is won at most q/|K| more often than the game given independent uniform values there, for q hash queries, so a hardened child is an independent seed node. `KdfHard.lean` joins this to `hd_kdf`: `hd_kdf_hard` is the game of `hd_kdf` with the account's material taken from the hardened hash at the points of a uniform secret κ and with an adversary that also asks that hash qH times, and its bound is that of `hd_kdf` against the same adversary with one fixed table answering those queries, plus qH/|K|.
 
 ## the bound
 
