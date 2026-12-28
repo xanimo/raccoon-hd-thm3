@@ -167,7 +167,8 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hpt : ∀ κ κ' i j, xs κ i = xs κ' j → κ = κ')
     (e0 : (ιh → Ch') → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), ((∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        1 - ∑ c ∈ boxI M, Qid σ2 c ≤ (1 / 2 : ℝ) ^ 253) ∧
     hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin
         N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n → S) (ys : ιh → Ch') =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))) ×
@@ -222,7 +223,7 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
         + ((ns * P : ℕ) : ℝ) * (1 / 4 : ℝ) ^ R
         + (qH : ℝ) / Fintype.card K
         + (((n + n + 1) * mk * n : ℕ) : ℝ) / Fintype.card S := by
-  obtain ⟨hne, M, hT, hQ, hQ1, hxx⟩ := grid_facts hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
+  obtain ⟨hne, M, hT, hQ, hQ1, hxx, hrest⟩ := grid_facts hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
   obtain ⟨a0⟩ := id hne
   have hNr : (NG : ℝ) = 2 ^ 127 := by rw [hNe]; norm_num
   have hh6 : hG ≤ 1 / 1000000 := by
@@ -250,7 +251,7 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
           o.1.2.1) (enc o.1.1 none) o.1.2.2) (aH (t ys)) (fun _ => none) [] 0 []))
     (fun Gh G cn sd ys => runT_trF _ _ _ _ _ _ _ Gh _ _ _ _ _) qH
     (fun G cn sd ys => runT_fits _ _ _ _ _ _ _ _ _ (hqH _) _ _ _ _)
-  refine ⟨Gh0, M, hT, ?_⟩
+  refine ⟨Gh0, M, ⟨hT, hrest⟩, ?_⟩
   have hKd := hd_kdf (τ := τ) (Coin := Fin P → Pts hG NG) g ch hch A B bs be hPt hmidt hqt hPw
     hmidw hqw enc henc ρ0 t sk sP eP step lvl D un hun hD nk hbs hbe hsP heP hs0 he0 hlvl
     (γ' ∘ fun (c : Fin P → Pts hG NG) j => (fun ω : Pts hG NG => out ω.1) (c j)) c0 n ns qh m
@@ -350,7 +351,8 @@ theorem hd_all_mu (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hE2 : ∀ b j, Em b (i2 j) = ((b j).2 : ZMod q))
     (hγ : ∀ g, γ' g = (Rm fun i => g (e (Sum.inl i)), Em fun j => g (e (Sum.inr j))))
     (H : ℕ) (hH : 2 * H + 1 ≤ q) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), ((∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        1 - ∑ c ∈ boxI M, Qid σ2 c ≤ (1 / 2 : ℝ) ^ 253) ∧
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
@@ -583,7 +585,8 @@ theorem hd_all_seed (g : S → Rho)
     (hge : ∀ y, eP (g y) = Et fun j => outT (emb y (Sum.inr j)).1)
     (cc : S → Cc) (fk : Kx → Cc) (hfk : ∀ key par y, fk (nk key (step par (g y))) = cc y)
     (hcc : ∀ c, (Finset.univ.filter fun y => cc y = c).card ≤ mk) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), ((∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        1 - ∑ c ∈ boxI M, Qid σ2 c ≤ (1 / 2 : ℝ) ^ 253) ∧
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
@@ -640,7 +643,7 @@ theorem hd_all_seed (g : S → Rho)
         n : ℕ) : ℝ)) / Fintype.card S + ((ns * P : ℕ) : ℝ) * (1 / 4 : ℝ) ^ R + (qH : ℝ) /
         Fintype.card K + (((n + n + 1) * mk * n : ℕ) : ℝ) / Fintype.card S := by
   have hσt0 : 0 < σt2 := by linarith
-  obtain ⟨hne, MT, hT, hQ, _, hxx⟩ := grid_facts hh hNe hNG hσt hσt41 hδ0 hδ hloT hhiT
+  obtain ⟨hne, MT, hT, hQ, _, hxx, -⟩ := grid_facts hh hNe hNG hσt hσt41 hδ0 hδ hloT hhiT
   have hm : ∀ ω par v, (Finset.univ.filter fun y : S =>
       pkU A sP eP (t ω) (step par (g y)) = v).card ≤ mSeed cS (Fintype.card (Pts hG NG))
           (Fintype.card Ta + Fintype.card Tb) (Fintype.card Tb) (Real.sqrt ((1 + (1 / 2 : ℝ) ^ 178)
@@ -833,7 +836,8 @@ theorem hd_all_retry (g : S → Rho)
         + sP ρ) (enc μ none) ((γ' ∘ fun c j => outL hG NG out d (c j)) c).1 ((γ' ∘ fun c j => outL
           hG NG out d
         (c j)) c).2)).card ≤ pc) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), ((∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        1 - ∑ c ∈ boxI M, Qid σ2 c ≤ (1 / 2 : ℝ) ^ 253) ∧
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : (Fin ns → Fin P → Fin R → Box NG) × E) (sd :
         Fin n → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) ×

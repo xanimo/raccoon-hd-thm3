@@ -130,6 +130,23 @@ theorem zero_pieces {h w δ : ℝ} (hh : 0 < h) (hw : 4095 ≤ w) (hδ0 : 0 < δ
         mul_le_mul (mul_le_mul hphi hK hK0 (by norm_num)) hl hl0 (by norm_num)
     _ ≤ h := by nlinarith
 
+/-- The ideal weight outside a box of half-width M with 361·w ≤ (M − 1)². -/
+theorem box_rest {h w : ℝ} {M : ℕ} (hh : 0 < h) (hw0 : 0 < w) (hM1 : 1 ≤ M)
+    (ht : Real.exp (-(361 / 2)) ≤ h ^ 2) (hlow : 361 * w ≤ ((M : ℝ) - 1) ^ 2) :
+    1 - ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 2 * h ^ 2 := by
+  have hM0 : (1 : ℝ) ≤ M := by exact_mod_cast hM1
+  have hρ2 : Real.exp (-((M : ℝ) + 1 / 2) ^ 2 / (2 * w)) ≤ h ^ 2 := by
+    refine le_trans (Real.exp_le_exp.mpr ?_) ht
+    rw [div_le_iff₀ (by positivity)]
+    nlinarith
+  have hr := rest_small hw0 (boxI M) hh.le fun y hy => (out_box hw0 M hy).trans hρ2
+  have hpi := Real.pi_gt_three
+  have e : 1 - (∑ c ∈ boxI M, (volume (pre w (cell c))).toReal) / Real.pi
+      = (Real.pi - ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal) / Real.pi := by
+    field_simp
+  rw [← Finset.sum_div, e, div_le_iff₀ Real.pi_pos]
+  nlinarith [mul_nonneg (sq_nonneg h) (sub_nonneg.2 hpi.le)]
+
 theorem pair_bound_gen {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ} (hh : 0 < h)
     (hh6 : h ≤ 1 / 1000000) (hN : (N : ℝ) * h = 1) (hlogN : Real.log (N : ℝ) ≤ 89)
     (hHN : Hn N ≤ 90) (ht : Real.exp (-(361 / 2)) ≤ h ^ 2) (hw : 4095 ≤ w)
@@ -146,7 +163,8 @@ theorem pair_bound_gen {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ
       ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 1 ∧
       ∑ c ∈ boxI M, ((ncnt h N out c : ℝ) / nDisc h N) ^ 2
           / ((volume (pre w (cell c))).toReal / Real.pi)
-        ≤ 1 + 2 ^ 35 * (w * h ^ 2) := by
+        ≤ 1 + 2 ^ 35 * (w * h ^ 2) ∧
+      1 - ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 2 * h ^ 2 := by
   classical
   have hw0 : 0 < w := by linarith
   have hNpos : (0 : ℝ) < N := by
@@ -191,8 +209,10 @@ theorem pair_bound_gen {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ
       exact lt_irrefl _ hp
     exact_mod_cast this
   obtain ⟨f1, f2, f3⟩ := pair_facts (out := out) hh hw0 hδ0 hδ3 hN hM1 hMM hhi hnD
+  have hrest := box_rest hh hw0 hM1 ht hlow
   refine ⟨fun k hk h0 h1 => out_in_box hh hw0 hδ0 hδ3 hN hM1 hMM h0 h1 (hhi k hk h0 h1),
-    f1, f2, f3, ?_⟩
+    f1, f2, f3, ?_, hrest⟩
+  clear hrest
   -- the tail
   have hρ2 : Real.exp (-((M : ℝ) + 1 / 2) ^ 2 / (2 * w)) ≤ h ^ 2 := by
     refine le_trans (Real.exp_le_exp.mpr ?_) ht
@@ -265,7 +285,8 @@ theorem pair_bound {h w δ : ℝ} {N : ℕ} {out : ℤ × ℤ → ℤ × ℤ} (h
       ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 1 ∧
       ∑ c ∈ boxI M, ((ncnt h N out c : ℝ) / nDisc h N) ^ 2
           / ((volume (pre w (cell c))).toReal / Real.pi)
-        ≤ 1 + 2 ^ 35 * (w * h ^ 2) := by
+        ≤ 1 + 2 ^ 35 * (w * h ^ 2) ∧
+      1 - ∑ c ∈ boxI M, (volume (pre w (cell c))).toReal / Real.pi ≤ 2 * h ^ 2 := by
   have hNr : (N : ℝ) = 2 ^ 127 := by rw [hNe]; norm_num
   have hHN : Hn N ≤ 90 := by rw [hNe]; exact Hn_N
   have hb : (1000000 : ℝ) ≤ N := by rw [hNr]; norm_num
@@ -296,7 +317,7 @@ theorem signer_grid {ι : Type} [Fintype ι] [DecidableEq ι] {h w δ : ℝ} {N 
           + (1 / 2 : ℝ) ^ 74 := by
   have hw96 : w ≤ 2 ^ 96 := hw41.trans (by norm_num)
   have hNr : (N : ℝ) = 2 ^ 127 := by rw [hNe]; norm_num
-  obtain ⟨M, -, f1, f2, f3, f4⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
+  obtain ⟨M, -, f1, f2, f3, f4, -⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
   have hx : ∑ c ∈ boxI M, ((ncnt h N out c : ℝ) / nDisc h N) ^ 2
       / ((volume (pre w (cell c))).toReal / Real.pi) ≤ 1 + (1 / 2 : ℝ) ^ 178 := by
     refine f4.trans (add_le_add le_rfl ?_)

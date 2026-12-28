@@ -64,10 +64,11 @@ theorem grid_facts {h w δ : ℝ} {N : ℕ}
     Nonempty (Pts h N) ∧ ∃ M : ℕ, (∀ ω : Pts h N, out ω.1 ∈ boxI M) ∧
       (∀ c ∈ boxI M, 0 < Qid w c) ∧ ∑ c ∈ boxI M, Qid w c ≤ 1 ∧
       ∑ c ∈ boxI M, law (fun ω : Pts h N => out ω.1) c ^ 2 / Qid w c
-        ≤ 1 + (1 / 2 : ℝ) ^ 178 := by
+        ≤ 1 + (1 / 2 : ℝ) ^ 178 ∧
+      1 - ∑ c ∈ boxI M, Qid w c ≤ (1 / 2 : ℝ) ^ 253 := by
   have hw96 : w ≤ 2 ^ 96 := hw41.trans (by norm_num)
   have hNr : (N : ℝ) = 2 ^ 127 := by rw [hNe]; norm_num
-  obtain ⟨M, f0, f1, f2, f3, f4⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
+  obtain ⟨M, f0, f1, f2, f3, f4, f5⟩ := pair_bound hh hNe hN hw hw96 hδ0 hδ hlo hhi
   have hne : Nonempty (Pts h N) := by
     by_contra hc
     rw [not_nonempty_iff] at hc
@@ -75,13 +76,15 @@ theorem grid_facts {h w δ : ℝ} {N : ℕ}
       rw [← card_Pts]
       exact_mod_cast Fintype.card_eq_zero
     simp [h0] at f1
-  refine ⟨hne, M, fun ω => ?_, f2, f3, ?_⟩
+  refine ⟨hne, M, fun ω => ?_, f2, f3, ?_, ?_⟩
   · obtain ⟨hb, h0, h1⟩ := mem_filter.mp ω.2
     exact f0 ω.1 hb h0 h1
   · simp only [law_grid]
     refine f4.trans (add_le_add le_rfl ?_)
     rw [h_sq hN hNr]
     exact two_178 hw41
+  · rw [h_sq hN hNr] at f5
+    exact f5.trans_eq (by norm_num)
 
 open Classical in
 theorem grid_event {ι : Type} [Fintype ι] [DecidableEq ι] {h w δ : ℝ} {N : ℕ}
@@ -98,7 +101,7 @@ theorem grid_event {ι : Type} [Fintype ι] [DecidableEq ι] {h w δ : ℝ} {N :
           - ∑ g ∈ E.filter (fun g => g ∈ Fintype.piFinset fun _ : ι => boxI M),
               ∏ i, Qid w (g i)|
         ≤ (1 / 2 : ℝ) ^ 74 := by
-  obtain ⟨hne, M, hT, f2, f3, hx⟩ := grid_facts hh hNe hN hw hw41 hδ0 hδ hlo hhi
+  obtain ⟨hne, M, hT, f2, f3, hx, -⟩ := grid_facts hh hNe hN hw hw41 hδ0 hδ hlo hhi
   exact ⟨M, fun E => draw_event (fun ω : Pts h N => out ω.1) (boxI M) hT _ f2 f3 hx hk E⟩
 
 end

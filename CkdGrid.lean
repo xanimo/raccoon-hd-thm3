@@ -121,7 +121,7 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
         + ((qh * ns : ℕ) : ℝ) * (sharp μ)
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ))
           / Fintype.card S := by
-  obtain ⟨hne, M, hT, hQ, hQ1, hx⟩ := grid_facts hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
+  obtain ⟨hne, M, hT, hQ, hQ1, hx, -⟩ := grid_facts hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
   exact ⟨M, hd_ckd_draw (τ := τ) g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk
     sP eP step lvl D hbs hbe hsP heP hs0 he0 hlvl (fun ω : Pts hG NG => out ω.1) (boxI M) hT
     (Qid σ2) hQ hQ1 hx γ' c0 n ns qh m x0 hkP hk μ hμ0 aK hgood hpk0 hm (hμ M) hfit hq hs e0 ht
