@@ -5,8 +5,9 @@ A coin is P grid points of the punctured disc and the masks are γ' of the sampl
 The sampler is a function `out` with the two rounding properties of `pair_bound`, h = 2^-127
 and 4095 ≤ σ'² ≤ 2^41. `hd_ckd_grid`: the chance of a forgery in the game by path with this
 signer is at most the bound of `hd_ckd` with the MSIS and Hint-MLWE terms taken with masks
-drawn from the ideal weights `Qid`, 2^-74 added to each, and with μ + 2^-74 for the chance of
-one commitment, μ being that chance under `Qid`.
+drawn from the ideal weights `Qid`. The MSIS chance x is taken as `sharp x` = x + 2^-73·√x,
+2^-74 is added to each Hint-MLWE chance, and the chance of one commitment is `sharp μ`, μ
+being that chance under `Qid`.
 -/
 import CkdDraw
 import GridDraw
@@ -79,7 +80,8 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
             ((Ω0 × (Fin ns → (Fin P → Pts hG NG))) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
-          * (mixQ (boxI M) (Qid σ2) (fun (x : ((MV q (Fin k × Fin N) × (Ω0 × (Fin n → S))) × (Fin
+          * sharp (mixQ (boxI M) (Qid σ2) (fun (x : ((MV q (Fin k × Fin N) × (Ω0 × (Fin n → S))) ×
+            (Fin
               (qh + ns + 1) → Ch)) × Ch)
             (v : Fin ns × Fin P → ℤ × ℤ) =>
           msisSol A (pairSemi (q' := q) (1 : ℝ) zero_le_one)
@@ -93,8 +95,7 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ'
             (fun j => out (c0 j).1) n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none)
-            (qh + ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2)))
-            + (1 / 2 : ℝ) ^ 74))
+            (qh + ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2)))))
         + (mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k ×
             Fin N) ⊕ Fin ns) → Ch) × (Ω0 × (Fin n → S))) × (Fin ns → Ch))
             (v : Fin ns × Fin P → ℤ × ℤ) =>
@@ -116,8 +117,8 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (fun j => out (c0 j).1) n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none)
             x.1.2.1 ((x.1.1, (x.1.2.2, fun s j => v (s, j))), x.2))
           + 2 * (1 / 2 : ℝ) ^ 74)
-        + ((ns * ns + (qh + 1) * ns : ℕ) : ℝ) * (μ + (1 / 2 : ℝ) ^ 74)
-        + ((qh * ns : ℕ) : ℝ) * (μ + (1 / 2 : ℝ) ^ 74)
+        + ((ns * ns + (qh + 1) * ns : ℕ) : ℝ) * (sharp μ)
+        + ((qh * ns : ℕ) : ℝ) * (sharp μ)
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ))
           / Fintype.card S := by
   obtain ⟨hne, M, hT, hQ, hQ1, hx⟩ := grid_facts hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
