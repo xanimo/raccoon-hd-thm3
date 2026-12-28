@@ -2,11 +2,13 @@
 An instance of every hypothesis of `hd_all_retry` at once.
 
 Two messages, two seeds, two challenges and the handles of `HandleModel.lean`, which are
-infinitely many, over Z_5[x]/(x^2+1) with one row and one column. The sampler is rounding to
-the nearest integer (`round_lo`, `round_hi`). What is degenerate: no mask and no tweak
-coordinates, so P = 0, every tweak is 0 and every key is the account's, the matrix is 0, and
-the adversary stops at once. `hd_all_retry_model` is `hd_all_retry` applied to it, so the
-hypotheses hold together.
+infinitely many, over Z_5[x]/(x^2+1) with one row and one column and the identity as the
+matrix. The sampler is rounding to the nearest integer (`round_lo`, `round_hi`). A signature
+has one mask pair, which is the error part, and a seed's tweak is the error from the
+sampler's output at one of two grid points, so tweaks add up along a path. The adversary asks
+one signature and stops. What stays degenerate: the secret is 0, the secret parts of masks
+and tweaks are 0, the retry has no further attempts and every bound on counts is the trivial
+one. `hd_all_retry_model` is `hd_all_retry` applied to it, so the hypotheses hold together.
 -/
 import Joint
 import HandleModel
@@ -14,6 +16,7 @@ import HandleModel
 open Finset Polynomial
 
 set_option linter.defProp false
+set_option maxRecDepth 8000
 
 noncomputable section
 
@@ -77,6 +80,48 @@ theorem hNG : (NG : ℝ) * hG = 1 := by
   field_simp
   norm_num
 
+theorem hG4 : hG ≤ 1 / 4 := by unfold hG; norm_num
+
+theorem hN4 : (4 : ℤ) ≤ (NG : ℤ) := by unfold NG; norm_num
+
+attribute [irreducible] NG hG
+
+theorem mem_box (a : ℤ) (h1 : 1 ≤ a) (h2 : a ≤ 2) : ((a, 0) : ℤ × ℤ) ∈ box NG := by
+  have hN := hN4
+  show ((a, 0) : ℤ × ℤ) ∈ Finset.Ico (-(NG : ℤ)) NG ×ˢ Finset.Ico (-(NG : ℤ)) NG
+  simp only [Finset.mem_product, Finset.mem_Ico]
+  refine ⟨⟨?_, ?_⟩, ?_, ?_⟩ <;> linarith
+
+theorem mem_disc (a : ℤ) (h1 : 1 ≤ a) (h2 : a ≤ 2) : ((a, 0) : ℤ × ℤ) ∈ discPts hG NG := by
+  have hG4 := hG4
+  have ha1 : (1 : ℝ) ≤ a := by exact_mod_cast h1
+  have ha2 : (a : ℝ) ≤ 2 := by exact_mod_cast h2
+  have hp := hG_pos
+  have e : nsq (pt hG (a, 0)) = (a * hG) ^ 2 := by simp [nsq, pt]
+  refine Finset.mem_filter.mpr ⟨mem_box a h1 h2, ?_, ?_⟩
+  · rw [e]; positivity
+  · rw [e]
+    have : (a : ℝ) * hG ≤ 1 / 2 := by nlinarith
+    nlinarith [mul_pos (lt_of_lt_of_le one_pos ha1) hp]
+
+/-- Two draws of the sampler. -/
+def p1 : Pts hG NG := ⟨(1, 0), mem_disc 1 le_rfl (by norm_num)⟩
+def p2 : Pts hG NG := ⟨(2, 0), mem_disc 2 (by norm_num) le_rfl⟩
+def b1 : Box NG := ⟨(1, 0), mem_box 1 le_rfl (by norm_num)⟩
+
+theorem acc1 : firstAcc (R := 1) (decG hG NG) (fun _ => b1) = some p1 := by
+  have h := mem_disc 1 le_rfl (by norm_num)
+  simp [firstAcc, decG, b1, p1, h]
+
+/-- An error vector from one pair: its two coordinates. -/
+def Em (b : Unit → ℤ × ℤ) : V := fun i => if i.2 = 0 then ((b ()).1 : ZMod 5) else (b ()).2
+
+/-- The tweak of a seed: the error from the sampler's output at the seed's draw. -/
+def tE (y : Bool) : V := Em fun _ => out 4095 (if y then p1 else p2).1
+
+/-- The first signer attempt's masks: no secret part, the error from the one pair. -/
+def gam (g : Fin 1 → ℤ × ℤ) : V × V := (0, Em fun _ => g 0)
+
 end Mdl
 
 open Mdl in
@@ -85,47 +130,56 @@ set_option maxRecDepth 8000 in
 def hd_all_retry_model :=
   hd_all_retry (q := 5) (N := 2) (k := 1) (ℓ := 1) (Pt := 2) (Pw := 2) (midt := 1) (midw := 1)
     (τ := 1) (Msg := Bool) (MsgB := Bool × Option V) (Rho := Hdl Bool) (Ch := Bool) (S := Bool)
-    (Kx := Unit) (ι := Unit) (Qh := Unit) (Ch' := Unit) (K := Unit) (ιh := Unit) (P := 0)
+    (Kx := Unit) (ι := Unit) (Qh := Unit) (Ch' := Unit) (K := Unit) (ιh := Unit) (P := 1)
     (g := Hdl.leaf) (ch := ch)
     (hch := fun c => ⟨fun _ => ch c, fun _ => ⟨0, by
       cases c <;> simp [ch]⟩, by simp⟩)
-    (A := 0) (B := 0) (bs := 0) (be := 0)
+    (A := LinearMap.id) (B := 0) (bs := 0) (be := ∑ y, ‖tE y‖)
     (hPt := by norm_num) (hmidt := rfl) (hqt := by norm_num)
     (hPw := by norm_num) (hmidw := rfl) (hqw := by norm_num)
     (enc := Prod.mk) (henc := fun _ _ _ _ h => Prod.mk.inj h)
-    (ρ0 := Hdl.root) (t := fun _ => 0) (sk := fun _ => 0) (sP := fun _ => 0) (eP := fun _ => 0)
+    (ρ0 := Hdl.root) (t := fun _ => 0) (sk := fun _ => 0) (sP := fun _ => 0)
+    (eP := Hdl.tw tE)
     (step := Hdl.node) (lvl := Hdl.lvl) (D := 1) (un := Hdl.un) (hun := Hdl.hun)
-    (hD := Nat.zero_lt_one) (nk := fun _ _ => ()) (hbs := le_rfl) (hbe := le_rfl)
-    (hsP := fun _ _ => (add_zero _).symm) (heP := fun _ _ => (add_zero _).symm)
-    (hs0 := rfl) (he0 := rfl) (hlvl := Hdl.hlvl)
+    (hD := Nat.zero_lt_one) (nk := fun _ _ => ()) (hbs := le_rfl)
+    (hbe := Finset.sum_nonneg fun _ _ => norm_nonneg _)
+    (hsP := fun _ _ => (add_zero _).symm) (heP := Hdl.hsP tE)
+    (hs0 := rfl) (he0 := Hdl.hs0 tE) (hlvl := Hdl.hlvl)
     (hG := hG) (σ2 := 4095) (δ := hG) (NG := NG) (out := out 4095)
     (hh := hG_pos) (hNe := hNe) (hNG := hNG)
     (hσ := le_rfl) (hσ41 := by norm_num) (hδ0 := hG_pos) (hδ := le_rfl)
     (hlo := fun c _ _ _ _ h => round_lo hG_pos c _ h)
     (hhi := fun _ _ _ _ => round_hi hG_pos _)
-    (γ' := fun _ => (0, 0)) (c0 := Fin.elim0) (R := 0) (c0L := Fin.elim0)
-    (hc0 := fun j => j.elim0) (d := (0, 0)) (n := 0) (ns := 0) (qh := 0) (mk := 2)
-    (x0 := true) (hkP := Nat.zero_le _) (hk := by norm_num)
-    (aH := fun _ => AdvH.done true Hdl.root (0, 0, 0))
-    (hgood := fun _ => by simp)
-    (hpk0 := fun _ => by simp [pkU])
-    (hfit := fun _ _ => trivial) (hq := fun _ _ => trivial) (hs := fun _ _ => trivial)
-    (qH := 0) (hqH := fun _ => trivial)
+    (γ' := gam) (c0 := fun _ => p1) (R := 1) (c0L := fun _ _ => b1)
+    (hc0 := fun _ => acc1) (d := (0, 0)) (n := 1) (ns := 1) (qh := 1) (mk := 2)
+    (x0 := true) (hkP := by norm_num) (hk := by norm_num)
+    (aH := fun _ => AdvH.sign true Hdl.root fun _ => AdvH.done false Hdl.root (0, 0, 0))
+    (hgood := fun y => ⟨by simp, Finset.single_le_sum (f := fun y => ‖tE y‖)
+      (fun _ _ => norm_nonneg _) (Finset.mem_univ y)⟩)
+    (hpk0 := fun _ => by simp [pkU, Hdl.tw])
+    (hfit := fun _ _ _ => trivial) (hq := fun _ _ _ => trivial) (hs := fun _ _ _ => trivial)
+    (qH := 0) (hqH := fun _ _ => trivial)
     (xs := fun _ _ => ()) (hx := fun _ _ _ _ => Subsingleton.elim _ _)
     (hpt := fun _ _ _ _ _ => Subsingleton.elim _ _)
     (e0 := fun _ => 0) (ht := fun _ => by simp)
     (w0 := 0) (hinj := ch_inj)
-    (Ja := Empty) (Jb := Empty) (e := Equiv.equivOfIsEmpty _ _)
-    (Rm := fun _ => 0) (Em := fun _ => 0) (i1 := Empty.elim) (i2 := Empty.elim)
-    (hE1 := fun _ j => j.elim) (hE2 := fun _ j => j.elim) (hγ := fun _ => rfl)
+    (Ja := Empty) (Jb := Unit)
+    (e := (Equiv.emptySum Empty Unit).trans (Equiv.ofUnique Unit (Fin 1)))
+    (Rm := fun _ => 0) (Em := Em) (i1 := fun _ => (0, 0)) (i2 := fun _ => (0, 1))
+    (hE1 := fun _ _ => by simp [Em]) (hE2 := fun _ _ => by simp [Em])
+    (hγ := fun g => by
+      simp only [gam]
+      exact congrArg (Prod.mk 0) (congrArg Em (funext fun j =>
+        congrArg g (Subsingleton.elim _ _))))
     (H := 0) (hH := by norm_num)
     (σt2 := 4095) (outT := out 4095) (hσt := le_rfl) (hσt41 := by norm_num)
     (hloT := fun c _ _ _ _ h => round_lo hG_pos c _ h)
     (hhiT := fun _ _ _ _ => round_hi hG_pos _)
-    (Ta := Empty) (Tb := Empty) (Cc := Unit) (emb := fun _ x => (x.elim Empty.elim Empty.elim))
+    (Ta := Empty) (Tb := Unit) (Cc := Unit)
+    (emb := fun y _ => if y then p1 else p2)
     (cS := 2) (hemb := fun _ => le_trans (card_le_univ _) (by simp))
-    (Rt := fun _ => 0) (Et := fun _ => 0) (j1 := Empty.elim) (j2 := Empty.elim)
-    (hEt1 := fun _ j => j.elim) (hEt2 := fun _ j => j.elim)
+    (Rt := fun _ => 0) (Et := Em) (j1 := fun _ => (0, 0)) (j2 := fun _ => (0, 1))
+    (hEt1 := fun _ _ => by simp [Em]) (hEt2 := fun _ _ => by simp [Em])
     (hgs := fun _ => rfl) (hge := fun _ => rfl)
     (cc := fun _ => ()) (fk := fun _ => ()) (hfk := fun _ _ _ => rfl)
     (hcc := fun _ => le_trans (card_le_univ _) (by simp))
