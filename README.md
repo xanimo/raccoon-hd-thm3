@@ -8,6 +8,10 @@ status: `henc` is now plain injectivity of a pairing `enc : Msg → Option M →
     Thm3.lean            the reduction for a fixed oracle and coins
     Redir.lean           the swap of a query at a known key with the paired query at the base key
     Model.lean           one instance of every hypothesis of hd_all_retry
+    ModelWalk.lean       the same instance for hd_kdf_walk
+    ModelRest.lean       and for hd_kdf_hard, hd_ckd_loop, hd_ckd_any and hd_final
+    ModelTpow2.lean      hd_all_retry at the numbers of tpow2, with stand-ins for its objects
+    ModelFull.lean       that each model is its statement's conclusion and not a function
     ChiSharp.lean        the sampler distance on an event scaled by the root of its ideal chance
     DrawSharp.lean       that distance for uniform draws mixed with other randomness
     SeedA.lean           the chance with a master's seedA drawn beside the secret, as a mean over seedA
