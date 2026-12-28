@@ -1,5 +1,5 @@
 name = "thm3"
-defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd", "Kdf", "Hard", "Cost", "Chi", "Grid", "Polar", "Area", "Cell", "Samp", "Disc", "Lat", "Rest", "Radii", "Term", "Gap", "Term2", "Sums", "Zero", "HitSum", "Cellt", "Sumt", "Pair", "Num", "Outs", "Join", "Big", "PairBound", "Draw", "GridDraw", "MapCoin", "CkdDraw", "CkdGrid", "KdfWalk", "Redraw", "CkdLoop", "KdfHard", "CtProps", "KdfDraw", "Joint", "Mu", "Dens", "Res", "MuRnd", "Seed", "Retry"]
+defaultTargets = ["Thm3", "Round", "Concrete", "Poly", "Game", "Flat", "Count", "Joined", "Bad", "Hit", "Win", "End", "Weak", "Msis", "Fork", "Lazy", "Prog", "Comp", "Keyed", "Link", "Chain", "Final", "Forked", "Asked", "Bridge", "Inst", "Hint", "Hop", "Top", "CompH", "ForkG", "Ann", "Tab", "Uni", "Whole", "Pre", "Hmlwe", "Asm", "Tail", "Ext", "Ckd", "Kdf", "Hard", "Cost", "Chi", "Grid", "Polar", "Area", "Cell", "Samp", "Disc", "Lat", "Rest", "Radii", "Term", "Gap", "Term2", "Sums", "Zero", "HitSum", "Cellt", "Sumt", "Pair", "Num", "Outs", "Join", "Big", "PairBound", "Draw", "GridDraw", "MapCoin", "CkdDraw", "CkdGrid", "KdfWalk", "Redraw", "CkdLoop", "KdfHard", "CtProps", "KdfDraw", "Joint", "Mu", "Dens", "Res", "MuRnd", "Seed", "Retry", "RetryPr"]
 allowNonModules = true
 
 [[require]]
@@ -264,3 +264,6 @@ name = "Seed"
 
 [[lean_lib]]
 name = "Retry"
+
+[[lean_lib]]
+name = "RetryPr"
