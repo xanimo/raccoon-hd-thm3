@@ -167,7 +167,7 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hpt : ∀ κ κ' i j, xs κ i = xs κ' j → κ = κ')
     (e0 : (ιh → Ch') → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ),
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
     hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin
         N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n → S) (ys : ιh → Ch') =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))) ×
@@ -247,7 +247,7 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
           o.1.2.1) (enc o.1.1 none) o.1.2.2) (aH (t ys)) (fun _ => none) [] 0 []))
     (fun Gh G cn sd ys => runT_trF _ _ _ _ _ _ _ Gh _ _ _ _ _) qH
     (fun G cn sd ys => runT_fits _ _ _ _ _ _ _ _ _ (hqH _) _ _ _ _)
-  refine ⟨Gh0, M, ?_⟩
+  refine ⟨Gh0, M, hT, ?_⟩
   have hKd := hd_kdf (τ := τ) (Coin := Fin P → Pts hG NG) g ch hch A B bs be hPt hmidt hqt hPw
     hmidw hqw enc henc ρ0 t sk sP eP step lvl D un hun hD nk hbs hbe hsP heP hs0 he0 hlvl
     (γ' ∘ fun (c : Fin P → Pts hG NG) j => (fun ω : Pts hG NG => out ω.1) (c j)) c0 n ns qh m
@@ -347,7 +347,8 @@ theorem hd_all_mu (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hE2 : ∀ b j, Em b (i2 j) = ((b j).2 : ZMod q))
     (hγ : ∀ g, γ' g = (Rm fun i => g (e (Sum.inl i)), Em fun j => g (e (Sum.inr j))))
     (H : ℕ) (hH : 2 * H + 1 ≤ q) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
         Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉
@@ -578,7 +579,8 @@ theorem hd_all_seed (g : S → Rho)
     (hge : ∀ y, eP (g y) = Et fun j => outT (emb y (Sum.inr j)).1)
     (cc : S → Cc) (fk : Kx → Cc) (hfk : ∀ key par y, fk (nk key (step par (g y))) = cc y)
     (hcc : ∀ c, (Finset.univ.filter fun y => cc y = c).card ≤ mk) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
         Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉
@@ -826,7 +828,8 @@ theorem hd_all_retry (g : S → Rho)
         + sP ρ) (enc μ none) ((γ' ∘ fun c j => outL hG NG out d (c j)) c).1 ((γ' ∘ fun c j => outL
           hG NG out d
         (c j)) c).2)).card ≤ pc) :
-    ∃ (Gh0 : Qh → Ch') (M : ℕ), hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
+    ∃ (Gh0 : Qh → Ch') (M : ℕ), (∀ ω : Pts hG NG, out ω.1 ∈ boxI M) ∧
+        hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : (Fin ns → Fin P → Fin R → Box NG) × E) (sd :
         Fin n → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) ×
         MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧
@@ -884,14 +887,16 @@ theorem hd_all_retry (g : S → Rho)
         ((1 + (1 / 2 : ℝ) ^ 178) * rhoKey H σt2))) * n : ℕ) : ℝ)) / Fintype.card S + ((ns * P : ℕ)
         : ℝ) * (1 / 4 : ℝ) ^ R + (qH : ℝ) / Fintype.card K + (((n + n + 1) * mk * n : ℕ) : ℝ) /
         Fintype.card S + ((pc * ns : ℕ) : ℝ) / Fintype.card (Fin P → Fin R → Box NG) := by
-  obtain ⟨Gh0, M, h⟩ := hd_all_seed g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0 t sk
+  obtain ⟨Gh0, M, hT, h⟩ := hd_all_seed g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0
+      t sk
       sP eP step lvl D un hun hD nk hbs hbe hsP heP hs0 he0 hlvl hh hNe hNG hσ hσ41 hδ0 hδ hlo hhi
       γ' c0 c0L hc0 d n ns qh mk x0 hkP hk aH hgood hpk0 hfit hq hs qH hqH xs hx hpt e0 ht w0 hinj
       e Rm Em i1 i2 hE1 hE2 hγ H hH hσt hσt41 hloT hhiT emb cS hemb Rt Et j1 j2 hEt1 hEt2 hgs hge
       cc fk hfk hcc
   have : Nonempty (Fin P → Fin R → Box NG) := ⟨c0L⟩
   have : Nonempty (Fin ns → Fin P → Fin R → Box NG) := ⟨fun _ => c0L⟩
-  refine ⟨Gh0, M, le_trans (hardPr_retry _ _ (fun Gh G cn sd ys => failC (sysS g ch A (C (Pt : ZMod
+  refine ⟨Gh0, M, hT, le_trans (hardPr_retry _ _ (fun Gh G cn sd ys => failC (sysS g ch A (C (Pt :
+      ZMod
       q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0 (pkU A sP eP (t ys)) sP step (okD
       lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d (c j)) (str c0L ns cn i)) n sd) (acc G
       ys) G (nk (t ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0) xs ?_ (Fintype.card
