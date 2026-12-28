@@ -10,6 +10,7 @@ status: `henc` is now plain injectivity of a pairing `enc : Msg → Option M →
     Model.lean           one instance of every hypothesis of hd_all_retry
     ChiSharp.lean        the sampler distance on an event scaled by the root of its ideal chance
     DrawSharp.lean       that distance for uniform draws mixed with other randomness
+    SeedA.lean           the chance with a master's seedA drawn beside the secret, as a mean over seedA
     Round.lean           the rounding of the reference code, per coefficient
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
