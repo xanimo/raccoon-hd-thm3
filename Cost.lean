@@ -127,7 +127,7 @@ theorem bH_fitsQ (key : Msg → Kq) (Wh : Coin → C → W) (sgh : Coin → C �
 end bh
 
 section adv
-variable {Q C Rho Sg Msg Out : Type}
+variable {Q C Rho Sg Msg MsgB Out : Type}
 
 /-- Every path has at most m nodes that ask something. -/
 def Adv.deep : Adv Q C Rho Sg Msg Out → ℕ → Prop
@@ -167,16 +167,16 @@ theorem Adv.deep_of (a : Adv Q C Rho Sg Msg Out) (q n m : ℕ) (hq : a.asks q) (
 end adv
 
 section red
-variable {R L M W Msg Rho Ch Coin Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch Coin Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- The reduction asks the hash at most qh + ns + 1 times in a run. -/
 theorem uniB_fitsQ (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (qh : ℕ)
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (qh : ℕ)
     (hq : ∀ key, (a key).asks qh) (hs : ∀ key, (a key).signs ns)
     (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) :
     (uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a ω).fitsQ (qh + ns + 1) := by
@@ -187,11 +187,11 @@ theorem uniB_fitsQ (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (r
 
 /-- A run of the reduction has at most qh + ns + 1 hash queries. -/
 theorem uniB_run_le (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (qh : ℕ)
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (qh : ℕ)
     (hq : ∀ key, (a key).asks qh) (hs : ∀ key, (a key).signs ns)
     (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) (h : ℕ → Ch) :
     ((uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a ω).trL h).1.length
@@ -201,15 +201,16 @@ theorem uniB_run_le (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (
 
 /-- `extU2` is `ext2R` over runs of the reduction: two runs. -/
 theorem extU2_runs (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho)
+    (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (ρ0 : Rho)
     (g : S → Rho) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (sk : Ω0 → L)
     (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
     (Qn : ℕ) (y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin Qn → Ch)) × Ch) :
     extU2 ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a Qn y
       = ext2R
-        (fun oc => (ptH ns (fkT enc y.1.1.1)
+        (fun oc => (ptH ns (fkT enc y.1.1.1
+              (pkU A (s' y.1.1.2.1.1) (e' y.1.1.2.1.1) y.1.1.1))
             (fwT A p rt rnd (pkU A (s' y.1.1.2.1.1) (e' y.1.1.2.1.1) y.1.1.1)) oc.1,
           fwT A p rt rnd (pkU A (s' y.1.1.2.1.1) (e' y.1.1.2.1.1) y.1.1.1) oc.1))
         (fun oc => (fwT A p rt rnd (pkU A (s' y.1.1.2.1.1) (e' y.1.1.2.1.1) y.1.1.1) oc.1,

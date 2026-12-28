@@ -57,7 +57,7 @@ theorem keyed2 (P0 P1 : (Q → C) × (Ω' × T) → Prop) (c d : ℕ)
 end fibre
 
 section prog
-variable {Kq W C Sg Msg Coin Out Ω' : Type} [Fintype Ω'] [Fintype Coin] [Fintype Kq]
+variable {Kq W C Sg Msg MsgB Coin Out Ω' : Type} [Fintype Ω'] [Fintype Coin] [Fintype Kq]
   [Fintype W] [Fintype C]
 
 /-- `prog_real_le` for an adversary that depends on ω', which holds the key. -/
@@ -94,7 +94,7 @@ end prog
 section reduction
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
 
 /-- `raccoon_reduction_weak` for an adversary that depends on ω', which holds the key. -/
@@ -104,13 +104,14 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω' → MV q (Fin k × Fin N)) (sk : Ω' → MV q (Fin ℓ × Fin N))
     (pk : Ω' → Rho → MV q (Fin k × Fin N)) (s' : Ω' → Rho → MV q (Fin ℓ × Fin N))
     (e' : Ω' → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
     (ok : List Rho → Rho → Prop)
     (cs : Ω' → ℕ → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (n qh m : ℕ) (x0 : S)
-    (a : Ω' → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
+    (a : Ω' → Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
@@ -118,18 +119,18 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
     (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) :
-    Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    Fintype.card {p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) //
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
-            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
+            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
             p.1 (a p.2.1) [] 0 [])}
         * (Fintype.card S * Fintype.card (Fin n → S))
-      ≤ Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+      ≤ Fintype.card {p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) //
           shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
@@ -140,7 +141,7 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
               p.1 (a p.2.1) [] 0 [])}
           * (Fintype.card S * Fintype.card (Fin n → S))
-        + Fintype.card {p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+        + Fintype.card {p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) //
           ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
@@ -148,15 +149,15 @@ theorem raccoon_reduction_keyed (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card S * Fintype.card (Fin n → S))
         + ((qh + n + 1) * m * n * Fintype.card S ^ n
           + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
-          * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+          * allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
               (Ω' × (Fin n → S)) := by
   have h := keyed3
-    (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × (Ω' × (Fin n → S)) => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
-            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) o.1.1 o.1.2.2)
+            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok (cs p.2.1) n p.2.2)
             p.1 (a p.2.1) [] 0 []))

@@ -15,20 +15,20 @@ open Finset Classical
 noncomputable section
 
 section runs
-variable {R L M W Msg Rho Ch S Ω' Kx ι : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch S Ω' Kx ι : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W] [Fintype S]
-  [Fintype Ω'] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
+  [Fintype Ω'] [Fintype M] [Fintype MsgB] [Fintype W] [Fintype Ch]
 
 /-- `walk_count` over the hash and ω' as well as the seeds. -/
 theorem walk_runs (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
-    (rnd : M → W) (enc : Msg → Rho → Msg) (ρ0 : Rho) (t : Ω' → M) (s : Ω' → L)
+    (rnd : M → W) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (t : Ω' → M) (s : Ω' → L)
     (pk : Ω' → Rho → M) (s' : Ω' → Rho → L) (step : Rho → Rho → Rho)
     (un : Rho → Rho → Rho) (hun : ∀ a b, un a (step a b) = b) (nk : Ω' → Rho → Kx)
     (lvl : Rho → ℕ) (D : ℕ) (hD : lvl ρ0 < D) (cs : Ω' → ℕ → L × M) (n mk : ℕ) (x0 : S)
-    (a : Ω' → AdvC (M × Msg × W) Ch Kx ι Rho (R × L × W) Msg)
+    (a : Ω' → AdvC (M × MsgB × W) Ch Kx ι Rho (R × L × W) Msg)
     (hmk : ∀ ω par v, (Finset.univ.filter fun y : S => nk ω (step par (g y)) = v).card ≤ mk)
     (hfit : ∀ ω, (a ω).paths n) :
-    countRuns (fun x : (M × Msg × W → Ch) × (Ω' × (Fin n → S)) =>
+    countRuns (fun x : (M × MsgB × W → Ch) × (Ω' × (Fin n → S)) =>
         ¬ ∃ V', InvC (sysS g ch A p rt rnd enc (t x.2.1) (s x.2.1) ρ0 (pk x.2.1) (s' x.2.1)
             step (okD lvl D ρ0) (cs x.2.1) n x.2.2) (nk x.2.1) lvl D ρ0
           (tabC (sysS g ch A p rt rnd enc (t x.2.1) (s x.2.1) ρ0 (pk x.2.1) (s' x.2.1)
@@ -38,10 +38,10 @@ theorem walk_runs (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (r
             step (okD lvl D ρ0) (cs x.2.1) n x.2.2) x.1 (nk x.2.1) lvl D ρ0 (a x.2.1)
             (fun _ => none) [] 0 []).2.1 V')
         * Fintype.card S
-      ≤ Fintype.card ((M × Msg × W → Ch) × Ω')
+      ≤ Fintype.card ((M × MsgB × W → Ch) × Ω')
         * ((n + n + 1) * mk * n * Fintype.card S ^ n) := by
-  have h := fib_count (Q := M × Msg × W) (C := Ch) (Ω' := Ω') (T := Fin n → S)
-    (fun x : (M × Msg × W → Ch) × (Ω' × (Fin n → S)) =>
+  have h := fib_count (Q := M × MsgB × W) (C := Ch) (Ω' := Ω') (T := Fin n → S)
+    (fun x : (M × MsgB × W → Ch) × (Ω' × (Fin n → S)) =>
         ¬ ∃ V', InvC (sysS g ch A p rt rnd enc (t x.2.1) (s x.2.1) ρ0 (pk x.2.1) (s' x.2.1)
             step (okD lvl D ρ0) (cs x.2.1) n x.2.2) (nk x.2.1) lvl D ρ0
           (tabC (sysS g ch A p rt rnd enc (t x.2.1) (s x.2.1) ρ0 (pk x.2.1) (s' x.2.1)
@@ -53,7 +53,7 @@ theorem walk_runs (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (r
     ((n + n + 1) * mk * n * Fintype.card S ^ n) (Fintype.card S) fun G ω => by
     have w := walk_count g n (sysS g ch A p rt rnd enc (t ω) (s ω) ρ0 (pk ω) (s' ω) step
         (okD lvl D ρ0) (cs ω) n) step (cs ω) G
-      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ω ρ) (s ω + s' ω ρ) μ c.1 c.2)
+      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ω ρ) (s ω + s' ω ρ) (enc μ none) c.1 c.2)
       un (nk ω) lvl D ρ0 (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi]) (fun _ => rfl) hD hun mk (hmk ω) x0
       (a ω) (hfit ω)
@@ -104,8 +104,8 @@ end join
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S Coin Kx ι : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω0 S Coin Kx ι : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S]
 
@@ -118,7 +118,8 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ)
@@ -129,7 +130,7 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs0 : sP ρ0 = 0) (he0 : eP ρ0 = 0) (hlvl : ∀ a b, lvl (step a b) = lvl a + 1)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc mk : ℕ) (x0 : S)
-    (aC : MV q (Fin k × Fin N) → AdvC (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (aC : MV q (Fin k × Fin N) → AdvC (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch Kx ι Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg)
     (hgood : ∀ y, ‖sP (g y)‖ ≤ bs ∧ ‖eP (g y)‖ ≤ be)
     (hpk0 : ∀ ω, pkU A sP eP (t ω) ρ0 = t ω)
@@ -143,14 +144,14 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (aC key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runC (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
             sP step (okD lvl D ρ0)
@@ -170,7 +171,7 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
             sP step (okD lvl D ρ0)
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (nk (t p.2.1.1)) lvl D ρ0
             (aC (t p.2.1.1)) (fun _ => none) [] 0 []).2.1 V') : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
@@ -189,7 +190,7 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
                 flatC un (nk key) lvl D ρ0 (aC key) (fun _ => none) []) (qh + ns + 1) y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin
                 (qh + ns + 1) → Ch)) * Fintype.card Ch)))
-        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin
+        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin
             N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
@@ -198,9 +199,9 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key =>
                 flatC un (nk key) lvl D ρ0 (aC key) (fun _ => none) []) (t y.1.2.1.1) ((y.1.1,
                 y.1.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
               Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
-          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin
+          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin
               N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))))
               × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -210,7 +211,7 @@ theorem hd_kdf_walk (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key =>
                 flatC un (nk key) lvl D ρ0 (aC key) (fun _ => none) []) y.1.2.1 ((y.1.1, y.1.2.2),
                 y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
               Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns →
               Ch)))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin

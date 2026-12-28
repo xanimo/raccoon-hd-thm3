@@ -1,12 +1,13 @@
 /-
-The redirection of hash queries with a message type of its own for the base scheme.
+The redirection of hash queries, with a message type of its own for the base scheme.
 
-A game message goes into the base messages by `inj`, and `enc m ρ` is the base message ⟨m, ρ⟩.
-`redir` swaps a query at a key the lookup knows, with a game message, and the query at the base
-key with the pair as its message, and leaves every other query alone. `redir_involutive`: it
-is its own inverse, so it is injective on a finite query type, with hypotheses on `enc` that
-a finite type of base messages can meet: the pair gives the message and the key, and is not a
-game message.
+`enc m none` is the game message m as a base message and `enc m (some v)` is the pair of m and
+the key v. `redir` swaps a query at a key the lookup knows, with a game message, and the query
+at the base key with the pair as its message, and leaves every other query alone.
+`redir_involutive`: it is its own inverse, so it is injective. The hypothesis on `enc` is that
+it is injective, which `enc_model` meets with finitely many base messages. `redir_change`: two
+lookups redirect a query differently only if they differ at its key, or at the key its message
+names.
 -/
 import Thm3
 
@@ -14,83 +15,147 @@ open Classical
 
 noncomputable section
 
-variable {M W Msg MsgB Rho : Type}
+variable {R L M W Msg MsgB Rho : Type}
 
 /-- Where a hash query goes. -/
-def redir (lookup : M → Option Rho) (pk : Rho → M) (inj : Msg → MsgB) (enc : Msg → Rho → MsgB)
-    (t : M) (q : M × MsgB × W) : M × MsgB × W :=
-  if h : ∃ m ρ, lookup q.1 = some ρ ∧ q.2.1 = inj m then
-    (t, enc h.choose h.choose_spec.choose, q.2.2)
-  else if h : q.1 = t ∧ ∃ m ρ, lookup (pk ρ) = some ρ ∧ q.2.1 = enc m ρ then
-    (pk h.2.choose_spec.choose, inj h.2.choose, q.2.2)
+def redir (lookup : M → Option Rho) (enc : Msg → Option M → MsgB) (t : M)
+    (q : M × MsgB × W) : M × MsgB × W :=
+  if h : lookup q.1 ≠ none ∧ ∃ m, q.2.1 = enc m none then
+    (t, enc h.2.choose (some q.1), q.2.2)
+  else if h : q.1 = t ∧ ∃ m v, lookup v ≠ none ∧ q.2.1 = enc m (some v) then
+    (h.2.choose_spec.choose, enc h.2.choose none, q.2.2)
   else q
 
-variable (lookup : M → Option Rho) (pk : Rho → M) (inj : Msg → MsgB) (enc : Msg → Rho → MsgB)
-  (t : M)
+/-- The key a query names: the one in its message for a query at the base key with a pair,
+and its own key otherwise. -/
+def kqOf (enc : Msg → Option M → MsgB) (t : M) (q : M × MsgB × W) : M :=
+  if h : q.1 = t ∧ ∃ m v, q.2.1 = enc m (some v) then h.2.choose_spec.choose else q.1
+
+variable (lookup lookup' : M → Option Rho) (enc : Msg → Option M → MsgB) (t : M)
 
 /-- A query at a key the lookup knows goes to the base key with the pair as the message. -/
-theorem redir_inj (hinj : Function.Injective inj) (v : M) (ρ : Rho) (hv : lookup v = some ρ)
-    (m : Msg) (w : W) : redir lookup pk inj enc t (v, inj m, w) = (t, enc m ρ, w) := by
-  have h : ∃ m' ρ', lookup (v, inj m, w).1 = some ρ' ∧ (v, inj m, w).2.1 = inj m' :=
-    ⟨m, ρ, hv, rfl⟩
+theorem redir_none (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (v : M) (hv : lookup v ≠ none) (m : Msg) (w : W) :
+    redir lookup enc t (v, enc m none, w) = (t, enc m (some v), w) := by
+  have h : lookup (v, enc m none, w).1 ≠ none ∧ ∃ m', (v, enc m none, w).2.1 = enc m' none :=
+    ⟨hv, m, rfl⟩
   unfold redir
   rw [dite_eq_left h]
-  have h1 := h.choose_spec.choose_spec
-  have e1 : h.choose_spec.choose = ρ := Option.some.inj (h1.1.symm.trans hv)
-  have e2 : h.choose = m := (hinj h1.2).symm
-  rw [e1, e2]
+  have e2 : h.2.choose = m := (henc _ _ _ _ h.2.choose_spec).1.symm
+  rw [e2]
 
 /-- The query at the base key with the pair as the message goes back. -/
-theorem redir_enc (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ pk ρ = pk ρ')
-    (hne : ∀ m m' ρ, enc m ρ ≠ inj m') (ρ : Rho) (hv : lookup (pk ρ) = some ρ) (m : Msg)
-    (w : W) : redir lookup pk inj enc t (t, enc m ρ, w) = (pk ρ, inj m, w) := by
-  have h0 : ¬ ∃ m' ρ', lookup (t, enc m ρ, w).1 = some ρ' ∧ (t, enc m ρ, w).2.1 = inj m' := by
-    rintro ⟨m', ρ', -, h⟩
-    exact hne _ _ _ h
-  have h : (t, enc m ρ, w).1 = t
-      ∧ ∃ m' ρ', lookup (pk ρ') = some ρ' ∧ (t, enc m ρ, w).2.1 = enc m' ρ' :=
-    ⟨rfl, m, ρ, hv, rfl⟩
+theorem redir_some (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (v : M) (hv : lookup v ≠ none) (m : Msg) (w : W) :
+    redir lookup enc t (t, enc m (some v), w) = (v, enc m none, w) := by
+  have h0 : ¬ (lookup (t, enc m (some v), w).1 ≠ none
+      ∧ ∃ m', (t, enc m (some v), w).2.1 = enc m' none) := by
+    rintro ⟨-, m', h⟩
+    have := (henc _ _ _ _ h).2
+    simp at this
+  have h : (t, enc m (some v), w).1 = t
+      ∧ ∃ m' v', lookup v' ≠ none ∧ (t, enc m (some v), w).2.1 = enc m' (some v') :=
+    ⟨rfl, m, v, hv, rfl⟩
   unfold redir
   rw [dite_eq_right h0, dite_eq_left h]
-  have h1 := h.2.choose_spec.choose_spec
-  obtain ⟨e1, e2⟩ := henc _ _ _ _ h1.2
-  exact Prod.ext e2.symm (Prod.ext (congrArg inj e1.symm) rfl)
+  obtain ⟨e1, e2⟩ := henc _ _ _ _ h.2.choose_spec.choose_spec.2
+  exact Prod.ext (Option.some.inj e2).symm
+    (Prod.ext (congrArg (fun x => enc x none) e1.symm) rfl)
 
-/-- The redirection is its own inverse. -/
-theorem redir_involutive (hinj : Function.Injective inj)
-    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ pk ρ = pk ρ')
-    (hne : ∀ m m' ρ, enc m ρ ≠ inj m') (hpk : ∀ v ρ, lookup v = some ρ → pk ρ = v) :
-    Function.Involutive (redir (W := W) lookup pk inj enc t) := by
+/-- Any other query stays. -/
+theorem redir_else (v : M) (x : MsgB) (w : W)
+    (h1 : ¬ (lookup v ≠ none ∧ ∃ m, x = enc m none))
+    (h2 : ¬ (v = t ∧ ∃ m v', lookup v' ≠ none ∧ x = enc m (some v'))) :
+    redir lookup enc t (v, x, w) = (v, x, w) := by
+  unfold redir
+  rw [dite_eq_right h1, dite_eq_right h2]
+
+/-- The redirection is its own inverse when the lookup knows the base key. -/
+theorem redir_involutive (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (ht : lookup t ≠ none) : Function.Involutive (redir (W := W) lookup enc t) := by
   rintro ⟨v, x, w⟩
-  by_cases h1 : ∃ m ρ, lookup v = some ρ ∧ x = inj m
-  · obtain ⟨m, ρ, hv, rfl⟩ := h1
-    rw [redir_inj lookup pk inj enc t hinj v ρ hv m w,
-      redir_enc lookup pk inj enc t henc hne ρ (by rw [hpk v ρ hv]; exact hv) m w, hpk v ρ hv]
-  · by_cases h2 : v = t ∧ ∃ m ρ, lookup (pk ρ) = some ρ ∧ x = enc m ρ
-    · obtain ⟨rfl, m, ρ, hv, rfl⟩ := h2
-      rw [redir_enc lookup pk inj enc v henc hne ρ hv m w,
-        redir_inj lookup pk inj enc v hinj (pk ρ) ρ hv m w]
-    · have e : redir lookup pk inj enc t (v, x, w) = (v, x, w) := by
-        unfold redir
-        rw [dite_eq_right h1, dite_eq_right h2]
-      rw [e, e]
+  by_cases h1 : lookup v ≠ none ∧ ∃ m, x = enc m none
+  · obtain ⟨hv, m, rfl⟩ := h1
+    rw [redir_none lookup enc t henc v hv m w, redir_some lookup enc t henc v hv m w]
+  · by_cases h2 : v = t ∧ ∃ m v', lookup v' ≠ none ∧ x = enc m (some v')
+    · obtain ⟨rfl, m, v', hv, rfl⟩ := h2
+      rw [redir_some lookup enc v henc v' hv m w, redir_none lookup enc v henc v' hv m w]
+    · rw [redir_else lookup enc t v x w h1 h2, redir_else lookup enc t v x w h1 h2]
 
-theorem redir_injective (hinj : Function.Injective inj)
-    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ pk ρ = pk ρ')
-    (hne : ∀ m m' ρ, enc m ρ ≠ inj m') (hpk : ∀ v ρ, lookup v = some ρ → pk ρ = v) :
-    Function.Injective (redir (W := W) lookup pk inj enc t) :=
-  (redir_involutive lookup pk inj enc t hinj henc hne hpk).injective
+theorem redir_injective (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (ht : lookup t ≠ none) : Function.Injective (redir (W := W) lookup enc t) :=
+  (redir_involutive lookup enc t henc ht).injective
 
-/-- The hypotheses on `enc` have a model with finitely many base messages: a base message is
-a game message or a game message with a key. -/
-theorem redir_model (pk : Rho → M) :
-    Function.Injective (Sum.inl : Msg → Msg ⊕ Msg × M)
-      ∧ (∀ m m' ρ ρ', (Sum.inr (m, pk ρ) : Msg ⊕ Msg × M) = Sum.inr (m', pk ρ')
-          → m = m' ∧ pk ρ = pk ρ')
-      ∧ ∀ m m' ρ, (Sum.inr (m, pk ρ) : Msg ⊕ Msg × M) ≠ Sum.inl m' :=
-  ⟨Sum.inl_injective, fun _ _ _ _ h => Prod.mk.inj (Sum.inr.inj h), fun _ _ _ h => by cases h⟩
+/-- The redirected oracle at a key the lookup knows. -/
+theorem redir_apply {C : Type*} (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (H : M × MsgB × W → C) (v : M) (ρ : Rho) (hv : lookup v = some ρ) (m : Msg) (w : W) :
+    (H ∘ redir lookup enc t) (v, enc m none, w) = H (t, enc m (some v), w) := by
+  rw [Function.comp_apply, redir_none lookup enc t henc v (by rw [hv]; simp) m w]
+
+/-- Two lookups redirect a query differently only if they differ at its key, or it is at the
+base key with a pair and they differ at the key of the pair. -/
+theorem redir_change (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (x : M × MsgB × W) (h : redir lookup enc t x ≠ redir lookup' enc t x) :
+    lookup x.1 ≠ lookup' x.1
+      ∨ (x.1 = t ∧ ∃ m v, x.2.1 = enc m (some v) ∧ lookup v ≠ lookup' v) := by
+  obtain ⟨v, x, w⟩ := x
+  by_contra hc
+  push Not at hc
+  obtain ⟨hl, hd⟩ := hc
+  apply h
+  have hl : lookup v = lookup' v := hl
+  by_cases h1 : lookup v ≠ none ∧ ∃ m, x = enc m none
+  · obtain ⟨hv, m, rfl⟩ := h1
+    rw [redir_none lookup enc t henc v hv m w, redir_none lookup' enc t henc v (hl ▸ hv) m w]
+  · have h1' : ¬ (lookup' v ≠ none ∧ ∃ m, x = enc m none) := by rwa [← hl]
+    by_cases h2 : v = t ∧ ∃ m v', lookup v' ≠ none ∧ x = enc m (some v')
+    · obtain ⟨rfl, m, v', hv, rfl⟩ := h2
+      rw [redir_some lookup enc v henc v' hv m w,
+        redir_some lookup' enc v henc v' (hd rfl m v' rfl ▸ hv) m w]
+    · have h2' : ¬ (v = t ∧ ∃ m v', lookup' v' ≠ none ∧ x = enc m (some v')) := by
+        rintro ⟨rfl, m, v', hv, rfl⟩
+        exact h2 ⟨rfl, m, v', (hd rfl m v' rfl).symm ▸ hv, rfl⟩
+      rw [redir_else lookup enc t v x w h1 h2, redir_else lookup' enc t v x w h1' h2']
+
+/-- The key a query at the base key with a pair names is the pair's. -/
+theorem kqOf_pair (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (m : Msg) (v : M) (w : W) : kqOf enc t (t, enc m (some v), w) = v := by
+  have h : (t, enc m (some v), w).1 = t
+      ∧ ∃ m' v', (t, enc m (some v), w).2.1 = enc m' (some v') := ⟨rfl, m, v, rfl⟩
+  unfold kqOf
+  rw [dite_eq_left h]
+  exact (Option.some.inj (henc _ _ _ _ h.2.choose_spec.choose_spec).2).symm
+
+theorem kqOf_ne (q : M × MsgB × W) (h : q.1 ≠ t) : kqOf enc t q = q.1 := by
+  unfold kqOf
+  rw [dite_eq_right fun hh => h hh.1]
+
+/-- The message of the converted forgery was not asked of the base signing oracle. -/
+theorem fresh_pair (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (asked : Set Msg) (μ : Msg) (v : M) (hμ : μ ∉ asked) :
+    enc μ (some v) ∉ {x | ∃ m ∈ asked, ∃ v', x = enc m (some v')} := by
+  rintro ⟨m, hm, v', h⟩
+  exact hμ ((henc _ _ _ _ h).1 ▸ hm)
+
+/-- `sign_sim` for the redirected oracle: what `Game.ident` asks of the two signers. -/
+theorem sign_sim_redir [CommRing R] [AddCommGroup L] [Module R L] [AddCommGroup M] [Module R M]
+    [AddCommGroup W] (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (H : M × MsgB × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
+    (tρ : M) (s s' : L) (μ : Msg) (ρ : Rho) (r : L) (e₂ : M) (hv : lookup tρ = some ρ) :
+    sign (H ∘ redir lookup enc t) A p rt rnd tρ (s + s') (enc μ none) r e₂
+      = conv A p rt rnd t tρ s' (sign H A p rt rnd t s (enc μ (some tρ)) r e₂) :=
+  sign_sim H _ A p rt rnd t tρ s s' (enc μ none) (enc μ (some tρ)) r e₂
+    (fun w => redir_apply lookup enc t henc H tρ ρ hv μ w)
+
+/-- The hypothesis on `enc` has a model with finitely many base messages when the game's
+messages and the keys are finitely many: a base message is a game message, alone or with a
+key. -/
+theorem enc_model (m m' : Msg) (o o' : Option M)
+    (h : ((m, o) : Msg × Option M) = (m', o')) : m = m' ∧ o = o' :=
+  Prod.mk.inj h
 
 end
 
 #print axioms redir_involutive
-#print axioms redir_model
+#print axioms redir_change
+#print axioms sign_sim_redir

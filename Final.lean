@@ -27,8 +27,8 @@ theorem countRuns_eq {Q C Ω : Type} [Fintype Q] [Fintype C] [Fintype Ω]
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S Coin : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω0 S Coin : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
 
 theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
@@ -37,14 +37,15 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (pk : Ω0 → Rho → MV q (Fin k × Fin N)) (s' : Ω0 → Rho → MV q (Fin ℓ × Fin N))
     (e' : Ω0 → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
     (ok : List Rho → Rho → Prop)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (a : Ω0 → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
+    (a : Ω0 → Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
@@ -54,20 +55,20 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hkey : ∀ ω ρ, pk ω ρ = t ω + A (s' ω ρ) + e' ω ρ)
     (h0 : ∀ ω, ‖s' ω ρ0‖ ≤ bs ∧ ‖e' ω ρ0‖ ≤ be)
     (hfit : ∀ ω, (a ω).fits n) (hq : ∀ ω, (a ω).asks qh) (hs : ∀ ω, (a ω).signs ns) :
-    countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
-            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) o.1.1 o.1.2.2)
+            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []))
         * (Fintype.card S * Fintype.card (Fin n → S))
-        * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
+        * (Fintype.card ((MV q (Fin k × Fin N) × MsgB) × Fin ns → Ch)
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
-      ≤ countRuns (fun p : ((MV q (Fin k × Fin N) × Msg)
+      ≤ countRuns (fun p : ((MV q (Fin k × Fin N) × MsgB)
               × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch)
             × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)) =>
           shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -90,23 +91,23 @@ theorem hd_le_prog (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card Coin * Fintype.card (Fin ns → Coin))
           * (Fintype.card S * Fintype.card (Fin n → S))
         + qh * mc * ns * Fintype.card Coin ^ ns
-          * allRuns ((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
+          * allRuns ((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
               ((Ω0 × (Fin n → S)) × (Fin ns → Coin))
           * (Fintype.card S * Fintype.card (Fin n → S))
-        + countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+        + countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
           ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
               (t p.2.1.1) (sk p.2.1.1) ρ0 (pk p.2.1.1) (s' p.2.1.1) step ok
               (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a p.2.1.1) [] 0 []).2.1,
             bs < ‖s' p.2.1.1 ρ‖ ∨ be < ‖e' p.2.1.1 ρ‖)
           * (Fintype.card S * Fintype.card (Fin n → S))
-          * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
+          * (Fintype.card ((MV q (Fin k × Fin N) × MsgB) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin)))
         + ((qh + n + 1) * m * n * Fintype.card S ^ n
             + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
-          * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+          * allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
-          * (Fintype.card ((MV q (Fin k × Fin N) × Msg) × Fin ns → Ch)
+          * (Fintype.card ((MV q (Fin k × Fin N) × MsgB) × Fin ns → Ch)
             * (Fintype.card Coin * Fintype.card (Fin ns → Coin))) := by
   have h1 := raccoon_reduction_keyed (Ω' := Ω0 × (Fin ns → Coin)) g ch hch A B bs be hPt hmidt
     hqt hPw hmidw hqw enc henc ρ0 (fun ω => t ω.1) (fun ω => sk ω.1) (fun ω => pk ω.1)

@@ -25,25 +25,25 @@ theorem swap_count (F : X × ((A × B) × D) → Prop) :
 
 end swap
 
-variable {R L M W Msg Rho Ch Out Ω0 T Coin : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch Out Ω0 T Coin : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
-  [Fintype Ω0] [Fintype T] [Fintype Coin] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
+  [Fintype Ω0] [Fintype T] [Fintype Coin] [Fintype M] [Fintype MsgB] [Fintype W] [Fintype Ch]
 
 theorem short_le_prog (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : Ω0 → M) (s : Ω0 → L) (ρ0 : Rho) (pk : Ω0 → Rho → M)
+    (enc : Msg → Option M → MsgB) (t : Ω0 → M) (s : Ω0 → L) (ρ0 : Rho) (pk : Ω0 → Rho → M)
     (s' : Ω0 → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : Ω0 → T → ℕ → Rho) (γ : Coin → L × M) (c0 : Coin)
-    (N' q m : ℕ) (a : Ω0 → Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
-    (P : (M × Msg × W → Ch) → (Ω0 × (Fin N' → Coin)) × T → Out × List Rho × List Msg → Prop)
+    (N' q m : ℕ) (a : Ω0 → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
+    (P : (M × MsgB × W → Ch) → (Ω0 × (Fin N' → Coin)) × T → Out × List Rho × List Msg → Prop)
     (hm : ∀ w, (Finset.univ.filter fun c : Coin => rnd (A (γ c).1 + (γ c).2) = w).card ≤ m)
     (hs : ∀ ω, (a ω).signs N') (hq : ∀ ω, (a ω).asks q) :
-    Fintype.card {y : (M × Msg × W → Ch) × ((Ω0 × (Fin N' → Coin)) × T) //
+    Fintype.card {y : (M × MsgB × W → Ch) × ((Ω0 × (Fin N' → Coin)) × T) //
         P y.1 y.2 (runSim (schemeSys ch A pr rt rnd enc (t y.2.1.1) (s y.2.1.1) ρ0
           (pk y.2.1.1) (s' y.2.1.1) step ok (ρs y.2.1.1 y.2.2)
           fun i => γ (str c0 N' y.2.1.2 i)) y.1 (a y.2.1.1) [] 0 [])}
-        * Fintype.card ((M × Msg) × Fin N' → Ch)
+        * Fintype.card ((M × MsgB) × Fin N' → Ch)
         * (Fintype.card Coin * Fintype.card (Fin N' → Coin))
-      ≤ Fintype.card {p : ((M × Msg) × (W ⊕ Fin N') → Ch) × ((Ω0 × T) × (Fin N' → Coin)) //
+      ≤ Fintype.card {p : ((M × MsgB) × (W ⊕ Fin N') → Ch) × ((Ω0 × T) × (Fin N' → Coin)) //
           P (fun x => (p.1 ∘ (progSys (fun μ => (t p.2.1.1, μ))
                 (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
                 (fun c => baseSg ch A pr rt rnd (t p.2.1.1) (s p.2.1.1) (γ c)) N'
@@ -57,8 +57,8 @@ theorem short_le_prog (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M
                 step ok (ρs p.2.1.1 p.2.1.2) (a p.2.1.1) [] []).lift N') 0 0 []).1}
           * (Fintype.card Coin * Fintype.card (Fin N' → Coin))
         + q * m * N' * Fintype.card Coin ^ N'
-          * allRuns ((M × Msg) × (W ⊕ Fin N')) Ch ((Ω0 × T) × (Fin N' → Coin)) := by
-  let F : ((M × Msg) × (W ⊕ Fin N') → Ch) × ((Ω0 × (Fin N' → Coin)) × T) → Prop := fun y =>
+          * allRuns ((M × MsgB) × (W ⊕ Fin N')) Ch ((Ω0 × T) × (Fin N' → Coin)) := by
+  let F : ((M × MsgB) × (W ⊕ Fin N') → Ch) × ((Ω0 × (Fin N' → Coin)) × T) → Prop := fun y =>
     P (fun x => y.1 ((x.1, x.2.1), .inl x.2.2)) y.2
       (runRealP (progSys (fun μ => (t y.2.1.1, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
         (fun c => baseSg ch A pr rt rnd (t y.2.1.1) (s y.2.1.1) (γ c)) N'

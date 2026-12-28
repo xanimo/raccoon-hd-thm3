@@ -77,19 +77,19 @@ theorem prog_acc (t : Ω → M) (Wf : Ω → Coin → W) (sg : Ω → Coin → C
   rfl
 
 /-- The candidate the reduction's converted forgery gives. -/
-def solOf (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W) (up : W → M)
-    (enc : Msg → Rho → Msg) (t : M) (pk : Rho → M) (s' : Rho → L)
-    (o : (Msg × Rho × (R × L × W)) × List Rho × List Msg) : Msg × W × L × M :=
-  (enc o.1.1 o.1.2.1, commit A pr rt rnd (pk o.1.2.1) o.1.2.2,
+def solOf {Mg : Type} (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W) (up : W → M)
+    (enc : Mg → Option M → Msg) (t : M) (pk : Rho → M) (s' : Rho → L)
+    (o : (Mg × Rho × (R × L × W)) × List Rho × List Mg) : Msg × W × L × M :=
+  (enc o.1.1 (some (pk o.1.2.1)), commit A pr rt rnd (pk o.1.2.1) o.1.2.2,
     o.1.2.2.2.1 - o.1.2.2.1 • s' o.1.2.1,
     up (commit A pr rt rnd (pk o.1.2.1) o.1.2.2)
       - (A (o.1.2.2.2.1 - o.1.2.2.1 • s' o.1.2.1) - o.1.2.2.1 • t))
 
-theorem short_acc (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W)
-    (up : W → M) (Nm : AddGroupSeminorm (L × M)) (B : ℝ) (enc : Msg → Rho → Msg)
+theorem short_acc {Mg : Type} (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M) (rnd : M → W)
+    (up : W → M) (Nm : AddGroupSeminorm (L × M)) (B : ℝ) (enc : Mg → Option M → Msg)
     (t : Ω → M) (pk : Ω → Rho → M) (s' : Ω → Rho → L) (Wf : Ω → Coin → W)
     (sg : Ω → Coin → Ch → R × L × W) (N q : ℕ) (cs : Ω → ℕ → Coin)
-    (adv : Ω → SA (M × Msg) W Ch (R × L × W) Msg ((Msg × Rho × (R × L × W)) × List Rho × List Msg))
+    (adv : Ω → SA (M × Msg) W Ch (R × L × W) Msg ((Mg × Rho × (R × L × W)) × List Rho × List Mg))
     (hq : ∀ ω, (adv ω).asks q) (hfit : ∀ ω, (adv ω).fits N) :
     (univ.filter fun p : ((M × Msg) × (W ⊕ Fin N) → Ch) × Ω =>
         shortEv ch A pr rt rnd up Nm B enc (t p.2) (pk p.2) (s' p.2)

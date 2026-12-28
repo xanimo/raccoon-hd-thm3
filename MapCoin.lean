@@ -48,7 +48,7 @@ theorem bH_map (π : Coin → Coin') (key : Msg → Kq) (Wh : Coin' → C → W)
 end bh
 
 section ev
-variable {R L M W Msg Rho Ch Coin Coin' Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch Coin Coin' Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 theorem hintOf_map (π : Coin → Coin') (ch : Ch → R) (s : L) (e : M) (γ : Coin' → L × M)
@@ -61,11 +61,11 @@ theorem hsmp_map (π : Coin → Coin') (ch : Ch → R) (s : L) (e : M) (γ : Coi
   simp only [hsmp, hintOf_map, str_map]
 
 theorem uniB_map (π : Coin → Coin') (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
-    (rnd : M → W) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (rnd : M → W) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin' → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
     (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) :
     uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' (γ ∘ π) c0 n ns w0 a ω
       = uniB ch A p rt rnd enc ρ0 g step ok sk e0 s' e' γ (π c0) n ns w0 a
@@ -90,11 +90,11 @@ theorem mask_map (π : Coin → Coin') (γ : Coin' → L × M) (c0 : Coin) (N : 
 
 theorem extU2_map [Inhabited Ch] (π : Coin → Coin') (ch : Ch → R) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin' → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
     (Qn : ℕ) (y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin Qn → Ch)) × Ch) :
     extU2 ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' (γ ∘ π) c0 n ns w0 a Qn y
       = extU2 ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ (π c0) n ns w0 a Qn
@@ -104,12 +104,12 @@ theorem extU2_map [Inhabited Ch] (π : Coin → Coin') (ch : Ch → R) (A : L �
 
 theorem gameEvS_map [Inhabited Ch] (π : Coin → Coin') (ch : Ch → R) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin' → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
-    (y : (((M × Msg) × (W ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
+    (y : (((M × MsgB) × (W ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))
       × (Fin ns → Ch)) :
     gameEvS ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' (γ ∘ π) c0 n ns w0 a key y
       = gameEvS ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ (π c0) n ns w0 a key

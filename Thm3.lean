@@ -1,9 +1,9 @@
 /-
 The repair of theorem 3 of eprint 2026/380, for one fixed base oracle and fixed coins.
 
-Covers: the simulated signature equals the rerandomized signer's on the same coins,
-the map from the adversary's hash queries to base queries is injective, the converted
-forgery is fresh and verifies under the base key with a larger bound.
+Covers: the simulated signature equals the rerandomized signer's on the same coins and the
+converted forgery verifies under the base key with a larger bound. The map from the
+adversary's hash queries to base queries is in Redir.lean.
 Does not cover: probability. That the adversary's view is the real one outside the
 bad events, and the chance of those events, are argued in theorem3-repair.md.
 
@@ -69,58 +69,6 @@ theorem diff_identity (A : L →ₗ[R] M) (p c : R) (t tρ th thρ δ δρ e' : 
 
 end algebra
 
-section queries
-
-/-- Where a hash query of the adversary goes: a key that is the base key or a rerandomized
-one goes to the base key with the tweak in the message. -/
-def redirect (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M) (q : M × Msg × W) :
-    M × Msg × W :=
-  match lookup q.1 with
-  | some ρ => (t, enc q.2.1 ρ, q.2.2)
-  | none => q
-
-/-- With no two tweaks on one key and the base key among them, no two queries meet. -/
-theorem redirect_injective (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M)
-    (pk : Rho → M) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
-    (hpk : ∀ v ρ, lookup v = some ρ → pk ρ = v) (ht : lookup t ≠ none) :
-    Function.Injective (redirect (W := W) lookup enc t) := by
-  rintro ⟨v, m, w⟩ ⟨v', m', w'⟩ h
-  unfold redirect at h
-  cases hv : lookup v with
-  | some ρ =>
-    cases hv' : lookup v' with
-    | some ρ' =>
-      simp only [hv, hv', Prod.mk.injEq] at h
-      obtain ⟨hm, hρ⟩ := henc _ _ _ _ h.2.1
-      have : v = v' := by rw [← hpk v ρ hv, ← hpk v' ρ' hv', hρ]
-      simp [this, hm, h.2.2]
-    | none =>
-      simp only [hv, hv', Prod.mk.injEq] at h
-      exact absurd (h.1 ▸ hv') ht
-  | none =>
-    cases hv' : lookup v' with
-    | some ρ' =>
-      simp only [hv, hv', Prod.mk.injEq] at h
-      exact absurd (h.1.symm ▸ hv) ht
-    | none =>
-      simpa [hv, hv'] using h
-
-/-- A query at a key the lookup knows goes to the base key with the tweak in the message. -/
-theorem redirect_apply {C : Type*} (lookup : M → Option Rho) (enc : Msg → Rho → Msg) (t : M)
-    (H : M × Msg × W → C) (v : M) (ρ : Rho) (hv : lookup v = some ρ) (m : Msg) (w : W) :
-    (H ∘ redirect lookup enc t) (v, m, w) = H (t, enc m ρ, w) := by
-  simp [redirect, hv]
-
-/-- The message of the converted forgery was not asked of the base signing oracle. -/
-theorem fresh (enc : Msg → Rho → Msg)
-    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
-    (asked : Set Msg) (μ : Msg) (ρ : Rho) (hμ : μ ∉ asked) :
-    enc μ ρ ∉ {x | ∃ m ∈ asked, ∃ ρ', x = enc m ρ'} := by
-  rintro ⟨m, hm, ρ', h⟩
-  exact hμ ((henc _ _ _ _ h).1 ▸ hm)
-
-end queries
-
 section forgery
 variable [SeminormedAddCommGroup M] [Module R M] [AddCommGroup W]
 
@@ -137,7 +85,7 @@ def verifyK {K : Type*} (H' : K × Msg × W → R) (A : L →ₗ[R] M) (p : R) (
 
 /-- It is `verify` with the hash keyed by the identifier, so every statement about `verify`
 for an arbitrary hash covers it. What it adds is that two keys in play must not share an
-identifier, which `redirect_injective` asks of the lookup. -/
+identifier, which `redir_injective` of Redir.lean asks of the lookup. -/
 theorem verifyK_iff {K : Type*} (H' : K × Msg × W → R) (κ : M → K) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (N : AddGroupSeminorm (L × W)) (B : ℝ) (t : M) (μ : Msg)
     (σ : R × L × W) :
@@ -204,16 +152,5 @@ def rverify (H : M × Msg × W → R) (A : L →ₗ[R] M) (up : W → M) (N : Ad
 
 end residual
 
-/-- `sign_sim` for the redirected oracle: what `Game.ident` asks of the two signers. -/
-theorem sign_sim_redirect [AddCommGroup M] [Module R M] [AddCommGroup W]
-    (lookup : M → Option Rho) (enc : Msg → Rho → Msg)
-    (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (t tρ : M) (s s' : L) (μ : Msg) (ρ : Rho) (r : L) (e₂ : M) (hv : lookup tρ = some ρ) :
-    sign (H ∘ redirect lookup enc t) A p rt rnd tρ (s + s') μ r e₂
-      = conv A p rt rnd t tρ s' (sign H A p rt rnd t s (enc μ ρ) r e₂) :=
-  sign_sim H _ A p rt rnd t tρ s s' μ (enc μ ρ) r e₂
-    (fun w => redirect_apply lookup enc t H tρ ρ hv μ w)
-
 #print axioms sign_sim
-#print axioms redirect_injective
 #print axioms forgery_transfers

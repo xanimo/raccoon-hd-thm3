@@ -25,7 +25,7 @@ inductive AdvH (Qh Ch' Q C Kx ι Rho Sg Msg : Type) : Type
       AdvH Qh Ch' Q C Kx ι Rho Sg Msg
 
 section tree
-variable {Qh Ch' Q C Kx ι Rho Sg Msg Coin Out : Type}
+variable {Qh Ch' Q C Kx ι Rho Sg Msg MsgB Coin Out : Type}
 
 /-- The adversary with the hardened hash answered by Gh. -/
 def rsv (Gh : Qh → Ch') : AdvH Qh Ch' Q C Kx ι Rho Sg Msg → AdvC Q C Kx ι Rho Sg Msg
@@ -223,8 +223,8 @@ end runs
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch S Coin Kx ι : Type} [Fintype S] [Fintype Coin]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch S Coin Kx ι : Type} [Fintype S] [Fintype Coin]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty S]
   {Qh Ch' K ιh : Type} [Fintype Qh] [Fintype Ch'] [Nonempty Ch'] [Fintype K] [Nonempty K]
@@ -239,7 +239,8 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : (ιh → Ch') → MV q (Fin k × Fin N)) (sk : (ιh → Ch') → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ)
@@ -250,7 +251,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs0 : sP ρ0 = 0) (he0 : eP ρ0 = 0) (hlvl : ∀ a b, lvl (step a b) = lvl a + 1)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (aH : MV q (Fin k × Fin N) → AdvH Qh Ch' (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin
+    (aH : MV q (Fin k × Fin N) → AdvH Qh Ch' (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin
       N))
       Ch Kx ι Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg)
     (hgood : ∀ y, ‖sP (g y)‖ ≤ bs ∧ ‖eP (g y)‖ ≤ be)
@@ -266,7 +267,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (e0 : (ιh → Ch') → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
     ∃ Gh0 : Qh → Ch',
-    hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin
+    hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin
       N) → Ch)
         (cn : Fin ns → Coin) (sd : Fin n → S) (ys : ιh → Ch') =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
@@ -274,7 +275,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t ys) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runC (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t ys) (sk ys) ρ0 (pkU A sP eP (t ys))
             sP step (okD lvl D ρ0)
@@ -298,7 +299,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
                 y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × (((ιh → Ch') × (Fin n → S)) × (Fin ns →
               Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)))
-        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin
+        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin
           N) ⊕ Fin ns) → Ch) × (((ιh → Ch') × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
@@ -307,9 +308,9 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key =>
               flatC un (nk key) lvl D ρ0 (rsv Gh0 (aH key)) (fun _ => none) []) (t y.1.2.1.1)
                 ((y.1.1, y.1.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
             Ch) × (((ιh → Ch') × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
-          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin
+          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin
             N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × (((ιh → Ch') × (Fin n → S)) × (Fin ns →
               Coin)))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -319,7 +320,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key =>
               flatC un (nk key) lvl D ρ0 (rsv Gh0 (aH key)) (fun _ => none) []) y.1.2.1 ((y.1.1,
                 y.1.2.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) →
             Ch) × (MV q (Fin k × Fin N) × (((ιh → Ch') × (Fin n → S)) × (Fin ns → Coin)))) × (Fin
               ns → Ch)))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
@@ -328,7 +329,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
         + (qH : ℝ) / Fintype.card K := by
   have : Nonempty Coin := ⟨c0⟩
   obtain ⟨Gh0, h⟩ := hard_game (K := K) xs hx hpt _
-    (fun (G : MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (fun (G : MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
         (cn : Fin ns → Coin) (sd : Fin n → S) (ys : ιh → Ch') =>
           (runT (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t ys) (sk ys) ρ0 (pkU A sP eP (t ys))
@@ -339,7 +340,7 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t ys) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2)
             (aH (t ys)) (fun _ => none) [] 0 []))
     (fun Gh G cn sd ys => runT_trF _ _ _ _ _ _ _ Gh _ _ _ _ _) qH
     (fun G cn sd ys => runT_fits _ _ _ _ _ _ _ _ _ (hqH _) _ _ _ _)

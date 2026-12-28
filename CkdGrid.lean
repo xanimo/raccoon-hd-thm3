@@ -18,8 +18,8 @@ noncomputable section
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S ι : Type} [Fintype S] [Fintype Ω0]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω0 S ι : Type} [Fintype S] [Fintype Ω0]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S] {P : ℕ}
 
@@ -31,7 +31,8 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ)
@@ -48,7 +49,7 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (γ' : (Fin P → ℤ × ℤ) → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Fin P → Pts hG NG)
     (n ns qh m : ℕ) (x0 : S) (hkP : P ≤ 1152 * 2 ^ 20) (hk : ns * P ≤ 1152 * 2 ^ 20)
     (μ : ℝ) (hμ0 : 0 ≤ μ)
-    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch ι Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg)
     (hgood : ∀ y, ‖sP (g y)‖ ≤ bs ∧ ‖eP (g y)‖ ≤ be)
     (hpk0 : ∀ ω, pkU A sP eP (t ω) ρ0 = t ω)
@@ -60,21 +61,21 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (aK key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    ∃ M : ℕ, (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    ∃ M : ℕ, (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → (Fin P → Pts hG NG))) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runK (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
             sP step (okD lvl D ρ0)
             (fun i => (γ' ∘ fun c j => out (c j).1) (str c0 ns p.2.1.2 i)) n p.2.2) p.1 lvl D ρ0
                 (aK (t p.2.1.1))
             (fun _ => none) [] 0 [])) : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → (Fin P → Pts hG NG))) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
@@ -94,7 +95,7 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (fun j => out (c0 j).1) n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none)
             (qh + ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2)))
             + (1 / 2 : ℝ) ^ 74))
-        + (mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k ×
+        + (mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k ×
             Fin N) ⊕ Fin ns) → Ch) × (Ω0 × (Fin n → S))) × (Fin ns → Ch))
             (v : Fin ns × Fin P → ℤ × ℤ) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -104,7 +105,7 @@ theorem hd_ckd_grid (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ'
             (fun j => out (c0 j).1) n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none)
             (t x.1.2.1) ((x.1.1, (x.1.2, fun s j => v (s, j))), x.2))
-          - mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k ×
+          - mixQ (boxI M) (Qid σ2) (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k ×
               Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × (Ω0 × (Fin n → S)))) × (Fin ns → Ch))
             (v : Fin ns × Fin P → ℤ × ℤ) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)

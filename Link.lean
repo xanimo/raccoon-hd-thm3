@@ -2,8 +2,9 @@
 The reduction of the hd game as an adversary against the base signer.
 
 `toSA` is the reduction as an `SA`: it issues the tweaks itself, sends a hash query through
-the redirect, asks the base signer for ⟨μ, ρ⟩ and converts the answer. `toSA_run`: its run in
-the base game of `Prog.lean` with oracle G is the run `runSim` of `schemeSys` with the oracle
+the redirect, asks the base signer for the pair of μ and the handle's key and converts the
+answer. `toSA_run`: its run in the base game of `Prog.lean` with oracle G is the run `runSim`
+of `schemeSys` with the oracle
 G restricted to the commitments, which is the run `raccoon_reduction_weak` counts short
 vectors in. `link_count` is that as a count, so the short-vector term of the hd theorem is
 the left side of `prog_real_le` for this adversary.
@@ -12,7 +13,7 @@ import Keyed
 
 open Classical
 
-variable {R L M W Msg Rho Ch Out : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch Out : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- The base signer as a function of its coins and the challenge hash. -/
@@ -31,15 +32,15 @@ def Adv.signs {Q C Rho Sg Msg Out : Type} : Adv Q C Rho Sg Msg Out → ℕ → P
 
 /-- The reduction. The state is the handles issued and the messages asked. -/
 noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho) :
-    Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out → List Rho → List Msg →
-      SA (M × Msg) W Ch (R × L × W) Msg (Out × List Rho × List Msg)
+    Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out → List Rho → List Msg →
+      SA (M × MsgB) W Ch (R × L × W) MsgB (Out × List Rho × List Msg)
   | .done o, I, ML => .done (o, I, ML)
   | .hash x k, I, ML =>
-    .hash ((redirect (lookupL pk t ρ0 I) enc t x).1,
-        (redirect (lookupL pk t ρ0 I) enc t x).2.1)
-      (redirect (lookupL pk t ρ0 I) enc t x).2.2
+    .hash ((redir (lookupL pk t ρ0 I) enc t x).1,
+        (redir (lookupL pk t ρ0 I) enc t x).2.1)
+      (redir (lookupL pk t ρ0 I) enc t x).2.2
       fun c => toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k c) I ML
   | .rand par k, I, ML =>
     if ok I par then
@@ -48,17 +49,17 @@ noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W
     else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k par) I ML
   | .sign μ ρ k, I, ML =>
     if ρ = ρ0 ∨ ρ ∈ I then
-      .sign (enc μ ρ) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
+      .sign (enc μ (some (pk ρ))) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
         (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML)
     else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML
 
 theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (enc : Msg → Option M → MsgB) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : ℕ → Rho) {Coin : Type} (γ : Coin → L × M) (cs : ℕ → Coin) (N' : ℕ)
-    (G : (M × Msg) × (W ⊕ Fin N') → Ch)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j n' : ℕ)
-    (ML Ml' : List Msg) :
+    (G : (M × MsgB) × (W ⊕ Fin N') → Ch)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j n' : ℕ)
+    (ML : List Msg) (Ml' : List MsgB) :
     (runRealP (progSys (fun μ => (t, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
         (fun c => baseSg ch A p rt rnd t s (γ c)) N' cs) G
         ((toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).lift N') n' j Ml').1
@@ -81,7 +82,7 @@ theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [toSA, hi, ↓reduceIte, SA.lift, runRealP, runSim, progSys, schemeSys, Sys.may,
         if_true]
-      exact ih _ I (j + 1) (n' + 1) (μ :: ML) (enc μ ρ :: Ml')
+      exact ih _ I (j + 1) (n' + 1) (μ :: ML) (enc μ (some (pk ρ)) :: Ml')
     · simp only [toSA, hi, ↓reduceIte, runSim, schemeSys, Sys.may]
       exact ih none I j n' ML Ml'
 
@@ -96,9 +97,9 @@ theorem SA.fits_succ {Kq W C Sg Msg Out : Type} (a : SA Kq W C Sg Msg Out) (m : 
     | succ m => exact fun o => ih o _ (h o)
 
 theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (m : ℕ) (I : List Rho) (ML : List Msg)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (m : ℕ) (I : List Rho) (ML : List Msg)
     (hs : a.signs m) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).fits m := by
   induction a generalizing m I ML with
   | done o => trivial
@@ -121,9 +122,9 @@ theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
         exact SA.fits_succ _ _ (ih none m I ML (hs none))
 
 theorem toSA_asks (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (q : ℕ) (I : List Rho) (ML : List Msg)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (q : ℕ) (I : List Rho) (ML : List Msg)
     (hq : a.asks q) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).asks q := by
   induction a generalizing q I ML with
   | done o => trivial
@@ -169,25 +170,25 @@ theorem inl_count (N' : ℕ) (P : (A' × B' × W' → C') × Ω → Prop) :
 end counting
 
 /-- The runs of the reduction inside the hd theorem, counted as runs of the base game. -/
-theorem link_count {Ω : Type} [Fintype Ω] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
+theorem link_count {Ω : Type} [Fintype Ω] [Fintype M] [Fintype MsgB] [Fintype W] [Fintype Ch]
     (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : Ω → M) (s : Ω → L) (ρ0 : Rho) (pk : Ω → Rho → M)
+    (enc : Msg → Option M → MsgB) (t : Ω → M) (s : Ω → L) (ρ0 : Rho) (pk : Ω → Rho → M)
     (s' : Ω → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : Ω → ℕ → Rho) {Coin : Type} (γ : Coin → L × M)
     (cs : Ω → ℕ → Coin) (N' : ℕ)
-    (a : Ω → Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
-    (P : (M × Msg × W → Ch) → Ω → Out × List Rho × List Msg → Prop) :
-    Fintype.card {y : ((M × Msg) × (W ⊕ Fin N') → Ch) × Ω //
+    (a : Ω → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
+    (P : (M × MsgB × W → Ch) → Ω → Out × List Rho × List Msg → Prop) :
+    Fintype.card {y : ((M × MsgB) × (W ⊕ Fin N') → Ch) × Ω //
         P (fun x => y.1 ((x.1, x.2.1), .inl x.2.2)) y.2
           (runRealP (progSys (fun μ => (t y.2, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
             (fun c => baseSg ch A p rt rnd (t y.2) (s y.2) (γ c)) N' (cs y.2)) y.1
             ((toSA A p rt rnd enc (t y.2) ρ0 (pk y.2) (s' y.2) step ok (ρs y.2) (a y.2) [] []).lift N')
             0 0 []).1}
-      = Fintype.card {y : (M × Msg × W → Ch) × Ω //
+      = Fintype.card {y : (M × MsgB × W → Ch) × Ω //
           P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
             step ok (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) [] 0 [])}
-        * Fintype.card ((M × Msg) × Fin N' → Ch) := by
-  have h := inl_count N' (fun y : (M × Msg × W → Ch) × Ω =>
+        * Fintype.card ((M × MsgB) × Fin N' → Ch) := by
+  have h := inl_count N' (fun y : (M × MsgB × W → Ch) × Ω =>
     P y.1 y.2 (runSim (schemeSys ch A p rt rnd enc (t y.2) (s y.2) ρ0 (pk y.2) (s' y.2)
       step ok (ρs y.2) fun i => γ (cs y.2 i)) y.1 (a y.2) [] 0 []))
   refine Eq.trans ?_ h

@@ -74,7 +74,7 @@ theorem acc_prob {Qx C Ω : Type} [Fintype Qx] [Fintype C] [Fintype Ω] [Nonempt
   nlinarith [mul_le_mul_of_nonneg_right hr hΩ.le]
 
 section ev
-variable {R L M W Msg Rho Ch Coin Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch Coin Ω0 S : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- The derived keys of a public key. -/
@@ -83,12 +83,12 @@ def pkU (A : L →ₗ[R] M) (s' : Rho → L) (e' : Rho → M) (key : M) : Rho �
 
 /-- `hintEv` in the hint-form game with public key `key`. -/
 def gameEv (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
-    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
-    (x : ((M × Msg) × (W ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) : Prop :=
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) (key : M)
+    (x : ((M × MsgB) × (W ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) : Prop :=
   hintEv ch A p rt rnd up Nm Br enc key (pkU A (s' x.2.1.1) (e' x.2.1.1) key) (s' x.2.1.1) ns x.1
     (hintGame ch A p rt rnd (hintOf ch (sk x.2.1.1) (e0 x.2.1.1) γ) ns w0 (str c0 ns x.2.2) key
       x.1 (toSA A p rt rnd enc key ρ0 (pkU A (s' x.2.1.1) (e' x.2.1.1) key) (s' x.2.1.1)
@@ -96,19 +96,19 @@ def gameEv (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M �
 
 /-- The hint-form game with a uniform key ω.1, as the hash-only algorithm `bH`. -/
 noncomputable def uniB (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) :
-    M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)) → HA (((M × Msg) × (W ⊕ Fin ns)) × W) Ch
-      (((((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List Msg) × (ℕ → W)) × Ch) :=
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) :
+    M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)) → HA (((M × MsgB) × (W ⊕ Fin ns)) × W) Ch
+      (((((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) × Ch) :=
   bHΩ (fun ω μ => (ω.1, μ))
     (fun ω c x => rnd (A (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).1 - ch x • ω.1
       + (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).2))
     (fun ω c x => hintSg A p rt rnd ω.1 (ch x) (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).1
       (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).2)
-    ns w0 (fun ω => str c0 ns ω.2.2) (fun ω => fkT enc ω.1)
+    ns w0 (fun ω => str c0 ns ω.2.2) (fun ω => fkT enc ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1))
     (fun ω => fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1))
     (fun ω => toSA A p rt rnd enc ω.1 ρ0 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) (s' ω.2.1.1)
       step ok (str ρ0 n (g ∘ ω.2.1.2)) (a ω.1) [] [])
@@ -116,15 +116,16 @@ noncomputable def uniB (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M
 /-- The extractor succeeds: the run wins at a query and, with that answer redrawn, the
 difference of the two outputs is an MSIS solution for [A | I | −key] of norm 2·Br. -/
 def forkExt (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
-    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W))) [Inhabited Ch]
     (Qn : ℕ) (y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin Qn → Ch)) × Ch) : Prop :=
   ∃ i : Fin Qn,
     winsG (fun (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) oc =>
-        (ptH ns (fkT enc ω.1) (fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1)) oc.1,
+        (ptH ns (fkT enc ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1)) (fwT A p rt rnd (pkU A (s'
+          ω.2.1.1) (e' ω.2.1.1) ω.1)) oc.1,
           fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) oc.1))
       (fun (ω : M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) oc => (fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) oc.1,
         fzT A p rt rnd up ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) (s' ω.2.1.1) oc.1))
@@ -136,22 +137,24 @@ def forkExt (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M 
       (y.1.1, Function.update y.1.2 i y.2)
 
 section fork
-variable [Fintype Ω0] [Fintype S] [Fintype Coin] [Fintype Ch] [Fintype M] [Fintype Msg]
+variable [Fintype Ω0] [Fintype S] [Fintype Coin] [Fintype Ch] [Fintype M] [Fintype MsgB]
   [Fintype W] [Inhabited Ch] [Nonempty Ω0] [Nonempty S]
 
 /-- With a uniform key: Pr[gameEv] ≤ Q/|C| + √(Q·Pr[forkExt]), Q = q_h + ns + 1. -/
 theorem game_fork (ch : Ch → R) (hch : Function.Injective ch) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (up : W → M)
-    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho) (g : S → Rho)
+    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (g : S → Rho)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (sk : Ω0 → L) (e0 : Ω0 → M) (s' : Ω0 → Rho → L) (e' : Ω0 → Rho → M) (γ : Coin → L × M)
     (c0 : Coin) (n ns qh : ℕ) (w0 : W)
-    (a : M → Adv (M × Msg × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
+    (a : M → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg (Msg × Rho × (R × L × W)))
     (hq : ∀ key, (a key).asks qh) (hs : ∀ key, (a key).signs ns) :
-    ((Finset.univ.filter fun x : ((M × Msg) × (W ⊕ Fin ns) → Ch) × (M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) =>
+    ((Finset.univ.filter fun x : ((M × MsgB) × (W ⊕ Fin ns) → Ch) × (M × ((Ω0 × (Fin n → S)) × (Fin
+      ns → Coin))) =>
         gameEv ch A p rt rnd up Nm Br enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a x.2.1
           (x.1, x.2.2)).card : ℝ)
-        / Fintype.card (((M × Msg) × (W ⊕ Fin ns) → Ch) × (M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))))
+        / Fintype.card (((M × MsgB) × (W ⊕ Fin ns) → Ch) × (M × ((Ω0 × (Fin n → S)) × (Fin ns →
+          Coin))))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
           * (((Finset.univ.filter fun y : ((M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) × Ch =>
@@ -168,14 +171,16 @@ theorem game_fork (ch : Ch → R) (hch : Function.Injective ch) (A : L →ₗ[R]
     (fun ω c x => hintSg A p rt rnd ω.1 (ch x) (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).1
       (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).2)
     ns w0 (fun ω => str c0 ns ω.2.2) (fun ω => a ω.1) qh (fun ω => hq _) (fun ω => hs _)
-  have h1 := acc_prob (Qx := (M × Msg) × (W ⊕ Fin ns)) (C := Ch) (Ω := M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) _ _
+  have h1 := acc_prob (Qx := (M × MsgB) × (W ⊕ Fin ns)) (C := Ch) (Ω := M × ((Ω0 × (Fin n → S)) ×
+    (Fin ns → Coin))) _ _
     (qh + ns + 1) h
-  have hf := runH_fork (Ω := M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) (fun ω (μ : Msg) => (ω.1, μ))
+  have hf := runH_fork (Ω := M × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) (fun ω (μ : MsgB) => (ω.1,
+    μ))
     (fun ω c x => rnd (A (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).1 - ch x • ω.1
       + (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).2))
     (fun ω c x => hintSg A p rt rnd ω.1 (ch x) (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).1
       (hintOf ch (sk ω.2.1.1) (e0 ω.2.1.1) γ c x).2)
-    ns w0 (fun ω => str c0 ns ω.2.2) (fun ω => fkT enc ω.1)
+    ns w0 (fun ω => str c0 ns ω.2.2) (fun ω => fkT enc ω.1 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1))
     (fun ω => fwT A p rt rnd (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1))
     (fun ω => toSA A p rt rnd enc ω.1 ρ0 (pkU A (s' ω.2.1.1) (e' ω.2.1.1) ω.1) (s' ω.2.1.1)
       step ok (str ρ0 n (g ∘ ω.2.1.2)) (a ω.1) [] [])
@@ -193,8 +198,8 @@ end ev
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S Coin : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω0 S Coin : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S]
 
@@ -204,13 +209,14 @@ theorem hd_le_hint_prob (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (s' : Ω0 → Rho → MV q (Fin ℓ × Fin N)) (e' : Ω0 → Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (a : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (a : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pkU A (s' ω) (e' ω) (t ω) ρ0 = t ω)
@@ -223,21 +229,21 @@ theorem hd_le_hint_prob (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (a key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) :
-    (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1))
             (s' p.2.1.1) step ok
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a (t p.2.1.1)) [] 0 [])) : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
-      ≤ ((Finset.univ.filter fun p : ((MV q (Fin k × Fin N) × Msg)
+      ≤ ((Finset.univ.filter fun p : ((MV q (Fin k × Fin N) × MsgB)
               × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch)
             × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)) =>
           gameEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -245,18 +251,18 @@ theorem hd_le_hint_prob (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a (t p.2.1.1) p).card : ℝ)
-          / allRuns ((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
+          / allRuns ((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
               ((Ω0 × (Fin n → S)) × (Fin ns → Coin))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((qh * mc * ns : ℕ) : ℝ) / Fintype.card Coin
-        + (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+        + (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
           ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
               (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1))
               (s' p.2.1.1) step ok (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1
               (a (t p.2.1.1)) [] 0 []).2.1,
             bs < ‖s' p.2.1.1 ρ‖ ∨ be < ‖e' p.2.1.1 ρ‖) : ℝ)
-          / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+          / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
   have : Nonempty Coin := ⟨c0⟩
@@ -287,13 +293,14 @@ theorem hd_le_msis (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (s' : Ω0 → Rho → MV q (Fin ℓ × Fin N)) (e' : Ω0 → Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (a : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (a : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pkU A (s' ω) (e' ω) (t ω) ρ0 = t ω)
@@ -306,19 +313,19 @@ theorem hd_le_msis (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (a key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1))
             (s' p.2.1.1) step ok
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 (a (t p.2.1.1)) [] 0 [])) : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
@@ -329,7 +336,7 @@ theorem hd_le_msis (g : S → Rho) (ch : Ch → (ZMod q)[X])
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a (qh + ns + 1) y).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)))
-        + (((Finset.univ.filter fun p : ((MV q (Fin k × Fin N) × Msg)
+        + (((Finset.univ.filter fun p : ((MV q (Fin k × Fin N) × MsgB)
               × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch)
             × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)) =>
           gameEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -337,25 +344,25 @@ theorem hd_le_msis (g : S → Rho) (ch : Ch → (ZMod q)[X])
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a (t p.2.1.1) p).card : ℝ)
-          / allRuns ((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
+          / allRuns ((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)) Ch
               ((Ω0 × (Fin n → S)) × (Fin ns → Coin))
-          - ((Finset.univ.filter fun x : ((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) =>
+          - ((Finset.univ.filter fun x : ((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) =>
           gameEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a x.2.1 (x.1, x.2.2)).card : ℝ)
-          / Fintype.card (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))))
+          / Fintype.card (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((qh * mc * ns : ℕ) : ℝ) / Fintype.card Coin
-        + (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+        + (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
             × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
           ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
               (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A (s' p.2.1.1) (e' p.2.1.1) (t p.2.1.1))
               (s' p.2.1.1) step ok (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1
               (a (t p.2.1.1)) [] 0 []).2.1,
             bs < ‖s' p.2.1.1 ρ‖ ∨ be < ‖e' p.2.1.1 ρ‖) : ℝ)
-          / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+          / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
               ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
   have h1 := hd_le_hint_prob (τ := τ) g ch hch A B bs be hPt hmidt hqt hPw hmidw hqw enc henc ρ0
@@ -365,13 +372,13 @@ theorem hd_le_msis (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (B + τ * bs + τ * be
       + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
     enc ρ0 g step ok sk e0 s' e' γ c0 n ns qh w0 a hq hs
-  have h3 : ((Finset.univ.filter fun x : ((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) =>
+  have h3 : ((Finset.univ.filter fun x : ((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) =>
           gameEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * bs + τ * be
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step ok sk e0 s' e' γ c0 n ns w0 a x.2.1 (x.1, x.2.2)).card : ℝ)
-          / Fintype.card (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))))
+          / Fintype.card (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
           * (((Finset.univ.filter fun y : ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) × Ch =>

@@ -29,7 +29,7 @@ inductive AdvK (Q C ι Rho Sg Msg : Type) : Type
   | sign : Msg → List ι → (Option Sg → AdvK Q C ι Rho Sg Msg) → AdvK Q C ι Rho Sg Msg
 
 section game
-variable {Q C ι Rho Sg Msg Coin : Type}
+variable {Q C ι Rho Sg Msg MsgB Coin : Type}
 
 /-- The handle of a path's parent: the account for a path of one step, the table's otherwise. -/
 def parentOf (ρ0 : Rho) (T : List ι → Option Rho) : List ι → Option Rho
@@ -379,7 +379,7 @@ theorem AdvK.close_signs (D : ℕ) (a : AdvK Q C ι Rho Sg Msg) (m : ℕ) (h : a
 end game
 
 section keys
-variable {R L M W Msg Rho : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- The child key computed from the account's public key is the key of the child secret. -/
@@ -389,8 +389,8 @@ theorem ckd_pub_priv (A : L →ₗ[R] M) (sP : Rho → L) (eP : Rho → M) (s : 
   abel
 
 /-- A signature made with the child secret passes the hash check under the child key. -/
-theorem ckd_sign_commit (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
-    (rnd : M → W) (sP : Rho → L) (eP : Rho → M) (t : M) (s : L) (ρ : Rho) (μ : Msg) (r : L)
+theorem ckd_sign_commit (H : M × MsgB × W → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
+    (rnd : M → W) (sP : Rho → L) (eP : Rho → M) (t : M) (s : L) (ρ : Rho) (μ : MsgB) (r : L)
     (e₂ : M) :
     (sign H A p rt rnd (pkU A sP eP t ρ) (s + sP ρ) μ r e₂).1
       = H (pkU A sP eP t ρ, μ, commit A p rt rnd (pkU A sP eP t ρ)
@@ -400,15 +400,15 @@ theorem ckd_sign_commit (H : M × Msg × W → R) (A : L →ₗ[R] M) (p : R) (r
 end keys
 
 section scheme
-variable {R L M W Msg Rho Ch ι S : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Ch ι S : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W]
 
 /-- `runK_flat` for the scheme, from the empty table. -/
 theorem runK_scheme (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
-    (rnd : M → W) (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M)
+    (rnd : M → W) (enc : Msg → Option M → MsgB) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M)
     (s' : Rho → L) (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ) (cs : ℕ → L × M) (n : ℕ)
-    (f : Fin n → S) (G : M × Msg × W → Ch)
-    (a : AdvK (M × Msg × W) Ch ι Rho (R × L × W) Msg) :
+    (f : Fin n → S) (G : M × MsgB × W → Ch)
+    (a : AdvK (M × MsgB × W) Ch ι Rho (R × L × W) Msg) :
     runK (sysS g ch A p rt rnd enc t s ρ0 pk s' step (okD lvl D ρ0) cs n f) G lvl D ρ0 a
         (fun _ => none) [] 0 []
       = runReal (sysS g ch A p rt rnd enc t s ρ0 pk s' step (okD lvl D ρ0) cs n f) G
@@ -421,8 +421,8 @@ end scheme
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S Coin ι : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
-  [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω0 S Coin ι : Type} [Fintype S] [Fintype Ω0] [Fintype Coin]
+  [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S]
 
@@ -435,7 +435,8 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ)
@@ -444,7 +445,7 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs0 : sP ρ0 = 0) (he0 : eP ρ0 = 0) (hlvl : ∀ a b, lvl (step a b) = lvl a + 1)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch ι Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg)
     (hgood : ∀ y, ‖sP (g y)‖ ≤ bs ∧ ‖eP (g y)‖ ≤ be)
     (hpk0 : ∀ ω, pkU A sP eP (t ω) ρ0 = t ω)
@@ -456,20 +457,20 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (aK key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runK (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
             sP step (okD lvl D ρ0)
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 lvl D ρ0 (aK (t p.2.1.1))
             (fun _ => none) [] 0 [])) : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
@@ -485,20 +486,20 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none) (qh + ns + 1) y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)))
-        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
+        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none) (t y.1.2.1.1) ((y.1.1, y.1.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
-          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch) =>
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
+          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 (aK key) fun _ => none) y.1.2.1 ((y.1.1, y.1.2.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch)))
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch)))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((qh * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by
@@ -524,7 +525,8 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ)
@@ -533,7 +535,7 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs0 : sP ρ0 = 0) (he0 : eP ρ0 = 0) (hlvl : ∀ a b, lvl (step a b) = lvl a + 1)
     (γ : Coin → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (c0 : Coin)
     (n ns qh m mc : ℕ) (x0 : S)
-    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (aK : MV q (Fin k × Fin N) → AdvK (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch ι Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg)
     (hgood : ∀ y, ‖sP (g y)‖ ≤ bs ∧ ‖eP (g y)‖ ≤ be)
     (hpk0 : ∀ ω, pkU A sP eP (t ω) ρ0 = t ω)
@@ -545,20 +547,20 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hs : ∀ key, (aK key).signs ns)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (ht : ∀ ω, t ω = A (sk ω) + e0 ω)
     (w0 : MV (q / Pw) (Fin k × Fin N)) (hinj : Function.Injective ch) :
-    (countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+    (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
               × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
           (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
-            (pkU A sP eP (t p.2.1.1) o.1.2.1) o.1.1 o.1.2.2)
+            (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runK (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
             (t p.2.1.1) (sk p.2.1.1) ρ0 (pkU A sP eP (t p.2.1.1))
             sP step (okD lvl D ρ0)
             (fun i => γ (str c0 ns p.2.1.2 i)) n p.2.2) p.1 lvl D ρ0 ((aK (t p.2.1.1)).close D)
             (fun _ => none) [] 0 [])) : ℝ)
-        / allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+        / allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
             ((Ω0 × (Fin ns → Coin)) × (Fin n → S))
       ≤ ((qh + ns + 1 : ℕ) : ℝ) / Fintype.card Ch
         + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ)
@@ -574,20 +576,20 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 ((aK key).close D) fun _ => none) (qh + ns + 1) y)).card : ℝ)
             / (Fintype.card ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin (qh + ns + 1) → Ch)) * Fintype.card Ch)))
-        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
+        + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 ((aK key).close D) fun _ => none) (t y.1.2.1.1) ((y.1.1, y.1.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
-          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch) =>
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin))) × (Fin ns → Ch))
+          - ((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
             (B + τ * (D * bs) + τ * (D * be)
               + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N))
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ c0 n ns w0 (fun key => flat lvl D ρ0 ((aK key).close D) fun _ => none) y.1.2.1 ((y.1.1, y.1.2.2), y.2)).card : ℝ)
-          / Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch)))
+          / Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Coin)))) × (Fin ns → Ch)))
         + ((ns * mc * ns + (qh + 1) * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((qh * mc * ns : ℕ) : ℝ) / Fintype.card Coin
         + ((((qh + n + 1) * m * n : ℕ) : ℝ) + 2 * (((qh + n + 1) * m * n : ℕ) : ℝ)) / Fintype.card S := by

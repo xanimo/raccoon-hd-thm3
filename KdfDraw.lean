@@ -19,8 +19,8 @@ noncomputable section
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S ι α Ω₁ : Type} [Fintype S] [Fintype Ω0] [Fintype Ω₁]
-  [Fintype Msg] [Fintype Ch] [DecidableEq Ω₁] [DecidableEq α]
+  {Msg MsgB Rho Ch Ω0 S ι α Ω₁ : Type} [Fintype S] [Fintype Ω0] [Fintype Ω₁]
+  [Fintype MsgB] [Fintype Ch] [DecidableEq Ω₁] [DecidableEq α]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S] [Nonempty Ω₁] {P : ℕ}
 
@@ -62,13 +62,13 @@ theorem rhs_draw (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hkP : P ≤ 1152 * 2 ^ 20) (μ : ℝ) (hμ0 : 0 ≤ μ)
     (hμ : ∀ w, ∑ g ∈ (Fintype.piFinset fun _ : Fin P => T).filter
         (fun g => rndV q Pw midw (A (γ' g).1 + (γ' g).2) = w), ∏ j, Q (g j) ≤ μ)
-    (B bs be : ℝ) (enc : Msg → Rho → Msg) (ρ0 : Rho)
+    (B bs be : ℝ) (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB) (ρ0 : Rho)
     (t : Ω0 → MV q (Fin k × Fin N)) (sk : Ω0 → MV q (Fin ℓ × Fin N))
     (sP : Rho → MV q (Fin ℓ × Fin N)) (eP : Rho → MV q (Fin k × Fin N))
     (step : Rho → Rho → Rho) (lvl : Rho → ℕ) (D : ℕ) (c0 : Fin P → Ω₁)
     (n ns qh m : ℕ) (hk : ns * P ≤ 1152 * 2 ^ 20)
     (e0 : Ω0 → MV q (Fin k × Fin N)) (w0 : MV (q / Pw) (Fin k × Fin N))
-    (adv : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N))
+    (adv : MV q (Fin k × Fin N) → Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N))
       Ch Rho ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (X : ℝ)
@@ -84,21 +84,21 @@ theorem rhs_draw (g : S → Rho) (ch : Ch → (ZMod q)[X])
         (c : Fin P → Ω₁) j => f (c j)) c0 n ns w0 adv (qh + ns + 1) y)).card : ℝ) / (Fintype.card
         ((MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → (Fin P → Ω₁)))) × (Fin (qh + ns +
         1) → Ch)) * Fintype.card Ch))) + (((Finset.univ.filter fun y : (((MV q (Fin k × Fin N) ×
-        Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → (Fin
+        MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) × (Fin ns → (Fin
         P → Ω₁)))) × (Fin ns → Ch) => gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw
         midw) (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one) (B + τ * (D * bs) + τ * (D * be)
         + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N)) enc ρ0 g step
         (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) (γ' ∘ fun (c : Fin P → Ω₁) j => f (c j))
         c0 n ns w0 adv (t y.1.2.1.1) ((y.1.1, y.1.2), y.2)).card : ℝ) / Fintype.card ((((MV q (Fin
-        k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) ×
+        k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 × (Fin n → S)) ×
         (Fin ns → (Fin P → Ω₁)))) × (Fin ns → Ch)) - ((Finset.univ.filter fun y : (((MV q (Fin k ×
-        Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0
+        Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q (Fin k × Fin N) × ((Ω0
         × (Fin n → S)) × (Fin ns → (Fin P → Ω₁))))) × (Fin ns → Ch) => gameEvS ch A (C (Pt : ZMod
         q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw) (pairSemi (q' := q) (1 : ℝ) zero_le_one) (B
         + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) *
         Real.sqrt (k * N)) enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) (γ' ∘ fun
         (c : Fin P → Ω₁) j => f (c j)) c0 n ns w0 adv y.1.2.1 ((y.1.1, y.1.2.2), y.2)).card : ℝ) /
-        Fintype.card ((((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch)
+        Fintype.card ((((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch)
         × (MV q (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → (Fin P → Ω₁))))) × (Fin ns →
         Ch))) + ((ns * ⌊(μ + (1 / 2 : ℝ) ^ 74) * Fintype.card (Fin P → Ω₁)⌋₊ * ns + (qh + 1) * ⌊(μ
         + (1 / 2 : ℝ) ^ 74) * Fintype.card (Fin P → Ω₁)⌋₊ * ns : ℕ) : ℝ) / Fintype.card (Fin P →
@@ -115,13 +115,13 @@ theorem rhs_draw (g : S → Rho) (ch : Ch → (ZMod q)[X])
         + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q % Pw : ℕ)) * Real.sqrt (k * N)) enc ρ0 g step
         (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ' (fun j => f (c0 j)) n ns w0 adv (qh +
         ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2))) + (1 / 2 : ℝ) ^ 74)) +
-        (mixQ T Q (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
+        (mixQ T Q (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
         → Ch) × (Ω0 × (Fin n → S))) × (Fin ns → Ch)) (v : Fin ns × Fin P → α) => gameEvS ch A (C
         (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw) (pairSemi (q' := q) (1 : ℝ)
         zero_le_one) (B + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q % Pt : ℕ)) + midw + 2 * (q
         % Pw : ℕ)) * Real.sqrt (k * N)) enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ =>
         eP) γ' (fun j => f (c0 j)) n ns w0 adv (t x.1.2.1) ((x.1.1, (x.1.2, fun s j => v (s, j))),
-        x.2)) - mixQ T Q (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕
+        x.2)) - mixQ T Q (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕
         Fin ns) → Ch) × (MV q (Fin k × Fin N) × (Ω0 × (Fin n → S)))) × (Fin ns → Ch)) (v : Fin ns ×
         Fin P → α) => gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
         (pairSemi (q' := q) (1 : ℝ) zero_le_one) (B + τ * (D * bs) + τ * (D * be) + (τ * (midt + (q
@@ -162,14 +162,14 @@ theorem rhs_draw (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ'
             (fun j => f (c0 j)) n ns w0 adv
             (qh + ns + 1) (((x.1.1.1, (x.1.1.2, fun s j => v (s, j))), x.1.2), x.2)))
-  have d2 := draw_via (X := (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
+  have d2 := draw_via (X := (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
       → Ch) × (Ω0 × (Fin n → S))) × (Fin ns → Ch))
-    (Y := (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 ×
+    (Y := (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × ((Ω0 ×
         (Fin n → S)) × (Fin ns → Fin P → Ω₁))) × (Fin ns → Ch))
     ⟨fun y => (((y.1.1, y.1.2.1), y.2), fun p => y.1.2.2 p.1 p.2),
       fun z => ((z.1.1.1, (z.1.1.2, fun s j => z.2 (s, j))), z.1.2),
       fun _ => rfl, fun _ => rfl⟩ f T hT Q hQ hQ1 hx hι
-    (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (Ω0 ×
+    (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (Ω0 ×
         (Fin n → S))) × (Fin ns → Ch))
             (v : Fin ns × Fin P → α) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
@@ -179,14 +179,14 @@ theorem rhs_draw (g : S → Rho) (ch : Ch → (ZMod q)[X])
             enc ρ0 g step (okD lvl D ρ0) sk e0 (fun _ => sP) (fun _ => eP) γ'
             (fun j => f (c0 j)) n ns w0 adv
             (t x.1.2.1) ((x.1.1, (x.1.2, fun s j => v (s, j))), x.2))
-  have d3 := draw_via (X := (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
+  have d3 := draw_via (X := (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns)
       → Ch) × (MV q (Fin k × Fin N) × (Ω0 × (Fin n → S)))) × (Fin ns → Ch))
-    (Y := (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q
+    (Y := (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q
         (Fin k × Fin N) × ((Ω0 × (Fin n → S)) × (Fin ns → Fin P → Ω₁)))) × (Fin ns → Ch))
     ⟨fun y => (((y.1.1, (y.1.2.1, y.1.2.2.1)), y.2), fun p => y.1.2.2.2 p.1 p.2),
       fun z => ((z.1.1.1, (z.1.1.2.1, (z.1.1.2.2, fun s j => z.2 (s, j)))), z.1.2),
       fun _ => rfl, fun _ => rfl⟩ f T hT Q hQ hQ1 hx hι
-    (fun (x : (((MV q (Fin k × Fin N) × Msg) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q
+    (fun (x : (((MV q (Fin k × Fin N) × MsgB) × (MV (q / Pw) (Fin k × Fin N) ⊕ Fin ns) → Ch) × (MV q
         (Fin k × Fin N) × (Ω0 × (Fin n → S)))) × (Fin ns → Ch))
             (v : Fin ns × Fin P → α) =>
           gameEvS ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)

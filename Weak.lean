@@ -15,20 +15,21 @@ import Hit
 open Polynomial Classical
 
 section guessing
-variable {R L M W Msg Rho Out Ch S : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Out Ch S : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W] [Fintype S]
 
 /-- A bad run of the scheme's game is a hit: a hash query named a key that a later child got. -/
 theorem bad_hitRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-    (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+    (enc : Msg → Option M → MsgB) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho) (cs : ℕ → L × M)
-    (G : M × Msg × W → Ch) (F : List Rho)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg)
+    (G : M × MsgB × W → Ch) (F : List Rho)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg)
     (V : Finset M)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (hF : (runReal (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs) G a I j Ms).2.1 = F)
     (hb : bad (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs) F G a I j Ms) :
     hitRun (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs) (fun _ => G)
-      ((schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signR G) pk t (fun x => x.1)
+      ((schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs).signR G) pk t (kqOf enc t)
       a I j V := by
   induction a generalizing I j Ms V with
   | done o => exact hb.elim
@@ -41,7 +42,8 @@ theorem bad_hitRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (r
         G (k (G x)) I j Ms
       rw [hF] at hE
       rw [← hE] at hb
-      obtain ⟨ρ, hρ, hp⟩ := scheme_bad_query ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs I E x hb
+      obtain ⟨ρ, hρ, hp⟩ := scheme_bad_query ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs I E x
+        henc hb
       refine hit_of_new_key _ _ _ pk t _ _ I j Ms _ E ?_ ⟨ρ, hρ, ?_⟩
       · rw [← runReal_gen, hF, hE]
       · rw [hp]; exact Finset.mem_insert_self _ _
@@ -66,17 +68,19 @@ theorem bad_hitRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (r
       exact Or.inr ⟨hi, ih _ I j Ms V hF hb⟩
 
 variable (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
-  (enc : Msg → Rho → Msg) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
+  (enc : Msg → Option M → MsgB) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
   (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (cs : ℕ → L × M)
 
 /-- The scheme's system on the seeds f. -/
-noncomputable def sysS (N : ℕ) (f : Fin N → S) : Sys (M × Msg × W) Ch Rho (R × L × W) Msg (L × M) :=
+noncomputable def sysS (N : ℕ) (f : Fin N → S) : Sys (M × MsgB × W) Ch Rho (R × L × W) Msg (L × M)
+  :=
   schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok (str ρ0 N (g ∘ f)) cs
 
 /-- The bad runs over N uniform seeds, with the oracle and everything else fixed. -/
-theorem bad_countS (G : M × Msg × W → Ch) (m : ℕ)
+theorem bad_countS (G : M × MsgB × W → Ch) (m : ℕ)
     (hm : ∀ par v, (Finset.univ.filter fun y : S => pk (step par (g y)) = v).card ≤ m)
-    (x0 : S) (N q : ℕ) (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
+    (x0 : S) (N q : ℕ) (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
     (hfit : a.fits N) (hq : a.asks q) :
     (Finset.univ.filter fun f : Fin N → S =>
         bad (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N f)
@@ -87,17 +91,18 @@ theorem bad_countS (G : M × Msg × W → Ch) (m : ℕ)
     (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
       (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi]) (fun _ => G)
-      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2) pk t (fun x => x.1)
+      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) (enc μ none) c.1 c.2) pk t (kqOf enc
+        t)
       m hm x0 a q hq hfit)
   intro f hf
   refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
-  exact bad_hitRun ch A p rt rnd enc t s ρ0 pk s' step ok _ cs G _ a [] 0 [] ∅ rfl
+  exact bad_hitRun ch A p rt rnd enc t s ρ0 pk s' step ok _ cs G _ a [] 0 [] ∅ henc rfl
     (Finset.mem_filter.mp hf).2
 
 /-- The seeds on which the real run ends with two handles on one key. -/
-theorem col_countS (G : M × Msg × W → Ch) (m : ℕ)
+theorem col_countS (G : M × MsgB × W → Ch) (m : ℕ)
     (hm : ∀ par v, (Finset.univ.filter fun y : S => pk (step par (g y)) = v).card ≤ m)
-    (x0 : S) (N q : ℕ) (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
+    (x0 : S) (N q : ℕ) (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
     (hfit : a.fits N) (hq : a.asks q) :
     (Finset.univ.filter fun f : Fin N → S =>
         ¬ distinctKeys pk t ρ0
@@ -108,23 +113,25 @@ theorem col_countS (G : M × Msg × W → Ch) (m : ℕ)
     (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
       (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi]) (fun _ => G)
-      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2) pk t (fun x => x.1)
+      (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) (enc μ none) c.1 c.2) pk t (kqOf enc
+        t)
       m hm x0 a q hq hfit)
   intro f hf
   refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
   by_contra hh
   apply (Finset.mem_filter.mp hf).2
   have := distinct_of_not_hit (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N f) (fun _ => G)
-    (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) μ c.1 c.2) pk t (fun x => x.1) ρ0
+    (fun ρ μ c => sign (ch ∘ G) A p rt rnd (pk ρ) (s + s' ρ) (enc μ none) c.1 c.2) pk t (kqOf enc
+      t) ρ0
     a [] 0 [] ∅ ⟨fun ρ hρ => absurd hρ List.not_mem_nil, fun ρ hρ => absurd hρ List.not_mem_nil⟩ hh
   unfold distinctKeys fin
   rw [runReal_gen]
   exact this
 
 /-- The seeds on which the reduction's run ends with two handles on one key. -/
-theorem col_countSim (H : M × Msg × W → Ch) (m : ℕ)
+theorem col_countSim (H : M × MsgB × W → Ch) (m : ℕ)
     (hm : ∀ par v, (Finset.univ.filter fun y : S => pk (step par (g y)) = v).card ≤ m)
-    (x0 : S) (N q : ℕ) (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
+    (x0 : S) (N q : ℕ) (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
     (hfit : a.fits N) (hq : a.asks q) :
     (Finset.univ.filter fun f : Fin N → S =>
         ¬ distinctKeys pk t ρ0
@@ -135,18 +142,18 @@ theorem col_countSim (H : M × Msg × W → Ch) (m : ℕ)
     (hit_count g N (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N) ρ0 step ok cs
       (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl)
       (fun f i hi => by simp [sysS, schemeSys, str, hi])
-      (fun I x => H (redirect (lookupL pk t ρ0 I) enc t x))
+      (fun I x => H (redir (lookupL pk t ρ0 I) enc t x))
       (fun ρ μ c => conv A p rt rnd t (pk ρ) (s' ρ)
-        (sign (ch ∘ H) A p rt rnd t s (enc μ ρ) c.1 c.2)) pk t (fun x => x.1)
+        (sign (ch ∘ H) A p rt rnd t s (enc μ (some (pk ρ))) c.1 c.2)) pk t (kqOf enc t)
       m hm x0 a q hq hfit)
   intro f hf
   refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
   by_contra hh
   apply (Finset.mem_filter.mp hf).2
   have := distinct_of_not_hit (sysS g ch A p rt rnd enc t s ρ0 pk s' step ok cs N f)
-    (fun I x => H (redirect (lookupL pk t ρ0 I) enc t x))
+    (fun I x => H (redir (lookupL pk t ρ0 I) enc t x))
     (fun ρ μ c => conv A p rt rnd t (pk ρ) (s' ρ)
-      (sign (ch ∘ H) A p rt rnd t s (enc μ ρ) c.1 c.2)) pk t (fun x => x.1) ρ0
+      (sign (ch ∘ H) A p rt rnd t s (enc μ (some (pk ρ))) c.1 c.2)) pk t (kqOf enc t) ρ0
     a [] 0 [] ∅ ⟨fun ρ hρ => absurd hρ List.not_mem_nil, fun ρ hρ => absurd hρ List.not_mem_nil⟩ hh
   unfold distinctKeys
   rw [runSim_gen]
@@ -238,19 +245,19 @@ theorem split3 (Y X b1 b2 c : ℕ) (P1 P2 P3 : (Q → C) × (Ω' × T) → Prop)
 end fibres
 
 section counting
-variable {R L M W Msg Rho Out Ch S Ω' : Type} [CommRing R] [AddCommGroup L] [Module R L]
+variable {R L M W Msg MsgB Rho Out Ch S Ω' : Type} [CommRing R] [AddCommGroup L] [Module R L]
   [AddCommGroup M] [Module R M] [AddCommGroup W] [Fintype S]
-  [Fintype Ω'] [Fintype M] [Fintype Msg] [Fintype W] [Fintype Ch]
+  [Fintype Ω'] [Fintype M] [Fintype MsgB] [Fintype W] [Fintype Ch]
 
 /-- The reduction for the scheme, counted over the oracle, ω' and N uniform seeds:
 Pr[real wins] ≤ Pr[reduction wins] + 2·(q + N + 1)·m·N/|S|. -/
 theorem scheme_real_leS (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M)
-    (rnd : M → W) (enc : Msg → Rho → Msg) (ρ0 : Rho) (t : Ω' → M) (s : Ω' → L)
+    (rnd : M → W) (enc : Msg → Option M → MsgB) (ρ0 : Rho) (t : Ω' → M) (s : Ω' → L)
     (pk : Ω' → Rho → M) (s' : Ω' → Rho → L) (step : Rho → Rho → Rho)
     (ok : List Rho → Rho → Prop) (cs : Ω' → ℕ → L × M) (N q m : ℕ) (x0 : S)
-    (a : Adv (M × Msg × W) Ch Rho (R × L × W) Msg Out)
-    (win : (M × Msg × W → Ch) → Ω' × (Fin N → S) → Out × List Rho × List Msg → Prop)
-    (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
+    (win : (M × MsgB × W → Ch) → Ω' × (Fin N → S) → Out × List Rho × List Msg → Prop)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
     (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
     (hfit : a.fits N) (hq : a.asks q) :
@@ -261,13 +268,13 @@ theorem scheme_real_leS (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p :
           (pk ω.1) (s' ω.1) step ok (cs ω.1) N ω.2) a win
           * (Fintype.card S * Fintype.card (Fin N → S))
         + ((q + N + 1) * m * N * Fintype.card S ^ N + (q + N + 1) * m * N * Fintype.card S ^ N)
-          * allRuns (M × Msg × W) Ch (Ω' × (Fin N → S)) := by
+          * allRuns (M × MsgB × W) Ch (Ω' × (Fin N → S)) := by
   have h := scheme_until_bad ch A p rt rnd enc ρ0 (fun ω : Ω' × (Fin N → S) => t ω.1)
     (fun ω => s ω.1) (fun ω => pk ω.1) (fun ω => s' ω.1) step ok (fun ω => str ρ0 N (g ∘ ω.2))
     (fun ω => cs ω.1) a win henc (fun ω => hpk0 ω.1)
   exact h.fiber _ _ _
     (fun G ω' => bad_countS g ch A p rt rnd enc (t ω') (s ω') ρ0 (pk ω') (s' ω') step ok (cs ω')
-      G m (hm ω') x0 N q a hfit hq)
+      G m (hm ω') henc x0 N q a hfit hq)
     (fun G ω' => col_countS g ch A p rt rnd enc (t ω') (s ω') ρ0 (pk ω') (s' ω') step ok (cs ω')
       G m (hm ω') x0 N q a hfit hq)
 
@@ -275,19 +282,19 @@ end counting
 
 /-- The reduction's converted forgery is fresh and a short vector under the oracle G. The run's
 end o holds the forgery (μ, ρ, σ) and the messages asked. -/
-def shortEv {R L M W Msg Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
+def shortEv {R L M W Msg MsgB Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
     [AddCommGroup M] [Module R M] [AddCommGroup W] (ch : Ch → R) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ)
-    (enc : Msg → Rho → Msg) (t : M) (pk : Rho → M) (s' : Rho → L) (G : M × Msg × W → Ch)
+    (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M) (s' : Rho → L) (G : M × MsgB × W → Ch)
     (o : (Msg × Rho × (R × L × W)) × List Rho × List Msg) : Prop :=
-  (∀ m ∈ o.2.2, ∀ ρ', enc o.1.1 o.1.2.1 ≠ enc m ρ') ∧
-    rverify (ch ∘ G) A up Nm Br t (enc o.1.1 o.1.2.1)
+  (∀ m ∈ o.2.2, ∀ ρ', enc o.1.1 (some (pk o.1.2.1)) ≠ enc m (some (pk ρ'))) ∧
+    rverify (ch ∘ G) A up Nm Br t (enc o.1.1 (some (pk o.1.2.1)))
       (o.1.2.2.1, o.1.2.2.2.1 - o.1.2.2.1 • s' o.1.2.1, commit A p rt rnd (pk o.1.2.1) o.1.2.2)
 
 section reduction
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
+  {Msg MsgB Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype MsgB] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
 
 /-- The reduction for chained tweaks g of uniform seeds, a key map with at most m seeds to a
@@ -301,13 +308,14 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (A : MV q (Fin ℓ × Fin N) →ₗ[(ZMod q)[X]] MV q (Fin k × Fin N)) (B bs be : ℝ)
     (hPt : 0 < Pt) (hmidt : 2 * midt = Pt) (hqt : 2 * Pt ≤ q)
     (hPw : 0 < Pw) (hmidw : 2 * midw = Pw) (hqw : 2 * Pw ≤ q)
-    (enc : Msg → Rho → Msg) (henc : ∀ m m' ρ ρ', enc m ρ = enc m' ρ' → m = m' ∧ ρ = ρ')
+    (enc : Msg → Option (MV q (Fin k × Fin N)) → MsgB)
+    (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (ρ0 : Rho) (t : Ω' → MV q (Fin k × Fin N)) (sk : Ω' → MV q (Fin ℓ × Fin N))
     (pk : Ω' → Rho → MV q (Fin k × Fin N)) (s' : Ω' → Rho → MV q (Fin ℓ × Fin N))
     (e' : Ω' → Rho → MV q (Fin k × Fin N)) (step : Rho → Rho → Rho)
     (ok : List Rho → Rho → Prop)
     (cs : Ω' → ℕ → MV q (Fin ℓ × Fin N) × MV q (Fin k × Fin N)) (n qh m : ℕ) (x0 : S)
-    (a : Adv (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch Rho
+    (a : Adv (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch Rho
       ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) Msg
       (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))))
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
@@ -319,9 +327,9 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
         (rndV q Pw midw) enc (t ω.1) (sk ω.1) ρ0 (pk ω.1) (s' ω.1) step ok (cs ω.1) n ω.2) a
         (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
-            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) o.1.1 o.1.2.2)
+            (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
         * (Fintype.card S * Fintype.card (Fin n → S))
-      ≤ countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+      ≤ countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
             × (Ω' × (Fin n → S)) =>
           shortEv ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (upV q Pw)
             (pairSemi (q' := q) (1 : ℝ) zero_le_one)
@@ -332,7 +340,7 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
               (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok
               (cs p.2.1) n p.2.2) p.1 a [] 0 []))
           * (Fintype.card S * Fintype.card (Fin n → S))
-        + countRuns (fun p : (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N) → Ch)
+        + countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
             × (Ω' × (Fin n → S)) =>
           ∃ ρ ∈ (runSim (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt)
               (rndV q Pw midw) enc (t p.2.1) (sk p.2.1) ρ0 (pk p.2.1) (s' p.2.1) step ok
@@ -341,13 +349,13 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
           * (Fintype.card S * Fintype.card (Fin n → S))
         + ((qh + n + 1) * m * n * Fintype.card S ^ n
             + 2 * ((qh + n + 1) * m * n * Fintype.card S ^ n))
-          * allRuns (MV q (Fin k × Fin N) × Msg × MV (q / Pw) (Fin k × Fin N)) Ch
+          * allRuns (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N)) Ch
               (Ω' × (Fin n → S)) := by
   have h1 := scheme_real_leS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc ρ0 t
     sk pk s' step ok cs n qh m x0 a
     (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
       verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
-        (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) o.1.1 o.1.2.2)
+        (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
     henc hpk0 hm hfit hq
   refine split3 _ _ _ _ _ _ _
     (fun p => ¬ distinctKeys (pk p.2.1) (t p.2.1) ρ0
@@ -374,7 +382,7 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
     obtain ⟨u, hu, hc⟩ := hch _
     have hr := raccoon_win_residual ch (ch ∘ H) A B hPt hmidt hqt hPw hmidw hqw enc (t ω.1)
       (sk ω.1) ρ0 (pk ω.1) (s' ω.1) (e' ω.1) step ok (str ρ0 n (g ∘ ω.2)) (cs ω.1) _ hd
-      (hpk0 ω.1) (hkey ω.1) _ _ _ Finset.univ u (fun i _ => hu i) (hv.1.trans hc) hiss hv
+      (hpk0 ω.1) henc (hkey ω.1) _ _ _ Finset.univ u (fun i _ => hu i) (hv.1.trans hc) hiss hv
     have hb := hiss.elim (fun h => by rw [h]; exact h0 ω.1) (hbig _)
     refine ⟨?_, rverify_mono hr ?_⟩
     · intro m hm ρ' he
