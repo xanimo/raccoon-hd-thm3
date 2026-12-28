@@ -581,14 +581,16 @@ static void challenge(const unsigned char* ch, i64* c)
 {
     Shake256 h;
     h.absorb(ch, 32);
-    unsigned char buf[4 + 8 * RG_TAU];
+    unsigned char buf[4];
     h.squeeze(buf, sizeof(buf));
     uint32_t signs = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
-    size_t pos = 4;
     memset(c, 0, N * sizeof(i64));
     for (int i = N - (int)RG_TAU; i < N; i++) {
-        while (buf[pos] > i) pos++;
-        int j = buf[pos++];
+        // the next byte of the stream that is at most i, however many it takes
+        unsigned char j;
+        do {
+            h.squeeze(&j, 1);
+        } while (j > i);
         c[i] = c[j];
         c[j] = (signs & 1) ? -1 : 1;
         signs >>= 1;

@@ -155,11 +155,18 @@ class Scheme:
 
     def chal(self, ch):
         """tau coefficients of +-1 from a challenge hash, placed as ML-DSA's SampleInBall does."""
-        buf = hashlib.shake_256(ch).digest(4 + 8 * self.tau)
+        # the stream has no end: a longer digest starts with the shorter one
+        size = 4 + 8 * self.tau
+        buf = hashlib.shake_256(ch).digest(size)
         signs, pos = int.from_bytes(buf[:4], "little"), 4
         c = [0] * self.N
         for i in range(self.N - self.tau, self.N):
-            while buf[pos] > i:
+            while True:
+                if pos == size:
+                    size *= 2
+                    buf = hashlib.shake_256(ch).digest(size)
+                if buf[pos] <= i:
+                    break
                 pos += 1
             j = buf[pos]
             pos += 1
