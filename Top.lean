@@ -26,24 +26,27 @@ variable {R L M W Msg MsgB Rho Ch Out Coin Kq Sg : Type} [CommRing R] [AddCommGr
 
 /-- The forgery's key, commitment and vector, from the end of a run. -/
 def fkT (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) : M × MsgB
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) : M
+      × MsgB
       :=
   (t, enc r.1.1.1.1 (some (pk r.1.1.1.2.1)))
 
 def fwT (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (pk : Rho → M)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) : W :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) : W
+      :=
   commit A p rt rnd (pk r.1.1.1.2.1) r.1.1.1.2.2
 
 def fzT (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M) (t : M) (pk : Rho → M)
     (s' : Rho → L)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) : L × M :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) : L
+      × M :=
   (r.1.1.1.2.2.2.1 - r.1.1.1.2.2.1 • s' r.1.1.1.2.1,
     up (fwT A p rt rnd pk r)
       - (A (r.1.1.1.2.2.2.1 - r.1.1.1.2.2.1 • s' r.1.1.1.2.1) - r.1.1.1.2.2.1 • t))
 
 theorem fzT_sol (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M) (t : M)
     (pk : Rho → M) (s' : Rho → L)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) :
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) :
     A (fzT A p rt rnd up t pk s' r).1 + (fzT A p rt rnd up t pk s' r).2
       - r.1.1.1.2.2.1 • t = up (fwT A p rt rnd pk r) := by
   simp only [fzT]; abel
@@ -52,9 +55,9 @@ theorem fzT_sol (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up :
 def shortPt (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M)
     (s' : Rho → L) {N : ℕ} (H : (M × MsgB) × (W ⊕ Fin N) → Ch)
-    (o : ((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB)
+    (o : ((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB)
     (pt : (M × MsgB) × (W ⊕ Fin N)) : Prop :=
-  (∀ m ∈ o.1.2.2, ∀ ρ', enc o.1.1.1 (some (pk o.1.1.2.1)) ≠ enc m (some (pk ρ'))) ∧
+  (∀ m ∈ o.1.2.2, enc o.1.1.1 (some (pk o.1.1.2.1)) ≠ enc m.1 (some (pk m.2))) ∧
     o.1.1.2.2.1 = ch (H pt) ∧
     Nm (o.1.1.2.2.2.1 - o.1.1.2.2.1 • s' o.1.1.2.1,
       up (commit A p rt rnd (pk o.1.1.2.1) o.1.1.2.2)
@@ -65,21 +68,24 @@ gives. -/
 def hintEv (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
     (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M)
     (s' : Rho → L) (N : ℕ) (H : (M × MsgB) × (W ⊕ Fin N) → Ch)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) : Prop :=
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) :
+      Prop :=
   shortPt ch A p rt rnd up Nm Br enc t pk s' H r.1 (ptH N (fkT enc t pk) (fwT A p rt rnd pk) r)
 
-/-- Every message the base signer saw is an encoding of a message the adversary asked. -/
+/-- Every message the base signer saw is the pair of a message the adversary asked and the key
+of the handle it asked it under. -/
 theorem toSA_base (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
     (key : MsgB → M × MsgB) (Wh : Coin → Ch → W) (sgh : Coin → Ch → R × L × W) (N : ℕ) (w0 : W)
     (cs : ℕ → Coin) (H : (M × MsgB) × (W ⊕ Fin N) → Ch)
-    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (ML : List Msg) (nb : ℕ)
-    (wc : ℕ → W) (Mb : List MsgB) (h0 : ∀ mb ∈ Mb, ∃ m ∈ ML, ∃ ρ, mb = enc m (some (pk ρ))) :
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho)
+    (ML : List (Msg × Rho)) (nb : ℕ)
+    (wc : ℕ → W) (Mb : List MsgB) (h0 : ∀ mb ∈ Mb, ∃ m ∈ ML, mb = enc m.1 (some (pk m.2))) :
     ∀ mb ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML) nb wc
         Mb).1.2.2,
       ∃ m ∈ (runH key Wh sgh N w0 cs H (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML) nb wc
-        Mb).1.1.2.2, ∃ ρ, mb = enc m (some (pk ρ)) := by
+        Mb).1.1.2.2, mb = enc m.1 (some (pk m.2)) := by
   induction a generalizing I ML nb wc Mb with
   | done o => exact h0
   | hash x k ih =>
@@ -94,16 +100,16 @@ theorem toSA_base (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · have e : toSA A p rt rnd enc t ρ0 pk s' step ok ρs (Adv.sign μ ρ k) I ML
           = .sign (enc μ (some (pk ρ))) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
-            (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML) := by
+            (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I ((μ, ρ) :: ML) := by
         simp only [toSA]
         exact if_pos hi
       rw [e]
       simp only [runH]
-      refine ih _ I (μ :: ML) _ _ _ fun mb hmb => ?_
+      refine ih _ I ((μ, ρ) :: ML) _ _ _ fun mb hmb => ?_
       rcases List.mem_cons.mp hmb with h | h
-      · exact ⟨μ, List.mem_cons_self .., ρ, h⟩
-      · obtain ⟨m, hm, ρ', e'⟩ := h0 mb h
-        exact ⟨m, List.mem_cons_of_mem _ hm, ρ', e'⟩
+      · exact ⟨(μ, ρ), List.mem_cons_self .., h⟩
+      · obtain ⟨m, hm, e'⟩ := h0 mb h
+        exact ⟨m, List.mem_cons_of_mem _ hm, e'⟩
     · have e : toSA A p rt rnd enc t ρ0 pk s' step ok ρs (Adv.sign μ ρ k) I ML
           = toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML := by
         simp only [toSA]
@@ -149,8 +155,8 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
     countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk p.2.1.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
           (runReal (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc
@@ -215,7 +221,7 @@ theorem hd_le_hint (g : S → Rho) (ch : Ch → (ZMod q)[X])
       (b : SA (MV q (Fin k × Fin N) × MsgB) (MV (q / Pw) (Fin k × Fin N)) Ch
         ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)) MsgB
         ((Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N)))
-          × List Rho × List Msg)),
+          × List Rho × List (Msg × Rho))),
       runH (fun μ => (t ω, μ)) (fun (c : Coin) (_ : Ch) => rndV q Pw midw (A (γ c).1 + (γ c).2))
           (fun c => baseSg ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (t ω) (sk ω) (γ c)) ns w0 cs H b 0 (fun _ => w0) []
         = hintRun ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (sk ω) (e0 ω) γ ns w0 cs (t ω) H b :=

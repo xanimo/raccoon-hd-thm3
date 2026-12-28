@@ -34,7 +34,8 @@ theorem short_le_prog (ch : Ch → R) (A : L →ₗ[R] M) (pr : R) (rt : M → M
     (s' : Ω0 → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : Ω0 → T → ℕ → Rho) (γ : Coin → L × M) (c0 : Coin)
     (N' q m : ℕ) (a : Ω0 → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
-    (P : (M × MsgB × W → Ch) → (Ω0 × (Fin N' → Coin)) × T → Out × List Rho × List Msg → Prop)
+    (P : (M × MsgB × W → Ch) → (Ω0 × (Fin N' → Coin)) × T → Out × List Rho × List (Msg × Rho) →
+      Prop)
     (hm : ∀ w, (Finset.univ.filter fun c : Coin => rnd (A (γ c).1 + (γ c).2) = w).card ≤ m)
     (hs : ∀ ω, (a ω).signs N') (hq : ∀ ω, (a ω).asks q) :
     Fintype.card {y : (M × MsgB × W → Ch) × ((Ω0 × (Fin N' → Coin)) × T) //

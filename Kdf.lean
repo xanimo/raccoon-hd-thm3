@@ -56,8 +56,8 @@ theorem parC_ok (nk : Rho → Kx) (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (hD 
 answers so far and `I` the handles issued. -/
 noncomputable def runC (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
     (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) :
-    AdvC Q C Kx ι Rho Sg Msg → (Kx × ι → Option Rho) → List Rho → ℕ → List Msg →
-      (Msg × Rho × Sg) × List Rho × List Msg
+    AdvC Q C Kx ι Rho Sg Msg → (Kx × ι → Option Rho) → List Rho → ℕ → List (Msg × Rho) →
+      (Msg × Rho × Sg) × List Rho × List (Msg × Rho)
   | .done μ ρ σ, _, I, _, M => ((μ, ρ, σ), I, M)
   | .hash x k, Tb, I, j, M => runC S G nk lvl D ρ0 (k (G x)) Tb I j M
   | .kdf κ i k, Tb, I, j, M =>
@@ -69,7 +69,7 @@ noncomputable def runC (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho →
         (S.step (parC nk lvl D ρ0 I κ) (S.ρs I.length) :: I) j M
   | .sign μ ρ k, Tb, I, j, M =>
     if ρ = ρ0 ∨ ρ ∈ I then
-      runC S G nk lvl D ρ0 (k (some (S.signR G ρ μ (S.cs j)))) Tb I (j + 1) (μ :: M)
+      runC S G nk lvl D ρ0 (k (some (S.signR G ρ μ (S.cs j)))) Tb I (j + 1) ((μ, ρ) :: M)
     else runC S G nk lvl D ρ0 (k none) Tb I j M
 
 /-- The same adversary for the game of Game.lean: it keeps the table and the handles, names
@@ -95,7 +95,7 @@ theorem runC_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (un : Rho → Rho 
     (hroot : S.root = ρ0) (hok : ∀ I par, S.ok I par ↔ okD lvl D ρ0 I par)
     (hD : lvl ρ0 < D) (hun : ∀ a b, un a (S.step a b) = b)
     (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ)
-    (M : List Msg) :
+    (M : List (Msg × Rho)) :
     runReal S G (flatC un nk lvl D ρ0 a Tb I) I j M = runC S G nk lvl D ρ0 a Tb I j M := by
   induction a generalizing Tb I j M with
   | done μ ρ σ => rfl
@@ -114,7 +114,7 @@ theorem runC_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (un : Rho → Rho 
     simp only [flatC, runC, runReal, Sys.may, hroot]
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [hi, ↓reduceIte]
-      exact ih _ Tb I (j + 1) (μ :: M)
+      exact ih _ Tb I (j + 1) ((μ, ρ) :: M)
     · simp only [hi, ↓reduceIte]
       exact ih _ Tb I j M
 
@@ -284,7 +284,7 @@ theorem walk_inv (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (un : Rho → Rho �
     (hroot : S.root = ρ0) (hok : ∀ I par, S.ok I par ↔ okD lvl D ρ0 I par)
     (hD : lvl ρ0 < D) (hun : ∀ a b, un a (S.step a b) = b)
     (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ)
-    (M : List Msg) (V : Finset Kx) (hI : InvC S nk lvl D ρ0 Tb I V)
+    (M : List (Msg × Rho)) (V : Finset Kx) (hI : InvC S nk lvl D ρ0 Tb I V)
     (hh : ¬ hitRun (kSys S G) (fun _ _ => ()) (S.signR G) nk (nk ρ0) id
       (colAdv G un nk lvl D ρ0 a Tb I) I j V) :
     ∃ V', InvC S nk lvl D ρ0 (tabC S G nk lvl D ρ0 a Tb I j)
@@ -360,7 +360,7 @@ theorem walk_inv (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (un : Rho → Rho �
         rw [hroot]
         exact hi
       simp only [hi, ↓reduceIte]
-      exact ih _ Tb I (j + 1) (μ :: M) V hI (hh.1 hi')
+      exact ih _ Tb I (j + 1) ((μ, ρ) :: M) V hI (hh.1 hi')
     · have hi' : ¬ (kSys (Kx := Kx) S G).may I ρ := by
         intro h
         have h' : ρ = S.root ∨ ρ ∈ I := h
@@ -525,8 +525,8 @@ theorem hd_kdf (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)

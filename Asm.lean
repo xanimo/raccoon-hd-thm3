@@ -216,7 +216,7 @@ handle a run of at most m tweak requests issues. -/
 theorem runGen_inv (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
     (sg : Rho → Msg → Coin → Sg) (P : Rho → Prop) (n : ℕ)
     (hch : ∀ I par, I.length < n → sys.ok I par → (∀ ρ ∈ I, P ρ) → P (sys.child I par))
-    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg) (m : ℕ)
+    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List (Msg × Rho)) (m : ℕ)
     (hN : I.length + m ≤ n) (hfit : a.fits m) (hI : ∀ ρ ∈ I, P ρ) :
     ∀ ρ ∈ (runGen sys ans sg a I j Ms).2.1, P ρ := by
   induction a generalizing I j Ms m with
@@ -239,7 +239,7 @@ theorem runGen_inv (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
   | sign μ ρ' k ih =>
     simp only [runGen]
     split_ifs
-    · exact ih _ I (j + 1) (μ :: Ms) m hN (hfit _) hI
+    · exact ih _ I (j + 1) _ m hN (hfit _) hI
     · exact ih _ I j Ms m hN (hfit _) hI
 
 end inv
@@ -290,8 +290,8 @@ theorem hd_final (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)

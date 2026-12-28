@@ -18,18 +18,18 @@ variable {Q C Rho Sg Msg Out Coin S M : Type}
 /-- A run with the hash answered by `ans` from the handles issued and signatures by `sg`. -/
 noncomputable def runGen (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
     (sg : Rho → Msg → Coin → Sg) :
-    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List Msg → Out × List Rho × List Msg
+    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List (Msg × Rho) → Out × List Rho × List (Msg × Rho)
   | .done o, I, _, M => (o, I, M)
   | .hash x k, I, j, M => runGen sys ans sg (k (ans I x)) I j M
   | .rand par k, I, j, M =>
     if sys.ok I par then runGen sys ans sg (k (sys.child I par)) (sys.child I par :: I) j M
     else runGen sys ans sg (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if sys.may I ρ then runGen sys ans sg (k (some (sg ρ μ (sys.cs j)))) I (j + 1) (μ :: M)
+    if sys.may I ρ then runGen sys ans sg (k (some (sg ρ μ (sys.cs j)))) I (j + 1) ((μ, ρ) :: M)
     else runGen sys ans sg (k none) I j M
 
 theorem runReal_gen (sys : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho Sg Msg Out)
-    (I : List Rho) (j : ℕ) (M : List Msg) :
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) :
     runReal sys G a I j M = runGen sys (fun _ => G) (sys.signR G) a I j M := by
   induction a generalizing I j M with
   | done o => rfl
@@ -38,7 +38,7 @@ theorem runReal_gen (sys : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C R
   | sign μ ρ k ih => simp only [runReal, runGen, ih]
 
 theorem runSim_gen (sys : Sys Q C Rho Sg Msg Coin) (H : Q → C) (a : Adv Q C Rho Sg Msg Out)
-    (I : List Rho) (j : ℕ) (M : List Msg) :
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) :
     runSim sys H a I j M = runGen sys (fun I x => H (sys.φ I x)) (sys.signS H) a I j M := by
   induction a generalizing I j M with
   | done o => rfl
@@ -48,7 +48,7 @@ theorem runSim_gen (sys : Sys Q C Rho Sg Msg Coin) (H : Q → C) (a : Adv Q C Rh
 
 theorem runGen_suffix (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
     (sg : Rho → Msg → Coin → Sg) (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ)
-    (M : List Msg) : I <:+ (runGen sys ans sg a I j M).2.1 := by
+    (M : List (Msg × Rho)) : I <:+ (runGen sys ans sg a I j M).2.1 := by
   induction a generalizing I j M with
   | done o => exact List.suffix_refl I
   | hash x k ih => exact ih _ I j M
@@ -60,7 +60,7 @@ theorem runGen_suffix (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → 
   | sign μ ρ' k ih =>
     simp only [runGen]
     split_ifs
-    · exact ih _ I (j + 1) (μ :: M)
+    · exact ih _ I (j + 1) _
     · exact ih _ I j M
 
 /-- Some child got a key in V or asked of the hash before it was made, the base key, or the key
@@ -82,7 +82,7 @@ def hitRun (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
 /-- A run that is not a hit keeps the keys of its handles distinct. -/
 theorem distinct_of_not_hit (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
     (sg : Rho → Msg → Coin → Sg) (pk : Rho → M) (t : M) (kq : Q → M) (ρ0 : Rho)
-    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg) (V : Finset M)
+    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List (Msg × Rho)) (V : Finset M)
     (hd : (∀ ρ ∈ I, ∀ ρ' ∈ I, pk ρ = pk ρ' → ρ = ρ') ∧ ∀ ρ ∈ I, pk ρ = t → ρ = ρ0)
     (hh : ¬ hitRun sys ans sg pk t kq a I j V) :
     (∀ ρ ∈ (runGen sys ans sg a I j Ms).2.1, ∀ ρ' ∈ (runGen sys ans sg a I j Ms).2.1,
@@ -116,7 +116,7 @@ theorem distinct_of_not_hit (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → 
     simp only [runGen]
     by_cases hi : sys.may I ρ
     · simp only [hi, ↓reduceIte]
-      exact ih _ I (j + 1) (μ :: Ms) V hd (hh.1 hi)
+      exact ih _ I (j + 1) ((μ, ρ) :: Ms) V hd (hh.1 hi)
     · simp only [hi, ↓reduceIte]
       exact ih _ I j Ms V hd (hh.2 hi)
 
@@ -144,7 +144,7 @@ theorem hitRun_mono (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
 /-- If a handle made during the run has a key in V, the run is a hit. -/
 theorem hit_of_new_key (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q → C)
     (sg : Rho → Msg → Coin → Sg) (pk : Rho → M) (t : M) (kq : Q → M)
-    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg) (V : Finset M)
+    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (Ms : List (Msg × Rho)) (V : Finset M)
     (E : List Rho) (hE : (runGen sys ans sg a I j Ms).2.1 = E ++ I)
     (h : ∃ ρ ∈ E, pk ρ ∈ V) : hitRun sys ans sg pk t kq a I j V := by
   induction a generalizing I j Ms V E with
@@ -183,7 +183,7 @@ theorem hit_of_new_key (sys : Sys Q C Rho Sg Msg Coin) (ans : List Rho → Q →
     simp only [runGen] at hE
     by_cases hi : sys.may I ρ
     · simp only [hi, ↓reduceIte] at hE
-      exact Or.inl ⟨hi, ih _ I (j + 1) (μ :: Ms) V E hE h⟩
+      exact Or.inl ⟨hi, ih _ I (j + 1) ((μ, ρ) :: Ms) V E hE h⟩
     · simp only [hi, ↓reduceIte] at hE
       exact Or.inr ⟨hi, ih _ I j Ms V E hE h⟩
 

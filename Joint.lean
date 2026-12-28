@@ -171,7 +171,8 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
     hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin
         N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n → S) (ys : ιh → Ch') =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))) ×
-            List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧ verify (ch ∘
+            List Rho × List (Msg × Rho) => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉
+              o.2.2 ∧ verify (ch ∘
             G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pairSemi (Pw : ℝ)
             (Nat.cast_nonneg _)) B (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2) (runC
               (sysS g ch A
@@ -241,8 +242,10 @@ theorem hd_all (g : S → Rho) (ch : Ch → (ZMod q)[X])
       (runT (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk ys) ρ0
           (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG out d
           (c j)) (str c0L ns cn i)) n sd) G (nk (t ys)) lvl D ρ0 (fun o : (Msg × Rho × ((ZMod q)[X]
-          × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1
-          = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt
+          × MV q (Fin ℓ × Fin N) × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+            (o.1.2.1
+          = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q))
+            (rtV q Pt
           midt) (rndV q Pw midw) (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pkU A sP eP (t ys)
           o.1.2.1) (enc o.1.1 none) o.1.2.2) (aH (t ys)) (fun _ => none) [] 0 []))
     (fun Gh G cn sd ys => runT_trF _ _ _ _ _ _ _ Gh _ _ _ _ _) qH
@@ -351,7 +354,8 @@ theorem hd_all_mu (g : S → Rho) (ch : Ch → (ZMod q)[X])
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
-        Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉
+        Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧
+          (o.1.1, o.1.2.1) ∉
         o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pairSemi (Pw
         : ℝ) (Nat.cast_nonneg _)) B (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2) (runC
           (sysS g ch A
@@ -583,7 +587,8 @@ theorem hd_all_seed (g : S → Rho)
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : Fin ns → Fin P → Fin R → Box NG) (sd : Fin n
         → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) × MV (q /
-        Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉
+        Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧
+          (o.1.1, o.1.2.1) ∉
         o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) (pairSemi (Pw
         : ℝ) (Nat.cast_nonneg _)) B (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2) (runC
           (sysS g ch A
@@ -832,8 +837,10 @@ theorem hd_all_retry (g : S → Rho)
         hardPr (K := K) (fun (Gh : Qh → Ch') (G : MV q (Fin k × Fin N) ×
         MsgB × MV (q / Pw) (Fin k × Fin N) → Ch) (cn : (Fin ns → Fin P → Fin R → Box NG) × E) (sd :
         Fin n → S) (ys : ιh → Ch') => (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N) ×
-        MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧
-        o.1.1 ∉ o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
+        MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈
+          o.2.1) ∧
+        (o.1.1, o.1.2.1) ∉ o.2.2 ∧ verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw
+          midw)
         (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none)
           o.1.2.2) (runC
         (retrySys (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk

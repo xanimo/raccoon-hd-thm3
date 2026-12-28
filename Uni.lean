@@ -22,9 +22,9 @@ omit [Fintype Ω] [Fintype Ch] [Fintype M] [Fintype MsgB] [Fintype W] [Inhabited
 theorem hintEv_iff (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (t : M)
     (pk : Rho → M) (s' : Rho → L) (N : ℕ) (H : (M × MsgB) × (W ⊕ Fin N) → Ch)
-    (r : (((Msg × Rho × (R × L × W)) × List Rho × List Msg) × ℕ × List MsgB) × (ℕ → W)) :
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W)) :
     hintEv ch A p rt rnd up Nm Br enc t pk s' N H r ↔
-      (∀ m ∈ r.1.1.2.2, ∀ ρ', enc r.1.1.1.1 (some (pk r.1.1.1.2.1)) ≠ enc m (some (pk ρ'))) ∧
+      (∀ m ∈ r.1.1.2.2, enc r.1.1.1.1 (some (pk r.1.1.1.2.1)) ≠ enc m.1 (some (pk m.2))) ∧
         r.1.1.1.2.2.1 = ch (H (ptH N (fkT enc t pk) (fwT A p rt rnd pk) r)) ∧
         Nm (fzT A p rt rnd up t pk s' r) ≤ Br := Iff.rfl
 
@@ -57,13 +57,13 @@ theorem hint_acc (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd
     (fun ω => toSA_fits _ _ _ _ _ _ _ _ _ _ _ _ _ N [] [] (hs ω)) u ch A up Nm Br
     (fun ω => fzT A p rt rnd up (u ω) (pk ω) (s' ω)) (fun _ r => r.1.1.1.2.2.1)
     (fun ω o => fzT_sol A p rt rnd up (u ω) (pk ω) (s' ω) o)
-    (fun ω r => ∀ m ∈ r.1.1.2.2, ∀ ρ',
-      enc r.1.1.1.1 (some (pk ω r.1.1.1.2.1)) ≠ enc m (some (pk ω ρ')))
+    (fun ω r => ∀ m ∈ r.1.1.2.2,
+      enc r.1.1.1.1 (some (pk ω r.1.1.1.2.1)) ≠ enc m.1 (some (pk ω m.2)))
     (fun x hf mb hmb heq => by
-      obtain ⟨m', hm', ρ', e⟩ := toSA_base A p rt rnd enc (u x.2) ρ0 (pk x.2) (s' x.2) step ok
+      obtain ⟨m', hm', e⟩ := toSA_base A p rt rnd enc (u x.2) ρ0 (pk x.2) (s' x.2) step ok
         (ρs x.2) (fun μ => (u x.2, μ)) (Wh x.2) (sgh x.2) N w0 (cs x.2) x.1 (a x.2) [] [] 0
         (fun _ => w0) [] (fun _ h => absurd h (List.not_mem_nil)) mb hmb
-      exact hf m' hm' ρ' ((Prod.mk.inj heq).2.symm.trans e))
+      exact hf m' hm' ((Prod.mk.inj heq).2.symm.trans e))
   simp only [runΩ, ← hintEv_iff] at h
   convert h
 

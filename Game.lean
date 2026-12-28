@@ -53,41 +53,42 @@ def Sys.child (S : Sys Q C Rho Sg Msg Coin) (I : List Rho) (par : Rho) : Rho :=
 def Sys.may (S : Sys Q C Rho Sg Msg Coin) (I : List Rho) (ρ : Rho) : Prop :=
   ρ = S.root ∨ ρ ∈ I
 
-/-- The UF-CMA-HRK game with oracle G. State: handles issued, signatures made, messages asked. -/
+/-- The UF-CMA-HRK game with oracle G. State: handles issued, signatures made, the message and
+handle of each signature. -/
 noncomputable def runReal (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) :
-    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List Msg → Out × List Rho × List Msg
+    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List (Msg × Rho) → Out × List Rho × List (Msg × Rho)
   | .done o, I, _, M => (o, I, M)
   | .hash x k, I, j, M => runReal S G (k (G x)) I j M
   | .rand par k, I, j, M =>
     if S.ok I par then runReal S G (k (S.child I par)) (S.child I par :: I) j M
     else runReal S G (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if S.may I ρ then runReal S G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M)
+    if S.may I ρ then runReal S G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) ((μ, ρ) :: M)
     else runReal S G (k none) I j M
 
 /-- The reduction's run inside the base game with oracle H. -/
 noncomputable def runSim (S : Sys Q C Rho Sg Msg Coin) (H : Q → C) :
-    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List Msg → Out × List Rho × List Msg
+    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List (Msg × Rho) → Out × List Rho × List (Msg × Rho)
   | .done o, I, _, M => (o, I, M)
   | .hash x k, I, j, M => runSim S H (k (H (S.φ I x))) I j M
   | .rand par k, I, j, M =>
     if S.ok I par then runSim S H (k (S.child I par)) (S.child I par :: I) j M
     else runSim S H (k par) I j M
   | .sign μ ρ k, I, j, M =>
-    if S.may I ρ then runSim S H (k (some (S.signS H ρ μ (S.cs j)))) I (j + 1) (μ :: M)
+    if S.may I ρ then runSim S H (k (some (S.signS H ρ μ (S.cs j)))) I (j + 1) ((μ, ρ) :: M)
     else runSim S H (k none) I j M
 
 /-- A real run is bad for F if a hash query is redirected differently when made than with the
 handles F. -/
 def bad (S : Sys Q C Rho Sg Msg Coin) (F : List Rho) (G : Q → C) :
-    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List Msg → Prop
+    Adv Q C Rho Sg Msg Out → List Rho → ℕ → List (Msg × Rho) → Prop
   | .done _, _, _, _ => False
   | .hash x k, I, j, M => S.φ I x ≠ S.φ F x ∨ bad S F G (k (G x)) I j M
   | .rand par k, I, j, M =>
     (S.ok I par ∧ bad S F G (k (S.child I par)) (S.child I par :: I) j M)
     ∨ (¬ S.ok I par ∧ bad S F G (k par) I j M)
   | .sign μ ρ k, I, j, M =>
-    (S.may I ρ ∧ bad S F G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) (μ :: M))
+    (S.may I ρ ∧ bad S F G (k (some (S.signR G ρ μ (S.cs j)))) I (j + 1) ((μ, ρ) :: M))
     ∨ (¬ S.may I ρ ∧ bad S F G (k none) I j M)
 
 /-- The handles a real run ends with. -/
@@ -96,7 +97,7 @@ noncomputable def fin (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C R
 
 /-- A run keeps the handles it starts with. -/
 theorem runReal_sub (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho Sg Msg Out)
-    (I : List Rho) (j : ℕ) (M : List Msg) (ρ : Rho) (h : ρ ∈ I) :
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) (ρ : Rho) (h : ρ ∈ I) :
     ρ ∈ (runReal S G a I j M).2.1 := by
   induction a generalizing I j M with
   | done o => exact h
@@ -109,12 +110,12 @@ theorem runReal_sub (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho
   | sign μ ρ' k ih =>
     simp only [runReal]
     split_ifs
-    · exact ih _ I (j + 1) (μ :: M) h
+    · exact ih _ I (j + 1) _ h
     · exact ih _ I j M h
 
 /-- The handles a run ends with are those it starts with and new ones in front. -/
 theorem runReal_suffix (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C Rho Sg Msg Out)
-    (I : List Rho) (j : ℕ) (M : List Msg) : I <:+ (runReal S G a I j M).2.1 := by
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) : I <:+ (runReal S G a I j M).2.1 := by
   induction a generalizing I j M with
   | done o => exact List.suffix_refl I
   | hash x k ih => exact ih _ I j M
@@ -126,7 +127,46 @@ theorem runReal_suffix (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (a : Adv Q C 
   | sign μ ρ' k ih =>
     simp only [runReal]
     split_ifs
-    · exact ih _ I (j + 1) (μ :: M)
+    · exact ih _ I (j + 1) _
+    · exact ih _ I j M
+
+theorem runSim_suffix (S : Sys Q C Rho Sg Msg Coin) (H : Q → C) (a : Adv Q C Rho Sg Msg Out)
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) : I <:+ (runSim S H a I j M).2.1 := by
+  induction a generalizing I j M with
+  | done o => exact List.suffix_refl I
+  | hash x k ih => exact ih _ I j M
+  | rand par k ih =>
+    simp only [runSim]
+    split_ifs
+    · exact (List.suffix_cons _ I).trans (ih _ _ j M)
+    · exact ih _ I j M
+  | sign μ ρ' k ih =>
+    simp only [runSim]
+    split_ifs
+    · exact ih _ I (j + 1) _
+    · exact ih _ I j M
+
+/-- A signature the reduction's run records is under the root or a handle the run issued. -/
+theorem runSim_asked (S : Sys Q C Rho Sg Msg Coin) (H : Q → C) (a : Adv Q C Rho Sg Msg Out)
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) :
+    ∀ x ∈ (runSim S H a I j M).2.2, x ∈ M ∨ S.may (runSim S H a I j M).2.1 x.2 := by
+  induction a generalizing I j M with
+  | done o => exact fun x hx => Or.inl hx
+  | hash x k ih => exact ih _ I j M
+  | rand par k ih =>
+    simp only [runSim]
+    split_ifs
+    · exact ih _ _ j M
+    · exact ih _ I j M
+  | sign μ ρ' k ih =>
+    simp only [runSim]
+    split_ifs with hm
+    · intro x hx
+      rcases ih _ I (j + 1) _ x hx with h | h
+      · rcases List.mem_cons.mp h with rfl | h
+        · exact Or.inr (hm.imp id fun h => (runSim_suffix S H _ I (j + 1) _).subset h)
+        · exact Or.inl h
+      · exact Or.inr h
     · exact ih _ I j M
 
 /-- Outside bad runs the reduction's run with H is the real game's run with H ∘ φ F, for F the
@@ -134,7 +174,7 @@ handles the real run ends with. -/
 theorem ident (S : Sys Q C Rho Sg Msg Coin) (G H : Q → C) (F : List Rho)
     (hG : G = H ∘ S.φ F)
     (hsign : ∀ ρ, S.may F ρ → ∀ μ c, S.signR G ρ μ c = S.signS H ρ μ c)
-    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (M : List Msg)
+    (a : Adv Q C Rho Sg Msg Out) (I : List Rho) (j : ℕ) (M : List (Msg × Rho))
     (hF : (runReal S G a I j M).2.1 = F) (hb : ¬ bad S F G a I j M) :
     runSim S H a I j M = runReal S G a I j M := by
   induction a generalizing I j M with
@@ -160,9 +200,9 @@ theorem ident (S : Sys Q C Rho Sg Msg Coin) (G H : Q → C) (F : List Rho)
     · simp only [hi, ↓reduceIte] at hF ⊢
       have hρ : S.may F ρ := by
         rw [← hF]
-        exact hi.imp id (runReal_sub S G _ I (j + 1) (μ :: M) ρ)
+        exact hi.imp id (runReal_sub S G _ I (j + 1) ((μ, ρ) :: M) ρ)
       rw [← hsign ρ hρ]
-      exact ih _ I (j + 1) (μ :: M) hF (hb.1 hi)
+      exact ih _ I (j + 1) ((μ, ρ) :: M) hF (hb.1 hi)
     · simp only [hi, ↓reduceIte] at hF ⊢
       exact ih _ I j M hF (hb.2 hi)
 
@@ -174,7 +214,8 @@ randomness ω. `win` is the real game's winning condition. The second set is the
 the reduction's transcript wins under H ∘ φ F for its own final handles F, which is where the
 forgery is converted. `bad`, injectivity and `good` are about the real run. -/
 def UntilBad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) (good : (Q → C) × Ω → Prop) : Prop :=
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) (good : (Q → C) × Ω → Prop) :
+      Prop :=
   Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a [] 0 [])}
     ≤ Fintype.card {p : (Q → C) × Ω //
         win (p.1 ∘ (S p.2).φ (runSim (S p.2) p.1 a [] 0 []).2.1) p.2
@@ -185,8 +226,9 @@ def UntilBad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
 
 /-- It holds when the two signers agree on the runs in `good`. -/
 theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) (good : (Q → C) × Ω → Prop)
-    (hsign : ∀ p : (Q → C) × Ω, good p → ∀ H : Q → C, ∀ ρ, (S p.2).may (fin (S p.2) p.1 a) ρ → ∀ μ c,
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) (good : (Q → C) × Ω → Prop)
+    (hsign : ∀ p : (Q → C) × Ω, good p → ∀ H : Q → C, ∀ ρ, (S p.2).may (fin (S p.2) p.1 a) ρ → ∀ μ
+      c,
       (S p.2).signR (H ∘ (S p.2).φ (fin (S p.2) p.1 a)) ρ μ c = (S p.2).signS H ρ μ c) :
     UntilBad S a win good := by
   unfold UntilBad
@@ -271,7 +313,8 @@ theorem until_bad (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg O
 
 /-- The inequality without the runs where the redirection is not injective. -/
 def UntilBad' (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) (good : (Q → C) × Ω → Prop) : Prop :=
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) (good : (Q → C) × Ω → Prop) :
+      Prop :=
   Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a [] 0 [])}
     ≤ Fintype.card {p : (Q → C) × Ω //
         win (p.1 ∘ (S p.2).φ (runSim (S p.2) p.1 a [] 0 []).2.1) p.2
@@ -280,7 +323,7 @@ def UntilBad' (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
       + Fintype.card {p : (Q → C) × Ω // ¬ good p}
 
 theorem UntilBad.of_injective {S : Ω → Sys Q C Rho Sg Msg Coin}
-    {a : Adv Q C Rho Sg Msg Out} {win : (Q → C) → Ω → Out × List Rho × List Msg → Prop}
+    {a : Adv Q C Rho Sg Msg Out} {win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop}
     {good : (Q → C) × Ω → Prop} (h : UntilBad S a win good)
     (hi : ∀ ω I, Function.Injective ((S ω).φ I)) : UntilBad' S a win good := by
   unfold UntilBad at h
@@ -292,12 +335,12 @@ theorem UntilBad.of_injective {S : Ω → Sys Q C Rho Sg Msg Coin}
 
 /-- Runs the adversary wins in the real game, over the oracle and ω. -/
 noncomputable def realWins (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) : ℕ :=
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) : ℕ :=
   Fintype.card {p : (Q → C) × Ω // win p.1 p.2 (runReal (S p.2) p.1 a [] 0 [])}
 
 /-- Runs in which the reduction's transcript wins under the redirected oracle. -/
 noncomputable def simWins (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) : ℕ :=
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) : ℕ :=
   Fintype.card {p : (Q → C) × Ω //
     win (p.1 ∘ (S p.2).φ (runSim (S p.2) p.1 a [] 0 []).2.1) p.2 (runSim (S p.2) p.1 a [] 0 [])}
 
@@ -309,7 +352,7 @@ noncomputable def allRuns (Q C Ω : Type) [Fintype Q] [Fintype C] [Fintype Ω] :
 noncomputable def countRuns (P : (Q → C) × Ω → Prop) : ℕ := Fintype.card {p : (Q → C) × Ω // P p}
 
 theorem simWins_le (S : Ω → Sys Q C Rho Sg Msg Coin) (a : Adv Q C Rho Sg Msg Out)
-    (win : (Q → C) → Ω → Out × List Rho × List Msg → Prop) (P : (Q → C) × Ω → Prop)
+    (win : (Q → C) → Ω → Out × List Rho × List (Msg × Rho) → Prop) (P : (Q → C) × Ω → Prop)
     (h : ∀ p : (Q → C) × Ω, win (p.1 ∘ (S p.2).φ (runSim (S p.2) p.1 a [] 0 []).2.1) p.2
       (runSim (S p.2) p.1 a [] 0 []) → P p) :
     simWins S a win ≤ countRuns P :=
@@ -353,7 +396,8 @@ B1/c of the |T| values of f and those whose run is not good at most B2/c, the re
 at most (B1 + B2)/(c·|T|) more often than the reduction wins. -/
 theorem UntilBad'.fiber {Ω' T : Type} [Fintype Ω'] [Fintype T]
     {S : Ω' × T → Sys Q C Rho Sg Msg Coin} {a : Adv Q C Rho Sg Msg Out}
-    {win : (Q → C) → Ω' × T → Out × List Rho × List Msg → Prop} {good : (Q → C) × (Ω' × T) → Prop}
+    {win : (Q → C) → Ω' × T → Out × List Rho × List (Msg × Rho) → Prop} {good : (Q → C) × (Ω' × T)
+      → Prop}
     (h : UntilBad' S a win good) (B1 B2 c : ℕ)
     (hb : ∀ (G : Q → C) (ω' : Ω'),
       (Finset.univ.filter fun f : T =>

@@ -46,6 +46,13 @@ theorem lookupL_may (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho)
   · simp [lookupL, hpk0]
   · exact lookupL_issued pk t ρ0 F hd ρ h
 
+/-- With distinct keys, two handles in play with one key are one handle. -/
+theorem keys_eq (pk : Rho → M) (t : M) (ρ0 : Rho) (F : List Rho)
+    (hd : distinctKeys pk t ρ0 F) (hpk0 : pk ρ0 = t) (ρ ρ' : Rho) (h : ρ = ρ0 ∨ ρ ∈ F)
+    (h' : ρ' = ρ0 ∨ ρ' ∈ F) (e : pk ρ = pk ρ') : ρ = ρ' :=
+  Option.some.inj (by
+    rw [← lookupL_may pk t ρ0 F hd hpk0 ρ h, e, lookupL_may pk t ρ0 F hd hpk0 ρ' h'])
+
 theorem lookupL_pk (pk : Rho → M) (t : M) (ρ0 : Rho) (I : List Rho) (hpk0 : pk ρ0 = t)
     (v : M) (ρ : Rho) (h : lookupL pk t ρ0 I v = some ρ) : pk ρ = v := by
   unfold lookupL at h
@@ -143,7 +150,7 @@ theorem scheme_until_bad (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M →
     (s' : Ω → Rho → L) (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop)
     (ρs : Ω → ℕ → Rho) (cs : Ω → ℕ → L × M)
     (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
-    (win : (M × MsgB × W → Ch) → Ω → Out × List Rho × List Msg → Prop)
+    (win : (M × MsgB × W → Ch) → Ω → Out × List Rho × List (Msg × Rho) → Prop)
     (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (hpk0 : ∀ ω, pk ω ρ0 = t ω) :
     UntilBad'

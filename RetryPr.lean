@@ -64,7 +64,7 @@ def retrySys (S : Sys Q C Rho Sg Msg Coin) (acc : (Q → C) → Rho → Msg → 
 theorem retry_run (S : Sys Q C Rho Sg Msg Coin) (acc : (Q → C) → Rho → Msg → Sg → Prop)
     (R : ℕ) (ex : ℕ → Fin R → Coin) (G : Q → C) (nk : Rho → Kx) (lvl : Rho → ℕ) (D : ℕ)
     (ρ0 : Rho) (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho)
-    (j : ℕ) (M : List Msg) (hf : ¬ failC S (acc G) G nk lvl D ρ0 a Tb I j) :
+    (j : ℕ) (M : List (Msg × Rho)) (hf : ¬ failC S (acc G) G nk lvl D ρ0 a Tb I j) :
     runC (retrySys S acc R ex) G nk lvl D ρ0 a Tb I j M = runC S G nk lvl D ρ0 a Tb I j M :=
   runC_retry S (retrySys S acc R ex) (acc G) G nk lvl D ρ0 rfl rfl
     (fun j ρ μ h => retry_first (acc G ρ μ) (S.signR G ρ μ) _ (by

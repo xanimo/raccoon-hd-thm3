@@ -51,8 +51,8 @@ def okD (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (I : List Rho) (par : Rho) : P
 `I` their handles. -/
 noncomputable def runK (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho → ℕ) (D : ℕ)
     (ρ0 : Rho) :
-    AdvK Q C ι Rho Sg Msg → (List ι → Option Rho) → List Rho → ℕ → List Msg →
-      (Msg × Rho × Sg) × List Rho × List Msg
+    AdvK Q C ι Rho Sg Msg → (List ι → Option Rho) → List Rho → ℕ → List (Msg × Rho) →
+      (Msg × Rho × Sg) × List Rho × List (Msg × Rho)
   | .done μ p σ, T, I, _, M => ((μ, (T p).getD ρ0, σ), I, M)
   | .hash x k, T, I, j, M => runK S G lvl D ρ0 (k (G x)) T I j M
   | .kdf p k, T, I, j, M =>
@@ -68,7 +68,7 @@ noncomputable def runK (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho �
       | none => runK S G lvl D ρ0 (k none) T I j M
   | .sign μ p k, T, I, j, M =>
     match signerOf ρ0 T p with
-    | some ρ => runK S G lvl D ρ0 (k (some (S.signR G ρ μ (S.cs j)))) T I (j + 1) (μ :: M)
+    | some ρ => runK S G lvl D ρ0 (k (some (S.signR G ρ μ (S.cs j)))) T I (j + 1) ((μ, ρ) :: M)
     | none => runK S G lvl D ρ0 (k none) T I j M
 
 /-- The same adversary for the game of Game.lean: it names the parent's handle at the first
@@ -109,7 +109,8 @@ theorem signerOf_mem (ρ0 : Rho) (T : List ι → Option Rho) (I : List Rho)
 /-- The two games are one run, when the handles in the table were issued. -/
 theorem runK_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho)
     (hroot : S.root = ρ0) (hok : ∀ I par, S.ok I par ↔ okD lvl D ρ0 I par)
-    (a : AdvK Q C ι Rho Sg Msg) (T : List ι → Option Rho) (I : List Rho) (j : ℕ) (M : List Msg)
+    (a : AdvK Q C ι Rho Sg Msg) (T : List ι → Option Rho) (I : List Rho) (j : ℕ) (M : List (Msg ×
+      Rho))
     (hT : ∀ p ρ, T p = some ρ → ρ ∈ I) :
     runReal S G (flat lvl D ρ0 a T) I j M = runK S G lvl D ρ0 a T I j M := by
   induction a generalizing T I j M with
@@ -147,7 +148,7 @@ theorem runK_flat (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (lvl : Rho → ℕ
         rw [Sys.may, hroot]
         exact signerOf_mem ρ0 T I hT p ρ h
       simp only [runReal, hi, ↓reduceIte]
-      exact ih _ T I (j + 1) (μ :: M) hT
+      exact ih _ T I (j + 1) ((μ, ρ) :: M) hT
 
 /-- At most m derivations on any branch. -/
 def AdvK.paths : AdvK Q C ι Rho Sg Msg → ℕ → Prop
@@ -460,8 +461,8 @@ theorem hd_ckd (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)
@@ -550,8 +551,8 @@ theorem hd_ckd_any (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (countRuns (fun p : (MV q (Fin k × Fin N) × MsgB × MV (q / Pw) (Fin k × Fin N) → Ch)
           × ((Ω0 × (Fin ns → Coin)) × (Fin n → S)) =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ p.1) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t p.2.1.1) o.1.2.1) (enc o.1.1 none) o.1.2.2)

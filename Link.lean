@@ -34,8 +34,8 @@ def Adv.signs {Q C Rho Sg Msg Out : Type} : Adv Q C Rho Sg Msg Out → ℕ → P
 noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho) :
-    Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out → List Rho → List Msg →
-      SA (M × MsgB) W Ch (R × L × W) MsgB (Out × List Rho × List Msg)
+    Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out → List Rho → List (Msg × Rho) →
+      SA (M × MsgB) W Ch (R × L × W) MsgB (Out × List Rho × List (Msg × Rho))
   | .done o, I, ML => .done (o, I, ML)
   | .hash x k, I, ML =>
     .hash ((redir (lookupL pk t ρ0 I) enc t x).1,
@@ -50,7 +50,7 @@ noncomputable def toSA (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W
   | .sign μ ρ k, I, ML =>
     if ρ = ρ0 ∨ ρ ∈ I then
       .sign (enc μ (some (pk ρ))) fun o => toSA A p rt rnd enc t ρ0 pk s' step ok ρs
-        (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I (μ :: ML)
+        (k (o.map (conv A p rt rnd t (pk ρ) (s' ρ)))) I ((μ, ρ) :: ML)
     else toSA A p rt rnd enc t ρ0 pk s' step ok ρs (k none) I ML
 
 theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
@@ -59,7 +59,7 @@ theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd
     (ρs : ℕ → Rho) {Coin : Type} (γ : Coin → L × M) (cs : ℕ → Coin) (N' : ℕ)
     (G : (M × MsgB) × (W ⊕ Fin N') → Ch)
     (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j n' : ℕ)
-    (ML : List Msg) (Ml' : List MsgB) :
+    (ML : List (Msg × Rho)) (Ml' : List MsgB) :
     (runRealP (progSys (fun μ => (t, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))
         (fun c => baseSg ch A p rt rnd t s (γ c)) N' cs) G
         ((toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).lift N') n' j Ml').1
@@ -82,7 +82,7 @@ theorem toSA_run (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [toSA, hi, ↓reduceIte, SA.lift, runRealP, runSim, progSys, schemeSys, Sys.may,
         if_true]
-      exact ih _ I (j + 1) (n' + 1) (μ :: ML) (enc μ (some (pk ρ)) :: Ml')
+      exact ih _ I (j + 1) (n' + 1) ((μ, ρ) :: ML) (enc μ (some (pk ρ)) :: Ml')
     · simp only [toSA, hi, ↓reduceIte, runSim, schemeSys, Sys.may]
       exact ih none I j n' ML Ml'
 
@@ -99,7 +99,8 @@ theorem SA.fits_succ {Kq W C Sg Msg Out : Type} (a : SA Kq W C Sg Msg Out) (m : 
 theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
-    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (m : ℕ) (I : List Rho) (ML : List Msg)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (m : ℕ) (I : List Rho) (ML : List (Msg ×
+      Rho))
     (hs : a.signs m) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).fits m := by
   induction a generalizing m I ML with
   | done o => trivial
@@ -124,7 +125,8 @@ theorem toSA_fits (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
 theorem toSA_asks (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W)
     (enc : Msg → Option M → MsgB) (t : M) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho)
-    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (q : ℕ) (I : List Rho) (ML : List Msg)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (q : ℕ) (I : List Rho) (ML : List (Msg ×
+      Rho))
     (hq : a.asks q) : (toSA A p rt rnd enc t ρ0 pk s' step ok ρs a I ML).asks q := by
   induction a generalizing q I ML with
   | done o => trivial
@@ -177,7 +179,7 @@ theorem link_count {Ω : Type} [Fintype Ω] [Fintype M] [Fintype MsgB] [Fintype 
     (ρs : Ω → ℕ → Rho) {Coin : Type} (γ : Coin → L × M)
     (cs : Ω → ℕ → Coin) (N' : ℕ)
     (a : Ω → Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
-    (P : (M × MsgB × W → Ch) → Ω → Out × List Rho × List Msg → Prop) :
+    (P : (M × MsgB × W → Ch) → Ω → Out × List Rho × List (Msg × Rho) → Prop) :
     Fintype.card {y : ((M × MsgB) × (W ⊕ Fin N') → Ch) × Ω //
         P (fun x => y.1 ((x.1, x.2.1), .inl x.2.2)) y.2
           (runRealP (progSys (fun μ => (t y.2, μ)) (fun c : Coin => rnd (A (γ c).1 + (γ c).2))

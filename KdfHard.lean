@@ -46,8 +46,9 @@ def AdvH.hards : AdvH Qh Ch' Q C Kx ι Rho Sg Msg → ℕ → Prop
 
 /-- The game of `runC` as a tree that asks the hardened hash, with `fin` of the result. -/
 noncomputable def runT (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
-    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List Msg → Out) :
-    AdvH Qh Ch' Q C Kx ι Rho Sg Msg → (Kx × ι → Option Rho) → List Rho → ℕ → List Msg →
+    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List (Msg × Rho) → Out)
+      :
+    AdvH Qh Ch' Q C Kx ι Rho Sg Msg → (Kx × ι → Option Rho) → List Rho → ℕ → List (Msg × Rho) →
       HA Qh Ch' Out
   | .done μ ρ σ, _, I, _, M => .done (fin ((μ, ρ, σ), I, M))
   | .hard x k, Tb, I, j, M => .ask x fun c => runT S G nk lvl D ρ0 fin (k c) Tb I j M
@@ -61,14 +62,14 @@ noncomputable def runT (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho →
         (S.step (parC nk lvl D ρ0 I κ) (S.ρs I.length) :: I) j M
   | .sign μ ρ k, Tb, I, j, M =>
     if ρ = ρ0 ∨ ρ ∈ I then
-      runT S G nk lvl D ρ0 fin (k (some (S.signR G ρ μ (S.cs j)))) Tb I (j + 1) (μ :: M)
+      runT S G nk lvl D ρ0 fin (k (some (S.signR G ρ μ (S.cs j)))) Tb I (j + 1) ((μ, ρ) :: M)
     else runT S G nk lvl D ρ0 fin (k none) Tb I j M
 
 /-- The tree run with Gh is `runC` on the resolved adversary. -/
 theorem runT_trF (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
-    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List Msg → Out)
+    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List (Msg × Rho) → Out)
     (Gh : Qh → Ch') (a : AdvH Qh Ch' Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho)
-    (I : List Rho) (j : ℕ) (M : List Msg) :
+    (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) :
     ((runT S G nk lvl D ρ0 fin a Tb I j M).trF Gh).2
       = fin (runC S G nk lvl D ρ0 (rsv Gh a) Tb I j M) := by
   induction a generalizing Tb I j M with
@@ -88,14 +89,14 @@ theorem runT_trF (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
     simp only [runT, rsv, runC]
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [hi, ↓reduceIte]
-      exact ih _ Tb I (j + 1) (μ :: M)
+      exact ih _ Tb I (j + 1) ((μ, ρ) :: M)
     · simp only [hi, ↓reduceIte]
       exact ih _ Tb I j M
 
 theorem runT_fits (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
-    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List Msg → Out)
+    (lvl : Rho → ℕ) (D : ℕ) (ρ0 : Rho) (fin : (Msg × Rho × Sg) × List Rho × List (Msg × Rho) → Out)
     (a : AdvH Qh Ch' Q C Kx ι Rho Sg Msg) (m : ℕ) (ha : a.hards m)
-    (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ) (M : List Msg) :
+    (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ) (M : List (Msg × Rho)) :
     (runT S G nk lvl D ρ0 fin a Tb I j M).fitsQ m := by
   induction a generalizing Tb I j M m with
   | done μ ρ σ => trivial
@@ -115,7 +116,7 @@ theorem runT_fits (S : Sys Q C Rho Sg Msg Coin) (G : Q → C) (nk : Rho → Kx)
     simp only [runT]
     by_cases hi : ρ = ρ0 ∨ ρ ∈ I
     · simp only [hi, ↓reduceIte]
-      exact ih _ m (ha _) Tb I (j + 1) (μ :: M)
+      exact ih _ m (ha _) Tb I (j + 1) ((μ, ρ) :: M)
     · simp only [hi, ↓reduceIte]
       exact ih _ m (ha _) Tb I j M
 
@@ -271,8 +272,8 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
       N) → Ch)
         (cn : Fin ns → Coin) (sd : Fin n → S) (ys : ιh → Ch') =>
         (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2)
@@ -336,8 +337,8 @@ theorem hd_kdf_hard (g : S → Rho) (ch : Ch → (ZMod q)[X])
             sP step (okD lvl D ρ0)
             (fun i => γ (str c0 ns cn i)) n sd) G (nk (t ys)) lvl D ρ0
             (fun o : (Msg × Rho × ((ZMod q)[X] × MV q (Fin ℓ × Fin N)
-              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List Msg =>
-          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+              × MV (q / Pw) (Fin k × Fin N))) × List Rho × List (Msg × Rho) =>
+          (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B
             (pkU A sP eP (t ys) o.1.2.1) (enc o.1.1 none) o.1.2.2)

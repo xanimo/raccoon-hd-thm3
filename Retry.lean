@@ -43,7 +43,7 @@ theorem runC_retry (S : Sys Q C Rho Sg Msg Coin) (S' : Sys Q C Rho Sg Msg Coin')
     (h : ∀ j ρ μ, acc ρ μ (S.signR G ρ μ (S.cs j))
       → S'.signR G ρ μ (S'.cs j) = S.signR G ρ μ (S.cs j))
     (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ)
-    (M : List Msg) (hf : ¬ failC S acc G nk lvl D ρ0 a Tb I j) :
+    (M : List (Msg × Rho)) (hf : ¬ failC S acc G nk lvl D ρ0 a Tb I j) :
     runC S' G nk lvl D ρ0 a Tb I j M = runC S G nk lvl D ρ0 a Tb I j M := by
   induction a generalizing Tb I j M with
   | done μ ρ σ => rfl

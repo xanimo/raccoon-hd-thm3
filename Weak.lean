@@ -23,7 +23,8 @@ theorem bad_hitRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (r
     (enc : Msg → Option M → MsgB) (t : M) (s : L) (ρ0 : Rho) (pk : Rho → M) (s' : Rho → L)
     (step : Rho → Rho → Rho) (ok : List Rho → Rho → Prop) (ρs : ℕ → Rho) (cs : ℕ → L × M)
     (G : M × MsgB × W → Ch) (F : List Rho)
-    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j : ℕ) (Ms : List Msg)
+    (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out) (I : List Rho) (j : ℕ) (Ms : List (Msg ×
+      Rho))
     (V : Finset M)
     (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (hF : (runReal (schemeSys ch A p rt rnd enc t s ρ0 pk s' step ok ρs cs) G a I j Ms).2.1 = F)
@@ -63,7 +64,7 @@ theorem bad_hitRun (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (r
     simp only [hitRun]
     rcases hb with ⟨hi, hb⟩ | ⟨hi, hb⟩
     · simp only [hi, ↓reduceIte] at hF
-      exact Or.inl ⟨hi, ih _ I (j + 1) (μ :: Ms) V hF hb⟩
+      exact Or.inl ⟨hi, ih _ I (j + 1) ((μ, ρ) :: Ms) V hF hb⟩
     · simp only [hi, ↓reduceIte] at hF
       exact Or.inr ⟨hi, ih _ I j Ms V hF hb⟩
 
@@ -256,7 +257,7 @@ theorem scheme_real_leS (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p :
     (pk : Ω' → Rho → M) (s' : Ω' → Rho → L) (step : Rho → Rho → Rho)
     (ok : List Rho → Rho → Prop) (cs : Ω' → ℕ → L × M) (N q m : ℕ) (x0 : S)
     (a : Adv (M × MsgB × W) Ch Rho (R × L × W) Msg Out)
-    (win : (M × MsgB × W → Ch) → Ω' × (Fin N → S) → Out × List Rho × List Msg → Prop)
+    (win : (M × MsgB × W → Ch) → Ω' × (Fin N → S) → Out × List Rho × List (Msg × Rho) → Prop)
     (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
     (hpk0 : ∀ ω, pk ω ρ0 = t ω)
     (hm : ∀ ω par v, (Finset.univ.filter fun y : S => pk ω (step par (g y)) = v).card ≤ m)
@@ -281,13 +282,13 @@ theorem scheme_real_leS (g : S → Rho) (ch : Ch → R) (A : L →ₗ[R] M) (p :
 end counting
 
 /-- The reduction's converted forgery is fresh and a short vector under the oracle G. The run's
-end o holds the forgery (μ, ρ, σ) and the messages asked. -/
+end o holds the forgery (μ, ρ, σ) and the message and handle of every signature given. -/
 def shortEv {R L M W Msg MsgB Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
     [AddCommGroup M] [Module R M] [AddCommGroup W] (ch : Ch → R) (A : L →ₗ[R] M) (p : R)
     (rt : M → M) (rnd : M → W) (up : W → M) (Nm : AddGroupSeminorm (L × M)) (Br : ℝ)
     (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M) (s' : Rho → L) (G : M × MsgB × W → Ch)
-    (o : (Msg × Rho × (R × L × W)) × List Rho × List Msg) : Prop :=
-  (∀ m ∈ o.2.2, ∀ ρ', enc o.1.1 (some (pk o.1.2.1)) ≠ enc m (some (pk ρ'))) ∧
+    (o : (Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) : Prop :=
+  (∀ m ∈ o.2.2, enc o.1.1 (some (pk o.1.2.1)) ≠ enc m.1 (some (pk m.2))) ∧
     rverify (ch ∘ G) A up Nm Br t (enc o.1.1 (some (pk o.1.2.1)))
       (o.1.2.2.1, o.1.2.2.2.1 - o.1.2.2.1 • s' o.1.2.1, commit A p rt rnd (pk o.1.2.1) o.1.2.2)
 
@@ -325,7 +326,7 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
     (hfit : a.fits n) (hq : a.asks qh) :
     realWins (fun ω : Ω' × (Fin n → S) => sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt)
         (rndV q Pw midw) enc (t ω.1) (sk ω.1) ρ0 (pk ω.1) (s' ω.1) step ok (cs ω.1) n ω.2) a
-        (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+        (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
           verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
             (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
         * (Fintype.card S * Fintype.card (Fin n → S))
@@ -353,7 +354,7 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
               (Ω' × (Fin n → S)) := by
   have h1 := scheme_real_leS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc ρ0 t
     sk pk s' step ok cs n qh m x0 a
-    (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ o.1.1 ∉ o.2.2 ∧
+    (fun G ω o => (o.1.2.1 = ρ0 ∨ o.1.2.1 ∈ o.2.1) ∧ (o.1.1, o.1.2.1) ∉ o.2.2 ∧
       verify (ch ∘ G) A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
         (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) B (pk ω.1 o.1.2.1) (enc o.1.1 none) o.1.2.2)
     henc hpk0 hm hfit hq
@@ -385,8 +386,13 @@ theorem raccoon_reduction_weak (g : S → Rho) (ch : Ch → (ZMod q)[X])
       (hpk0 ω.1) henc (hkey ω.1) _ _ _ Finset.univ u (fun i _ => hu i) (hv.1.trans hc) hiss hv
     have hb := hiss.elim (fun h => by rw [h]; exact h0 ω.1) (hbig _)
     refine ⟨?_, rverify_mono hr ?_⟩
-    · intro m hm ρ' he
-      exact hfr ((henc _ _ _ _ he).1 ▸ hm)
+    · intro m hm he
+      obtain ⟨e1, e2⟩ := henc _ _ _ _ he
+      have e2 := Option.some.inj e2
+      have hmay := (runSim_asked _ H a [] 0 [] m hm).resolve_left (by simp)
+      have hρ := keys_eq (pk ω.1) (t ω.1) ρ0 _ hd (hpk0 ω.1) _ _ hiss hmay e2
+      rw [e1, hρ] at hfr
+      exact hfr hm
     · rw [Finset.card_univ, Fintype.card_fin]
       gcongr
       · exact hb.1

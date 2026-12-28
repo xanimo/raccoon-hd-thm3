@@ -2,7 +2,8 @@
 What the reduction's win is worth: a forgery that verifies in the reduction's transcript,
 under the redirected oracle and the account key or the key of an issued handle, converts to a signature that
 verifies under the base key and the base oracle on ⟨μ, ρ⟩, with the bound raised as in
-`forgery_transfers`. `fresh_pair` of `Redir` says ⟨μ, ρ⟩ was not asked of the base signer.
+`forgery_transfers`. `fresh_pair` of `Redir` says ⟨μ, ρ⟩ was not asked of the base signer
+when μ was not signed under ρ.
 -/
 import Joined
 

@@ -130,12 +130,13 @@ theorem kqOf_ne (q : M × MsgB × W) (h : q.1 ≠ t) : kqOf enc t q = q.1 := by
   unfold kqOf
   rw [dite_eq_right fun hh => h hh.1]
 
-/-- The message of the converted forgery was not asked of the base signing oracle. -/
+/-- A message not signed under a key was not asked of the base signer with that key. -/
 theorem fresh_pair (henc : ∀ m m' o o', enc m o = enc m' o' → m = m' ∧ o = o')
-    (asked : Set Msg) (μ : Msg) (v : M) (hμ : μ ∉ asked) :
-    enc μ (some v) ∉ {x | ∃ m ∈ asked, ∃ v', x = enc m (some v')} := by
-  rintro ⟨m, hm, v', h⟩
-  exact hμ ((henc _ _ _ _ h).1 ▸ hm)
+    (asked : Set (Msg × M)) (μ : Msg) (v : M) (hμ : (μ, v) ∉ asked) :
+    enc μ (some v) ∉ {x | ∃ m ∈ asked, x = enc m.1 (some m.2)} := by
+  rintro ⟨m, hm, h⟩
+  obtain ⟨e1, e2⟩ := henc _ _ _ _ h
+  exact hμ (by rw [e1, Option.some.inj e2]; exact hm)
 
 /-- `sign_sim` for the redirected oracle: what `Game.ident` asks of the two signers. -/
 theorem sign_sim_redir [CommRing R] [AddCommGroup L] [Module R L] [AddCommGroup M] [Module R M]
