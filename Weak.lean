@@ -287,7 +287,7 @@ def shortEv {R L M W Msg Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R 
 section reduction
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω' S : Type} [Fintype Rho] [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
+  {Msg Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
 
 /-- The reduction for chained tweaks g of uniform seeds, a key map with at most m seeds to a

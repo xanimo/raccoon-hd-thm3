@@ -112,7 +112,7 @@ end walk
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch S Kx ι : Type} [Fintype Rho] [Fintype S]
+  {Msg Rho Ch S Kx ι : Type} [Fintype S]
   [Fintype Msg] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty S]

@@ -19,7 +19,7 @@ noncomputable section
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω0 S ι α Ω₁ : Type} [Fintype Rho] [Fintype S] [Fintype Ω0] [Fintype Ω₁]
+  {Msg Rho Ch Ω0 S ι α Ω₁ : Type} [Fintype S] [Fintype Ω0] [Fintype Ω₁]
   [Fintype Msg] [Fintype Ch] [DecidableEq Ω₁] [DecidableEq α]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
   [Inhabited Ch] [Nonempty Ω0] [Nonempty S] [Nonempty Ω₁] {P : ℕ}

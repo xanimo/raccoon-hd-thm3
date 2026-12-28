@@ -94,7 +94,7 @@ end prog
 section reduction
 variable {q N k : ℕ} [NeZero q] [NeZero N]
 variable {ℓ Pt Pw midt midw τ : ℕ} [NeZero (q / Pt)] [NeZero (q / Pw)]
-  {Msg Rho Ch Ω' S : Type} [Fintype Rho] [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
+  {Msg Rho Ch Ω' S : Type} [Fintype S] [Fintype Ω'] [Fintype Msg] [Fintype Ch]
   [Fintype (MV q (Fin k × Fin N))] [Fintype (MV (q / Pw) (Fin k × Fin N))]
 
 /-- `raccoon_reduction_weak` for an adversary that depends on ω', which holds the key. -/
