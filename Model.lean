@@ -6,9 +6,10 @@ infinitely many, over Z_5[x]/(x^2+1) with one row and one column and the identit
 matrix. The sampler is rounding to the nearest integer (`round_lo`, `round_hi`). A signature
 has one mask pair, which is the error part, and a seed's tweak is the error from the
 sampler's output at one of two grid points, so tweaks add up along a path. The adversary asks
-one signature and stops. What stays degenerate: the secret is 0, the secret parts of masks
-and tweaks are 0, the retry has no further attempts and every bound on counts is the trivial
-one. `hd_all_retry_model` is `hd_all_retry` applied to it, so the hypotheses hold together.
+one signature and stops. The secret is the vector of ones and the key is the same vector, with
+no error. The retry has one further attempt. What stays degenerate: the secret parts of
+masks and tweaks are 0, every signature is accepted and every bound on counts is the
+trivial one. `hd_all_retry_model` is `hd_all_retry` applied to it, so the hypotheses hold together.
 -/
 import Joint
 import HandleModel
@@ -122,6 +123,9 @@ def tE (y : Bool) : V := Em fun _ => out 4095 (if y then p1 else p2).1
 /-- The first signer attempt's masks: no secret part, the error from the one pair. -/
 def gam (g : Fin 1 → ℤ × ℤ) : V × V := (0, Em fun _ => g 0)
 
+/-- The account's secret, which with A the identity and no error is its key. -/
+def s1 : V := fun _ => 1
+
 end Mdl
 
 open Mdl in
@@ -138,7 +142,7 @@ def hd_all_retry_model :=
     (hPt := by norm_num) (hmidt := rfl) (hqt := by norm_num)
     (hPw := by norm_num) (hmidw := rfl) (hqw := by norm_num)
     (enc := Prod.mk) (henc := fun _ _ _ _ h => Prod.mk.inj h)
-    (ρ0 := Hdl.root) (t := fun _ => 0) (sk := fun _ => 0) (sP := fun _ => 0)
+    (ρ0 := Hdl.root) (t := fun _ => s1) (sk := fun _ => s1) (sP := fun _ => 0)
     (eP := Hdl.tw tE)
     (step := Hdl.node) (lvl := Hdl.lvl) (D := 1) (un := Hdl.un) (hun := Hdl.hun)
     (hD := Nat.zero_lt_one) (nk := fun _ _ => ()) (hbs := le_rfl)
@@ -183,7 +187,7 @@ def hd_all_retry_model :=
     (hgs := fun _ => rfl) (hge := fun _ => rfl)
     (cc := fun _ => ()) (fk := fun _ => ()) (hfk := fun _ _ _ => rfl)
     (hcc := fun _ => le_trans (card_le_univ _) (by simp))
-    (E := Unit) (Rr := 0) (acc := fun _ _ _ _ _ => True) (ex := fun _ _ _ i => i.elim0)
+    (E := Unit) (Rr := 1) (acc := fun _ _ _ _ _ => True) (ex := fun _ _ _ _ => gam fun _ => (1, 0))
     (pc := 0) (hp := fun _ _ _ _ => by simp)
 
 end
