@@ -8,6 +8,7 @@ status: `henc` is now plain injectivity of a pairing `enc : Msg → Option M →
     Thm3.lean            the reduction for a fixed oracle and coins
     Redir.lean           the swap of a query at a known key with the paired query at the base key
     Model.lean           one instance of every hypothesis of hd_all_retry
+    ChiSharp.lean        the sampler distance on an event scaled by the root of its ideal chance
     Round.lean           the rounding of the reference code, per coefficient
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
