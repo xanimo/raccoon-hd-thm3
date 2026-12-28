@@ -1,7 +1,7 @@
 /-
 From the reduction's short vector to MSIS.
 
-`rverify_iff_stmsis`: what `raccoon_reduction` leaves the reduction holding is a solution of
+`rverify_iff_stmsis`: what `raccoon_reduction_weak` leaves the reduction holding is a solution of
 SelfTargetMSIS for [A | I | −t]: (z, u, c) with A·z + u − c·t = up w, c = H(t, μ, w) and
 (z, u) short.
 `fork_msis`: two such solutions with one commitment and different challenges give a nonzero
