@@ -70,6 +70,48 @@ theorem retry_run (S : Sys Q C Rho Sg Msg Coin) (acc : (Q → C) → Rho → Msg
     (fun j ρ μ h => retry_first (acc G ρ μ) (S.signR G ρ μ) _ (by
       simpa only [retrySys, Fin.cons_zero] using h)) a Tb I j M hf
 
+/-- `runC_retry` for the table the run ends with. -/
+theorem tabC_retry {Coin' : Type} (S : Sys Q C Rho Sg Msg Coin) (S' : Sys Q C Rho Sg Msg Coin')
+    (acc : Rho → Msg → Sg → Prop) (G : Q → C) (nk : Rho → Kx) (lvl : Rho → ℕ) (D : ℕ)
+    (ρ0 : Rho) (hρ : S'.ρs = S.ρs) (hst : S'.step = S.step)
+    (h : ∀ j ρ μ, acc ρ μ (S.signR G ρ μ (S.cs j))
+      → S'.signR G ρ μ (S'.cs j) = S.signR G ρ μ (S.cs j))
+    (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho) (j : ℕ)
+    (hf : ¬ failC S acc G nk lvl D ρ0 a Tb I j) :
+    tabC S' G nk lvl D ρ0 a Tb I j = tabC S G nk lvl D ρ0 a Tb I j := by
+  induction a generalizing Tb I j with
+  | done μ ρ σ => rfl
+  | hash x k ih =>
+    simp only [tabC, failC] at hf ⊢
+    exact ih _ _ _ _ hf
+  | kdf κ i k ih =>
+    simp only [tabC, failC] at hf ⊢
+    cases hT : Tb (κ, i) with
+    | some x =>
+      simp only [hT] at hf ⊢
+      exact ih _ _ _ _ hf
+    | none =>
+      simp only [hT, hρ, hst] at hf ⊢
+      exact ih _ _ _ _ hf
+  | sign μ ρ k ih =>
+    simp only [tabC, failC] at hf ⊢
+    by_cases hm : ρ = ρ0 ∨ ρ ∈ I
+    · simp only [hm, ite_true, not_or, not_not] at hf ⊢
+      rw [h j ρ μ hf.1]
+      exact ih _ _ _ _ hf.2
+    · simp only [hm, ite_false] at hf ⊢
+      exact ih _ _ _ _ hf
+
+/-- The table of the run with the retrying signer, when no first attempt fails. -/
+theorem retry_tab (S : Sys Q C Rho Sg Msg Coin) (acc : (Q → C) → Rho → Msg → Sg → Prop)
+    (R : ℕ) (ex : ℕ → Fin R → Coin) (G : Q → C) (nk : Rho → Kx) (lvl : Rho → ℕ) (D : ℕ)
+    (ρ0 : Rho) (a : AdvC Q C Kx ι Rho Sg Msg) (Tb : Kx × ι → Option Rho) (I : List Rho)
+    (j : ℕ) (hf : ¬ failC S (acc G) G nk lvl D ρ0 a Tb I j) :
+    tabC (retrySys S acc R ex) G nk lvl D ρ0 a Tb I j = tabC S G nk lvl D ρ0 a Tb I j :=
+  tabC_retry S (retrySys S acc R ex) (acc G) G nk lvl D ρ0 rfl rfl
+    (fun j ρ μ h => retry_first (acc G ρ μ) (S.signR G ρ μ) _ (by
+      simpa only [retrySys, Fin.cons_zero] using h)) a Tb I j hf
+
 /-- `fail_count` for systems whose coins are a function `em` of the coins counted. -/
 theorem fail_count_map [Fintype Coin0] {m : ℕ} (sysOf : (Fin m → Coin0) → Sys Q C Rho Sg Msg Coin)
     (em : Coin0 → Coin) (d0 : Coin0) (ρs : ℕ → Rho) (step : Rho → Rho → Rho)
@@ -229,4 +271,5 @@ end pr
 end
 
 #print axioms retry_run
+#print axioms retry_tab
 #print axioms hardPr_retry

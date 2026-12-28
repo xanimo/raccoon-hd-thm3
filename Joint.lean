@@ -836,7 +836,19 @@ theorem hd_all_retry (g : S → Rho)
         (retrySys (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys) (sk
         ys) ρ0 (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG NG
         out d (c j)) (str c0L ns cn.1 i)) n sd) (fun G' => acc G' ys) Rr (ex cn.1 cn.2)) G (nk (t
-        ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0 [])) xs ≤ ((qh + ns + 1 : ℕ) : ℝ) /
+        ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0 [])
+        ∨ ¬ ∃ V', InvC (retrySys (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw)
+        enc (t ys) (sk ys) ρ0 (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j
+        => outL hG NG out d (c j)) (str c0L ns cn.1 i)) n sd) (fun G' => acc G' ys) Rr (ex cn.1
+        cn.2)) (nk (t ys)) lvl D ρ0 (tabC (retrySys (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt)
+        (rndV q Pw midw) enc (t ys) (sk ys) ρ0 (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i
+        => (γ' ∘ fun c j => outL hG NG out d (c j)) (str c0L ns cn.1 i)) n sd) (fun G' => acc G'
+        ys) Rr (ex cn.1 cn.2)) G (nk (t ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0)
+        (runC (retrySys (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt) (rndV q Pw midw) enc (t ys)
+        (sk ys) ρ0 (pkU A sP eP (t ys)) sP step (okD lvl D ρ0) (fun i => (γ' ∘ fun c j => outL hG
+        NG out d (c j)) (str c0L ns cn.1 i)) n sd) (fun G' => acc G' ys) Rr (ex cn.1 cn.2)) G (nk
+        (t ys)) lvl D ρ0 (rsv Gh (aH (t ys))) (fun _ => none) [] 0 []).2.1 V')
+        xs ≤ ((qh + ns + 1 : ℕ) : ℝ) /
         Fintype.card Ch + Real.sqrt (((qh + ns + 1 : ℕ) : ℝ) * sharp (mixQ (boxI M) (Qid σ2) (fun
           (x :
         ((MV q (Fin k × Fin N) × ((ιh → Ch') × (Fin n → S))) × (Fin (qh + ns + 1) → Ch)) × Ch) (v :
@@ -890,8 +902,8 @@ theorem hd_all_retry (g : S → Rho)
         NG out d (c j)) (str c0L ns cn.1 i)) n sd) (acc G ys) G (nk (t ys)) lvl D ρ0 (rsv Gh (aH (t
         ys))) (fun _ => none) [] 0
     · exact Or.inr hf
-    · refine Or.inl (Or.inl ?_)
-      rw [retry_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ hf] at hW
+    · refine Or.inl ?_
+      rw [retry_run _ _ _ _ _ _ _ _ _ _ _ _ _ _ hf, retry_tab _ _ _ _ _ _ _ _ _ _ _ _ _ hf] at hW
       exact hW
   · intro Gh G sd κ
     have hc := fail_count_map (m := ns) (fun f => (sysS g ch A (C (Pt : ZMod q)) (rtV q Pt midt)
