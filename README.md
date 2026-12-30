@@ -17,7 +17,7 @@ the lean files are under `lean/` and the notes under `notes/`. the code and the 
     ChiSharp.lean        the sampler distance on an event scaled by the root of its ideal chance
     DrawSharp.lean       that distance for uniform draws mixed with other randomness
     SeedA.lean           the chance with a master's seedA drawn beside the secret, as a mean over seedA
-    St.lean              the chain before forking, to end at SelfTargetMSIS: as far as hd_kdf
+    St.lean              the chain before forking, to end at SelfTargetMSIS: up to hd_all_retry_st
     Round.lean           the rounding of the reference code, per coefficient
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
