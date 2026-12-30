@@ -2,12 +2,36 @@
 The chain without the forking step. Each statement here is its namesake's with the forking
 term and the uniform-key term dropped: the chance the game is won is at most the chance of the
 hint-form event at the real key plus the same remaining terms. That event is a SelfTargetMSIS
-solution at the forgery's challenge, so adding and subtracting it at a uniform key gives a
-SelfTargetMSIS term and a Hint-MLWE term with no square root.
+solution at the forgery's challenge (`hintEv_st`), so adding and subtracting it at a uniform
+key gives a SelfTargetMSIS term and a Hint-MLWE term with no square root.
 -/
 import Joint
 
 open Finset Classical
+
+section st
+variable {R L M W Msg MsgB Rho Ch : Type} [CommRing R] [AddCommGroup L] [Module R L]
+  [AddCommGroup M] [Module R M] [AddCommGroup W]
+
+/-- The hint-form event gives a SelfTargetMSIS solution for [A | I | −t]: (z, u) within the
+bound with A·z + u − c·t = up w, where c is the oracle's answer at the key t, the forgery's
+base message and w, and w is moved to a dummy point when the run's table says so. -/
+theorem hintEv_st (ch : Ch → R) (A : L →ₗ[R] M) (p : R) (rt : M → M) (rnd : M → W) (up : W → M)
+    (Nm : AddGroupSeminorm (L × M)) (Br : ℝ) (enc : Msg → Option M → MsgB) (t : M) (pk : Rho → M)
+    (s' : Rho → L) (N : ℕ) (H : (M × MsgB) × (W ⊕ Fin N) → Ch)
+    (r : (((Msg × Rho × (R × L × W)) × List Rho × List (Msg × Rho)) × ℕ × List MsgB) × (ℕ → W))
+    (h : hintEv ch A p rt rnd up Nm Br enc t pk s' N H r) :
+    ∃ (z : L) (u : M),
+      A z + u - ch (H (fkT enc t pk r, swp r.2 N r.1.2.1 (.inl (fwT A p rt rnd pk r)))) • t
+        = up (fwT A p rt rnd pk r) ∧ Nm (z, u) ≤ Br := by
+  obtain ⟨_, hc, hn⟩ := h
+  refine ⟨_, _, ?_, hn⟩
+  rw [← show r.1.1.1.2.2.1 = ch (H (fkT enc t pk r, swp r.2 N r.1.2.1 (.inl (fwT A p rt rnd pk
+    r)))) from hc]
+  simp only [fwT]
+  abel
+
+end st
 
 section final
 variable {q N k : ℕ} [NeZero q] [NeZero N]
@@ -1206,3 +1230,4 @@ end final
 #print axioms hd_all_mu_st
 #print axioms hd_all_seed_st
 #print axioms hd_all_retry_st
+#print axioms hintEv_st
