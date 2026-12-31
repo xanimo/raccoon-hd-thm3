@@ -301,6 +301,8 @@ on the x86 laptop the weights were set on, with tests of another build running b
 
 pinned to one core of the same laptop (i5-10300H, a browser running), five runs gave ecdsa 45.1 to 49.7 us, ML-DSA-87 6.2 to 7.0 times, raccoon-g 311 to 349 us which is 6.4 to 7.4 times, and the tight set 301 to 336 us which is 6.3 to 7.1 times. `toy.py emit` writes the weight as `RG_WEIGHT 8`.
 
+tpow2 at weight 39 and νt 16, measured again. on the M2 with clang -O2, five runs of 1800 gave 142.2 to 142.7 us with one at 159.2, against 26.7 to 26.8 us for ecdsa, which is 5.3 times. on the laptop pinned to one core, the node's `raccoong.cpp` timed in `bench.cpp`'s loop beside its other verifiers gave over five runs ecdsa 50.0 to 56.8 us, ML-DSA-87 6.4 to 7.6 times and raccoon-g 336 to 393 us which is 6.2 to 7.4 times, so the weight stays 8. the loop with raccoon-g in it is not in this tree.
+
 ## signer
 
 `sign.cpp` makes keys from a seed, adds a tweak and signs, in integers, with randomness from SHAKE256. σt 48 is a 630-entry table scanned in full with 128-bit comparisons. σw 1438693.4 is the chain z ← 13z + y run four times over a 659-entry table at σ0 50.2234, whose variance is σw² to 40 digits, with smoothing ε 2^-211 a step. reductions are branch-free and the binary has no div instruction.
