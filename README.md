@@ -19,7 +19,7 @@ the lean files are under `lean/` and the notes under `notes/`. the code and the 
     SeedA.lean           the chance with a master's seedA drawn beside the secret, as a mean over seedA
     St.lean              the chain without forking, which ends at a SelfTargetMSIS solution
     Two.lean             two accepted responses on one commitment give an MSIS solution, no rewinding
-    Cap.lean             every coefficient of a response rewritten to the base key is under q/4
+    Cap.lean             a response rewritten to the base key is in the valid set of the hybrid note
     Round.lean           the rounding of the reference code, per coefficient
     Concrete.lean        vectors over Z_q, the centred norm, the rounding on them
     Poly.lean            Z_q[x]/(x^N+1) acting on them, and the conversion there
@@ -86,7 +86,7 @@ the lean files are under `lean/` and the notes under `notes/`. the code and the 
     sampler-distance.md  a bound on that distance for 128-bit inputs
     qrom.md              the chain without forking against a quantum adversary, by hand
     selftarget.md        what discharging the self-target assumption would cost at our numbers
-    hybrid.md            the quantum chain down to MLWE, by three published theorems, by hand but for the cap
+    hybrid.md            the quantum chain down to MLWE, by three published theorems, by hand but for the valid set
     selftarget.py        the fourier loss of 2026/3637 against the auxiliary mlwe it targets
     secant.py            pretzel's secant sum, its closed form and the auxiliary noise it wants
     sampler_consts.py    its constants

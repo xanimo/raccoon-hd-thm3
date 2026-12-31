@@ -201,7 +201,47 @@ theorem cap {ι : Type*}
   rw [hτ] at h1 h2
   exact ⟨fun x => (h1 x).trans n1, fun x => (h2 x).trans n2⟩
 
+/-- A signature that verifies under a derived key, rewritten to the base key, is in the valid
+set of `notes/hybrid.md`: its norm is within half the MSIS bound and every coefficient is
+under the cap. -/
+theorem in_S {Msg ι : Type*} (s : Finset ι) (u : ι → (ZMod Tpow2.q)[X]) (d : ι → Fin (255 + 1))
+    (H HA : MV Tpow2.q (Fin 5 × Fin (255 + 1)) × Msg × MV (Tpow2.q / Pw) (Fin 5 × Fin (255 + 1))
+      → (ZMod Tpow2.q)[X])
+    (A : MV Tpow2.q (Fin 4 × Fin (255 + 1)) →ₗ[(ZMod Tpow2.q)[X]]
+      MV Tpow2.q (Fin 5 × Fin (255 + 1)))
+    (t tρ e' : MV Tpow2.q (Fin 5 × Fin (255 + 1))) (s' : MV Tpow2.q (Fin 4 × Fin (255 + 1)))
+    (μ μρ : Msg) (σ : (ZMod Tpow2.q)[X] × MV Tpow2.q (Fin 4 × Fin (255 + 1))
+      × MV (Tpow2.q / Pw) (Fin 5 × Fin (255 + 1)))
+    (hd : Set.InjOn d s) (hu : ∀ i ∈ s, u i = X ^ (d i).val ∨ u i = -X ^ (d i).val)
+    (hc : σ.1 = ∑ i ∈ s, u i) (hτ : s.card = 39) (htρ : tρ = t + A s' + e')
+    (hs : ‖s'‖ ≤ (31 : ℕ) * Real.sqrt 7553500) (he : ‖e'‖ ≤ (31 : ℕ) * Real.sqrt 8934139)
+    (hz : ∀ x, cabs (σ.2.1 x) ≤ 2 ^ 24 - 1) (hh : ∀ x, cabs (σ.2.2 x) ≤ 2 ^ 6 - 1)
+    (hHA : ∀ w, HA (tρ, μ, w) = H (t, μρ, w))
+    (hv : verify HA A (C (Pt : ZMod Tpow2.q)) (rtV Tpow2.q Pt midt) (rndV Tpow2.q Pw midw)
+      (pairSemi (Pw : ℝ) (Nat.cast_nonneg _)) 90364277 tρ μ σ) :
+    pairSemi (q' := Tpow2.q) (1 : ℝ) zero_le_one (σ.2.1 - σ.1 • s',
+        upV Tpow2.q Pw (commit A (C (Pt : ZMod Tpow2.q)) (rtV Tpow2.q Pt midt)
+          (rndV Tpow2.q Pw midw) tρ σ) - (A (σ.2.1 - σ.1 • s') - σ.1 • t))
+      ≤ 305083453.56 / 2 ∧
+    (∀ x, cabs ((σ.2.1 - σ.1 • s') x) ≤ 35200000) ∧
+    ∀ x, cabs ((upV Tpow2.q Pw (commit A (C (Pt : ZMod Tpow2.q)) (rtV Tpow2.q Pt midt)
+        (rndV Tpow2.q Pw midw) tρ σ) - (A (σ.2.1 - σ.1 • s') - σ.1 • t)) x) ≤ 35200000 := by
+  refine ⟨?_, cap s u d A t tρ e' s' σ hd hu hc hτ htρ hs he hz hh⟩
+  have hr := (raccoon_residual H HA A 90364277 hPt hmidt hqt hPw hmidw hqw t tρ e' s' μ μρ σ s u
+    (fun i hi => ⟨(d i).val, hu i hi⟩) hc htρ hHA hv).2
+  refine hr.trans ?_
+  rw [hτ]
+  have hb := msis_bound
+  have h1 : ((39 : ℕ) : ℝ) * ‖s'‖ ≤ (39 : ℕ) * ((31 : ℕ) * Real.sqrt 7553500) :=
+    mul_le_mul_of_nonneg_left hs (Nat.cast_nonneg _)
+  have h2 : ((39 : ℕ) : ℝ) * ‖e'‖ ≤ (39 : ℕ) * ((31 : ℕ) * Real.sqrt 8934139) :=
+    mul_le_mul_of_nonneg_left he (Nat.cast_nonneg _)
+  have e : ((255 + 1 : ℕ) : ℝ) = ((256 : ℕ) : ℝ) := rfl
+  rw [e]
+  push_cast at hb h1 h2 ⊢
+  linarith
+
 end Tpow2
 
 #print axioms raccoon_cap
-#print axioms Tpow2.cap
+#print axioms Tpow2.in_S
