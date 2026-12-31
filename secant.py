@@ -123,6 +123,37 @@ def hybrid():
         print("  %-4d %-10.1f %-9.2f %.1f" % (t, bits, L, bits - L))
 
 
+def capcheck():
+    """Honest signatures under keys at several depths, rewritten to the base key: the
+    largest coefficient against the cap and the l2 norm against BM/2. A check of the
+    rewriting and of the bound's direction, not a proof of it."""
+    p, q, _ = toy.pick()
+    S = toy.Scheme(p, q, random.Random(7))
+    nw, Z, B = p["nu_w"], cap(p, q), float(p["BM"]) / 2
+    t0, s0 = S.keygen()
+    wi = w2 = 0.0
+    for depth in (0, 1, 8, 31):
+        t, s = t0, s0
+        for _ in range(depth):
+            t, s, _, _ = S.rand(t, s)
+        sacc = [[a - b for a, b in zip(x, y)] for x, y in zip(s, s0)]
+        for i in range(4):
+            mu = b"d%d-%d" % (depth, i)
+            ch, z, h = S.sign(t, s, mu)
+            assert S.verify(t, mu, (ch, z, h))
+            c = S.chal(ch)
+            w = S.commit(t, (ch, z, h))
+            cs = S.centre(S.mulc(c, sacc), q)
+            zr = [[a - b for a, b in zip(x, y)] for x, y in zip(S.centre(z, q), cs)]
+            upw = [[(x << nw) % q for x in v] for v in w]
+            u = S.centre(S.sub(upw, S.sub(S.mulA(zr), S.mulc(c, t0))), q)
+            wi = max(wi, max(abs(x) for v in zr + u for x in v))
+            w2 = max(w2, sqrt(sum(x * x for v in zr + u for x in v)))
+        print("  depth %2d: largest coefficient %.3f of Z, l2 %.3f of BM/2"
+              % (depth, wi / Z, w2 / B))
+
+
 if __name__ == "__main__":
     main(int(sys.argv[1]) if len(sys.argv) > 1 else 24)
     hybrid()
+    capcheck()

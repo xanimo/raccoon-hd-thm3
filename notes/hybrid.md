@@ -10,7 +10,7 @@ after the reprogramming hop, the hint rewrite and the key swap of `notes/qrom.md
 
 that is a solution of 2026/3637's definition 1 for F = [A | −u | I], which has the identity in fixed columns and the rest uniform. the response is y = (z, c, u'), the readout is the coordinate c, the tag is empty, the image F·y = up w stands for w since up is injective, and the message field carries (u, enc μ (some pk)). the valid set S is the responses with euclidean norm at most B = BM/2 and every coefficient at most a cap Z in absolute value, which the next sections need and which is derived below. write ε for the chance of the event, and Q for the solver's quantum queries, which are the adversary's hash queries with one base query for each redirected child query.
 
-their definitions 4 and 6 draw the matrix uniformly and convert by an invertible block at a cost p_inv. our F is in normal form already and pretzel's theorem wants normal form, so no conversion is made here. this rests on my reading that the measure-and-reprogram step and theorem 1 are proved for a fixed matrix, which their proofs do by conditioning on it and which neither states as such.
+their definitions 4 and 6 draw the matrix uniformly and convert by an invertible block at a cost p_inv. our F is in normal form already and pretzel's theorem wants normal form, so no conversion is made here. both steps are proved for a fixed matrix: their measure-and-reprogram paragraph opens "for fixed A", their lemma 2 is "for fixed (A, ζ, d)", theorem 1 builds the collapse adversary "for the same public matrix", and what is uniform inside those proofs is the challenge, the rotation count and a dummy bit. the matrix's law enters only when they average.
 
 ## measure and reprogram
 
@@ -28,7 +28,7 @@ their theorem 1: from that adversary, a collapse adversary for the same matrix a
 
 making three calls to the response circuit in expectation. our challenges have weight 23, so N = 2^131.1 and the subtracted term is 2^-125.0. this is the step that replaces rewinding, and it is linear where pretzel's own return test gives their (5.12), cubic in the success.
 
-it needs the challenge uniform on C. the oracle answers in Ch and ch maps that to a challenge, so this wants ch to be a bijection onto C, or the non-uniformity of ch of a uniform value accounted for. `St.lean` needs no such thing, and it is not settled here.
+it needs the challenge uniform on C. our oracle answers 32 bytes and `chal` places 23 signs from them the way ml-dsa's SampleInBall does, which is uniform on C for an ideal stream. jackson, miller and wang's definition and 2026/3637's definition 2 take the oracle onto the challenge set directly for dilithium, whose 32 bytes pass through the same placement, so modelling the composite as the oracle is the idealisation those papers make and not one of ours. a statement at the level of the 32 bytes would need the rotation for a challenge that is valid on a fraction of its set and not at one point, which their lemma does not give.
 
 ## collapse to the auxiliary instance
 
@@ -38,7 +38,7 @@ pretzel's theorem 5.2 is stated for a uniform H = [A_h | I_m] and any reversible
 
 with a_aux the advantage against (A_h†, A_h†·s + e) for s and e centred binomial of parameter t, and ε_circ the truncation error of their circuit, which they put under 2^-256. a collapse adversary is an adversary of their game: its first stage measures the image itself, the predicate is membership in S and always accepts, and the absolute value is had by flipping the output. our A_h is [A | −u], 5 by 5, so the instance has 1280 secret coefficients and 1280 of output.
 
-the cap. the encoder admits |z| < 2^24 and |h| < 2^6, the rewriting to the base key adds c·s' and c·e' for the summed tweaks, and a coefficient of c·v is a signed sum of 23 coefficients of v, so at most sqrt(23)·‖v‖₂. with the rounding terms this puts every coefficient of the rewritten response under Z = 3.53·10^7, which is 0.265 of q/4. this is derived by hand in `secant.py` and is not in lean, and it uses the encoder's caps, which the lean statements do not model. i have not checked that the node's decoder refuses a longer unary run than the encoder writes, and if it does not, the cap is a check the verifier needs.
+the cap. the encoder admits |z| < 2^24 and |h| < 2^6, the rewriting to the base key adds c·s' and c·e' for the summed tweaks, and a coefficient of c·v is a signed sum of 23 coefficients of v, so at most sqrt(23)·‖v‖₂. with the rounding terms this puts every coefficient of the rewritten response under Z = 3.53·10^7, which is 0.265 of q/4. the caps are checks of the verifier and not only of the encoder: `Coeff` in the node's `raccoong.cpp`, `decode_coefficient` in raccoong-c99 and `coeff` in `verify.cpp` each refuse a unary run past the cap. the bound is derived by hand in `secant.py` and is not in lean, whose statements do not model the encoding. as a check of its direction, `secant.py` rewrites honest signatures under keys at depths 0, 1, 8 and 31 to the base key, and the largest coefficient is 0.164 of Z with the norm at 0.466 of B.
 
 the sum. log sec(a)/a² increases on (0, π/2), its series having positive coefficients, so under the cap each term is at most ξ_i²·log2 sec(2πZ/q)/Z², and
 
@@ -60,12 +60,17 @@ this is κ and not its square root. the square root belongs to the one-sided fil
 with the terms of `notes/qrom.md` for everything before the event,
 
     Pr[win] ≤ (3·qs/2)·sqrt((qH + qs + 1)·p_max) + a_hint + (the query-counting terms)
+              + (3/2)·sqrt(q_A·2^-128)
               + 2·(2Q+1)²·(κ·a_aux + ε_circ + (log₄N + 2)/N)
 
 the assumptions are Hint-MLWE and the auxiliary MLWE, both against quantum distinguishers. there is no MSIS term because nothing is extracted: a forger that answers a random challenge holds a superposition that measuring disturbs, and that is turned into a distinguisher directly. `lean/Two.lean` is therefore not used on this route. it is the extraction of pretzel's own route, which ends at MSIS and pays the cube.
 
 at 2^64 queries the factor is 2^131, so the last line exceeds one whatever the advantages are. two of its terms are worth separating. κ·a_aux is about 2^-106 at best, so that term passes one near Q = 2^51. the challenge term is 2^-125, so it passes one near Q = 2^61, and it is the size of C that sets it: our 2^131 challenges were sized for the classical Q/|C|, where pretzel takes 2^255 for this reason. a wider challenge raises every norm bound through τ, so this is recorded and nothing is changed.
 
+## the matrix seed
+
+A is expanded from a 16 byte seed, so a solver handed the auxiliary challenge's matrix has to make the expansion return it. with the expansion as an oracle on the seed, it draws the seed and reprograms that one point, which the adversary is then given. proposition 2 of grilo, hövelmanns, hülsing and majenz with one reprogramming at a point of probability 2^-128 costs (3/2)·sqrt(q_A·2^-128) for q_A queries to the expansion, which is 2^-31.4 at 2^64, where the classical count is q_A/2^128 = 2^-64. ml-dsa's seed is 32 bytes, for which the same term is 2^-95.4. this is a cost of the proof and i know of no attack that it reflects, and a longer seed would add 16 bytes to the key and change the vectors, so it is recorded and nothing is changed.
+
 ## not settled
 
-the uniformity of ch above. whether theorem 1 and the measure-and-reprogram step hold for a matrix in normal form as i read them. the cap Z, by hand. that the event's response lies in S at all, which needs the handle to be within its bound, a term the chain already pays, and the signature to be one the encoder can write. the matrix A is expanded from a seed, so handing the solver the auxiliary challenge's matrix means programming that expansion, which the lean chain avoids by taking A as given. the rotation's running time is an expectation and the theorems before it are stated for strict bounds. and the three query-counting terms of `notes/qrom.md` are still the expected forms and not derived.
+the rotation at the level of the 32 byte challenge hash, as above. the cap Z in lean. that the event's response lies in S, which needs the handle within its bound, a term the chain already pays. the rotation's running time is an expectation where the theorems before it are stated for strict bounds. and the three query-counting terms of `notes/qrom.md` are still the expected forms and not derived.
