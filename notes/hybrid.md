@@ -34,7 +34,11 @@ the three calls are an expectation: their (9) draws a scale h with chance (3/4)�
 
 for h0 up to log₄N. with 4^-(h0+1) at most ε_ccb/4 this is ε_ccb/4 − (h0 + 1)/N in about 8·ε_ccb^(-1/2) calls, so a strict statement pays a factor two in the advantage and the square root of 1/ε_ccb in time, and the expected-time statement asks the auxiliary instance to be hard for a distinguisher of that expected time.
 
-it needs the challenge uniform on C. our oracle answers 32 bytes and `chal` places 39 signs from them, which is ml-dsa-44's SampleInBall byte for byte and is uniform on C for an ideal stream. jackson, miller and wang's definition and 2026/3637's definition 2 take the oracle onto the challenge set directly for dilithium, whose 32 bytes pass through the same placement, so modelling the composite as the oracle is the idealisation those papers make and not one of ours. a statement at the level of the 32 bytes would need the rotation for a challenge that is valid on a fraction of its set and not at one point, which their lemma does not give.
+their proof takes the oracle onto the challenge set, and ours answers 32 bytes from which `chal` places 39 signs, which is ml-dsa-44's SampleInBall byte for byte. jackson, miller and wang's definition and 2026/3637's definition 2 make the same idealisation for dilithium. it is not needed. take the challenge to be the 32 bytes, so N' = 2^256, and let the validity test ask that the placement of the challenge equals the readout. the proof of their lemma 2 uses the uniqueness of the passing challenge in one line: for an outcome z the success projector lies in the subspace of that challenge, where the uniform state has weight 1/N. with a set T of passing challenges it lies in the subspace of T, where the uniform state has weight |T|/N', and the rest of the proof of (12) and all of (11) go through, so
+
+    ε_c ≥ ε_ccb/2 − (log₄(1/f) + 2)·f,   f = the largest fraction of the 32 byte strings placed on one challenge
+
+this change is ours and not in the paper. for the placement as a random function onto C a challenge has 2^63.2 preimages at the mean, and by a chernoff bound none has more than 1 + 2^-26 times that except with chance 2^-938, so f is 2^-192.8 and the subtracted term is the 2^-186.1 above. the reductions hold the placement as a fixed function they can evaluate.
 
 ## collapse to the auxiliary instance
 
@@ -81,4 +85,4 @@ A is expanded from a 32 byte seed, so a solver handed the auxiliary challenge's 
 
 ## not settled
 
-the rotation at the level of the 32 byte challenge hash, as above. the walk term of `notes/qrom.md` rests on a collision bound with a constant its source does not give.
+the change to lemma 2 of 2026/3637 for a challenge of 32 bytes is argued above and has had no reader. the walk term of `notes/qrom.md` rests on a collision bound with a constant its source does not give.
