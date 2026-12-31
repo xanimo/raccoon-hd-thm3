@@ -1,23 +1,34 @@
 #!/usr/bin/env python3
-# Pretzel's secant sum (eprint 2026/2970, section 2.3) measured on honest signatures.
+# Pretzel's secant sum (eprint 2026/2970, section 2.3 and theorem 5.2) at our parameters.
 #
-# Their reduction inverts the partial dephasing of an auxiliary MLWE phase instead of
-# requiring it to be almost undisturbed, and pays a factor kappa = 2^Lambda with
+# Their measurement-hiding theorem pays kappa = 2^max Lambda, and the sharpened form of
+# their section 5.5 pays sqrt(kappa), for
 #
 #     Lambda(xi) = sum over coefficients of 2 t_i log2 sec(2 pi xi_i / q),
 #
-# t_i the CBD parameter of the auxiliary error on that block. Their verifier checks
-# this sum because an l2 bound alone does not cap it, log2 sec blowing up at q/4.
-# Ours is capped already by the l2 bound together with the encoder's coefficient cap.
+# t_i the CBD parameter of the auxiliary error. Their verifier checks this sum, since an
+# l2 bound alone does not cap it, log2 sec blowing up at q/4.
+#
+# Over the l2 ball of radius B intersected with an l_inf cap Z, log2 sec being convex,
+# the worst case sits at B^2 / Z^2 coefficients at the cap. In the small angle regime the
+# cap cancels, leaving
+#
+#     Lambda_max = 4 pi^2 t r^2 / ln 2,   r = B / q,
+#
+# which `closed` checks against the exact count. Linear in t where the fourier route of
+# 2026/3637 is exponential in the auxiliary width, which is the whole difference.
+#
+# The radius is the rewritten response at the base key, BM/2, and not the verifier's B2:
+# a forgery under a derived key is rewritten to the base key before extraction, since the
+# chain binds the child's key into the hash input rather than targeting the child.
 import os
 import random
 import sys
-from math import cos, log2, pi
+from math import cos, log, log2, pi
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from estimate import lwe_block  # noqa: E402
 import toy  # noqa: E402
-
-T_AUX = int(os.environ.get("RG_TAUX", "8"))   # CBD parameter, deviation sqrt(t/2)
 
 
 def lsec(x, q):
@@ -25,31 +36,54 @@ def lsec(x, q):
     return float("inf") if abs(a) >= pi / 2 - 1e-12 else -log2(abs(cos(a)))
 
 
-def main(runs):
-    rng = random.Random(1)
-    p, q, _ = toy.pick()
-    S = toy.Scheme(p, q, rng)
-    t, s = S.keygen()
-    nw = p["nu_w"]
+def closed(t, r):
+    return 4 * pi ** 2 * t * r * r / log(2)
+
+
+def exact(t, B, Z, q):
+    return int(B * B / (Z * Z)) * 2 * t * lsec(Z, q)
+
+
+def honest(S, p, q, runs, t):
+    """Lambda on signatures the signer actually produces, at the verifier's radius."""
     vals, seen = [], 0
     for i in range(runs):
         mu = b"m%d" % i
-        ch, z, h = S.sign(t, s, mu)
-        assert S.verify(t, mu, (ch, z, h))
+        ch, z, h = S.sign(S_KEY[0], S_KEY[1], mu)
+        assert S.verify(S_KEY[0], mu, (ch, z, h))
         cs = [x for zi in S.centre(z, q) for x in zi]
-        cs += [x << nw for hi in h for x in hi]
-        vals.append(sum(2 * T_AUX * lsec(x, q) for x in cs))
+        cs += [x << p["nu_w"] for hi in h for x in hi]
+        vals.append(sum(2 * t * lsec(x, q) for x in cs))
         seen = max(seen, max(abs(x) for x in cs))
-    B, cap = float(p["B2"]), (toy.Scheme.ZMAX + 1) << toy.Scheme.ZK
-    nmax = int(B * B / (cap * cap))
-    print("%s: q = %d, B2/q = %.4f, auxiliary CBD t = %d, deviation %.2f"
-          % (os.environ.get("RG_SET", "default"), q, B / q, T_AUX, (T_AUX / 2) ** .5))
-    print("encoder coefficient cap %d, which is %.3f of q/4" % (cap, cap / (q / 4)))
-    print("largest honest coefficient %d, %.4f of q/4" % (seen, seen / (q / 4)))
-    print("honest Lambda over %d signatures: min %.2f mean %.2f max %.2f"
-          % (runs, min(vals), sum(vals) / len(vals), max(vals)))
-    print("worst the two bounds allow: %d coefficients at the cap, Lambda = %.1f"
-          % (nmax, nmax * 2 * T_AUX * lsec(cap, q)))
+    return vals, seen
+
+
+def main(runs):
+    global S_KEY
+    rng = random.Random(1)
+    p, q, _ = toy.pick()
+    S = toy.Scheme(p, q, rng)
+    S_KEY = S.keygen()
+    B2, BST = float(p["B2"]), float(p["BM"]) / 2
+    t = int(os.environ.get("RG_TAUX", "8"))
+    name = os.environ.get("RG_SET", "default")
+    print("%s: q = %d, verifier B2/q = %.4f, rewritten BM/2/q = %.4f"
+          % (name, q, B2 / q, BST / q))
+    print("\nthe closed form against the exact worst case, t = %d" % t)
+    for label, B in (("verifier B2", B2), ("rewritten BM/2", BST)):
+        print("  %-15s r = %.4f  closed %.1f  exact at 2^24 %.1f  at 2^23 %.1f"
+              % (label, B / q, closed(t, B / q), exact(t, B, 2 ** 24, q),
+                 exact(t, B, 2 ** 23, q)))
+    vals, seen = honest(S, p, q, runs, t)
+    print("\nhonest signatures, %d of them, at the verifier's radius" % runs)
+    print("  Lambda min %.2f mean %.2f max %.2f, largest coefficient %.4f of q/4"
+          % (min(vals), sum(vals) / len(vals), max(vals), seen / (q / 4)))
+    print("\nthe auxiliary noise against the loss, at the rewritten radius")
+    print("  %-4s %-10s %-9s %-10s %s" % ("t", "aux bits", "Lambda", "sqrt(kappa)", "net"))
+    for tt in (1, 2, 3, 4, 6, 8, 12, 16):
+        bits = 0.292 * lwe_block(1280, 1280, q, (tt / 2) ** .5)
+        L = closed(tt, BST / q)
+        print("  %-4d %-10.1f %-9.1f 2^%-8.1f %.1f" % (tt, bits, L, L / 2, bits - L / 2))
 
 
 if __name__ == "__main__":
