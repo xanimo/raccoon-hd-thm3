@@ -313,7 +313,7 @@ def pick():
         Scheme.HK = int(os.environ.get("RG_HK", "1"))
         f = float(os.environ.get("RG_TIGHT", "1.26"))
         return (derive(256, 6, 4, 29, 17, 20, 2 ** 20, 1000, q=q, sigma_t=128.0, sigma_w=2 ** 20.5, tight=f), q,
-                int(os.environ.get("RG_SIGLEN", "3688")))
+                int(os.environ.get("RG_SIGLEN", "3656")))
     q = find_q(30, 19)
     return derive(256, 5, 4, 30, 16, 19, 2 ** 20, 1000, q=q), q, 3600
 
