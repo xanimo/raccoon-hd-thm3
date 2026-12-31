@@ -14,17 +14,17 @@ the public key column is not uniform, so the reduction wants it replaced first. 
 
 the loss of their theorem 2 is K = exp(Λ), with Λ of their (15) proportional to r², for r the radius of the valid responses over q. for dilithium that is the verifier's own bound, and as a check on their (6) and (15), `selftarget.py` reproduces their table 2 row for dilithium-2, K = 2^14.409312 at s = 0.413218, at r = 0.7695 where the verifier's sqrt(n·ℓ)·γ₁/q is 0.7507. the remaining 2.5% is where their section 7.2 bounds an adaptively chosen response. their σ is the theta convention of their (6), p(j) proportional to exp(−πj²/σ²), so the deviation a lattice estimate wants is not σ, and conflating the two moves the answer by orders of magnitude.
 
-on tpow2 the verifier's bound is B2/q = 0.1704 and the self-target radius, half of B_MSIS as `estimate.py` takes it, is r = 0.2973. K then rises steeply in the width while the auxiliary instance needs width to be hard at our modulus:
+on tpow2 the verifier's bound is B2/q = 0.1700 and the self-target radius, half of B_MSIS as `estimate.py` takes it, is r = 0.2869. K then rises steeply in the width while the auxiliary instance needs width to be hard at our modulus:
 
 | s | log2 K | auxiliary mlwe |
 |---|---|---|
-| 0.28 | 0.9 | 98.4 bits |
-| 0.59 | 6.3 | 108.3 |
-| 0.80 | 20.1 | 112.7 |
-| 1.20 | 101.9 | 119.1 |
-| 1.99 | 786.6 | 127.6 |
+| 0.28 | 0.8 | 98.4 bits |
+| 0.59 | 5.9 | 108.3 |
+| 0.80 | 18.8 | 112.7 |
+| 1.20 | 95.0 | 119.1 |
+| 1.99 | 732.7 | 127.6 |
 
-a 128-bit auxiliary instance costs 2^787, so on top of the query factor this route is hopeless at our parameters, and our smaller r buys only a constant.
+a 128-bit auxiliary instance costs 2^733, so on top of the query factor this route is hopeless at our parameters, and our smaller r buys only a constant.
 
 ## the secant route is cheap, because our modulus is large
 
@@ -42,17 +42,17 @@ over the l2 ball of radius B cut by an l∞ cap Z, log2 sec being convex, the wo
 
 which `secant.py` checks against the exact count at two caps. this is linear in t where the fourier route is exponential in the auxiliary width, and that is the whole of the difference between them.
 
-the radius is the rewritten response at the base key, r = 0.2973, and not the verifier's 0.1704. a forgery under a derived key is rewritten to the base key before anything is extracted, since the chain binds the child's key into the hash input rather than targeting the child, and that rewriting is what the depth cap pays for. honest signatures at the verifier's radius give Λ between 7.86 and 8.89 at t = 8, which is the number to quote for what the signer produces, not for what the reduction must tolerate.
+the radius is the rewritten response at the base key, r = 0.2869, and not the verifier's 0.1700. a forgery under a derived key is rewritten to the base key before anything is extracted, since the chain binds the child's key into the hash input rather than targeting the child, and that rewriting is what the depth cap pays for. honest signatures at the verifier's radius give Λ between 7.82 and 8.95 at t = 8, which is the number to quote for what the signer produces, not for what the reduction must tolerate.
 
 the auxiliary instance after the key swap is A_h = [A | −u] of 5 by 5, so 1280 secret coefficients and 1280 of output. its hardness and the loss pull against each other:
 
 | t | auxiliary mlwe | Λ | sqrt(κ) | difference |
 |---|---|---|---|---|
-| 2 | 116.2 bits | 10.1 | 2^5.0 | 111.2 |
-| 3 | 119.4 | 15.1 | 2^7.6 | 111.9 |
-| 4 | 121.8 | 20.1 | 2^10.1 | 111.7 |
-| 8 | 127.6 | 40.3 | 2^20.1 | 107.5 |
-| 16 | 134.0 | 80.5 | 2^40.3 | 93.8 |
+| 2 | 116.2 bits | 9.4 | 2^4.7 | 111.5 |
+| 3 | 119.4 | 14.1 | 2^7.0 | 112.4 |
+| 4 | 121.8 | 18.8 | 2^9.4 | 112.4 |
+| 8 | 127.6 | 37.5 | 2^18.8 | 108.8 |
+| 16 | 134.0 | 75.0 | 2^37.5 | 96.5 |
 
 so this step tops out near 112 bits at t = 3, well under the 128 the rest of the set carries. against the (2Q+1)² that neither route removes it makes no difference to any concrete claim, and it would matter only to someone wanting the bound itself to say something.
 

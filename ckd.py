@@ -102,8 +102,9 @@ def keygen(seedA, kseed):
 
 
 def master(seed):
-    o = shake(80, seed, b"\x10")
-    return o[:16], o[16:48], o[48:]
+    n = S.SEED
+    o = shake(n + 64, seed, b"\x10")
+    return o[:n], o[n:n + 32], o[n + 32:]
 
 
 def harden(node, i):
@@ -157,11 +158,12 @@ def enc_xpub(x):
 
 
 def dec_xpub(b):
-    bits, acc = S.q.bit_length(), int.from_bytes(b[49:], "little")
+    bits, acc = S.q.bit_length(), int.from_bytes(b[S.SEED + 33:], "little")
     t = [[(acc >> (bits * (i * S.N + j))) & ((1 << bits) - 1) for j in range(S.N)] for i in range(S.k)]
     assert all(x < S.q for ti in t for x in ti) and acc >> (bits * S.N * S.k) == 0
-    assert len(b) == 49 + (bits * S.N * S.k + 7) // 8 and b[48] <= DEPTH
-    return b[:16], b[16:48], b[48], t
+    n = S.SEED
+    assert len(b) == n + 33 + (bits * S.N * S.k + 7) // 8 and b[n + 32] <= DEPTH
+    return b[:n], b[n:n + 32], b[n + 32], t
 
 
 if __name__ == "__main__":

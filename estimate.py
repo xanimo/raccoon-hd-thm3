@@ -99,7 +99,8 @@ def tail_factor(d, sigma, bits=148):
     return sqrt(hi) * (1 + 1 / (2 * sigma))
 
 
-def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigma_w=None, tau=None, tight=None):
+def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigma_w=None, tau=None, tight=None,
+           seed=16):
     """Everything table 2 fixes from the free parameters, and the sizes."""
     q = q or 2 ** qbits
     tau = tau or min_tau(N, lam)
@@ -121,7 +122,7 @@ def derive(N, k, l, qbits, nu_t, nu_w, Q, n, lam=128, q=None, sigma_t=None, sigm
     se = tau * sigma_t * sqrt(n) * (tail_factor(N * l, sigma_t) * sqrt(N * l) + tail_factor(N * k, sigma_t) * sqrt(N * k))
     BST = B2 + se + (tau * (2 ** (nu_t - 1) + mt) + 2 ** (nu_w - 1) + 2 * mw) * Nk + sqrt(tau)
     BM = 2 * BST
-    key = ceil(N * k * max(1, log2(q) - nu_t) / 8) + 16 + 32
+    key = ceil(N * k * max(1, log2(q) - nu_t) / 8) + seed + 32
     sig = 32 + ceil(N * l * (entropy_rounded_normal(sz) + .25) / 8) + ceil(N * k * (entropy_rounded_normal(sh) + .25) / 8)
     return dict(q=q, tau=tau, sigma_t=sigma_t, sigma_w=sigma_w, sigma=sigma, B2=B2, BM=BM, key=key, sig=sig,
                 spend=key + sig, N=N, k=k, l=l, nu_t=nu_t, nu_w=nu_w, Q=Q, n=n)

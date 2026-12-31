@@ -6,9 +6,9 @@ status: `henc` is now plain injectivity of a pairing `enc : Msg → Option M →
 
 ## nodes
 
-a seed node is seedA (16 bytes, the seed of the matrix A), kseed (32) and a chain code cc (32). its key is `keygen(seedA, kseed)` of `sign.cpp`: (s, e) from the stream SHAKE256(kseed ‖ 00) and t = A·s + e. the identifier of a key is tr = SHAKE256(seedA ‖ t)[0:32] with t at four bytes a coefficient, as the signer already hashes it.
+a seed node is seedA (32 bytes, the seed of the matrix A), kseed (32) and a chain code cc (32). its key is `keygen(seedA, kseed)` of `sign.cpp`: (s, e) from the stream SHAKE256(kseed ‖ 00) and t = A·s + e. the identifier of a key is tr = SHAKE256(seedA ‖ t)[0:32] with t at four bytes a coefficient, as the signer already hashes it.
 
-    master(seed)       seedA ‖ kseed ‖ cc = SHAKE256(seed ‖ 10)[0:80]
+    master(seed)       seedA ‖ kseed ‖ cc = SHAKE256(seed ‖ 10)[0:96]
     hardened(node, i)  kseed' ‖ cc' = SHAKE256(kseed ‖ cc ‖ le32(i + 2^31) ‖ 11)[0:64], seedA kept
 
 an index is 32 bits and is hardened if bit 31 is set, as in bip32. a node that is not a seed node has a secret s and no kseed, and its hardened child is a seed node under the same seedA with
@@ -17,7 +17,7 @@ an index is 32 bits and is hardened if bit 31 is set, as in bip32. a node that i
 
 where s is ℓ·N coefficients of eight bytes, little-endian and two's complement.
 
-the extended public key of a node is seedA ‖ cc ‖ depth ‖ t with depth one byte and t at 29 bits a coefficient, 4689 bytes. depth is the number of tweaks since the seed node and is 0 for a seed node. it carries the full t and not the rounded key of 1968 bytes that goes on chain, since a child is t plus a tweak and the rounding drops 17 bits a coefficient. a decoder rejects a depth above 31 and a coefficient at or above q.
+the extended public key of a node is seedA ‖ cc ‖ depth ‖ t with depth one byte and t at 29 bits a coefficient, 4705 bytes. depth is the number of tweaks since the seed node and is 0 for a seed node. it carries the full t and not the rounded key of 2144 bytes that goes on chain, since a child is t plus a tweak and the rounding drops 16 bits a coefficient. a decoder rejects a depth above 31 and a coefficient at or above q.
 
 ## a child
 

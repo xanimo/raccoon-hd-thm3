@@ -2,13 +2,13 @@
 `hd_all_retry` at the numbers of the tpow2 set.
 
 `Model.lean` shows the hypotheses hold together at q = 5, N = 2 with one mask pair and one
-tweak pair. This is the same check at q = 531628033, N = 256, k = 5, ℓ = 4, 17 and 19 bits
-dropped, τ = 23, the widths 2^41 − 1/12 and 2^12 − 1/12, the grid step 2^-127 and the band
+tweak pair. This is the same check at q = 531628033, N = 256, k = 5, ℓ = 4, 16 and 19 bits
+dropped, τ = 39, the widths 2^41 − 1/12 and 2^12 − 1/12, the grid step 2^-127 and the band
 2^-128 + 2^-148, 512 + 640 mask pairs and 512 + 640 tweak pairs laid out two coefficients a
 pair, 31 steps, 2^20 signatures and the set's B, B_s and B_e.
 
 What stands in for the scheme's own objects: the matrix and the secret are zero, there are
-two challenges (the sum of X^i for i < 23 and its negative), two messages and two derivation
+two challenges (the sum of X^i for i < 39 and its negative), two messages and two derivation
 seeds, the sampler is rounding to the nearest integer, a seed's tweak comes from grid points
 whose output is 0, the hardened hash has one point and one secret, the sampler's loop is cut
 at one attempt and the retry has one further attempt, the adversary stops at once and every
@@ -163,33 +163,33 @@ theorem lay_zero {r : ℕ} : lay (r := r) (fun _ => (0, 0)) = 0 := by
   funext i
   simp [lay]
 
-/-- The two challenges over any ring: the sum of X^i for i < 23 and its negative. -/
+/-- The two challenges over any ring: the sum of X^i for i < 39 and its negative. -/
 def chR (R : Type) [CommRing R] (c : Bool) : R[X] :=
-  ∑ i : Fin 23, (if c then X ^ (i : ℕ) else -X ^ (i : ℕ))
+  ∑ i : Fin 39, (if c then X ^ (i : ℕ) else -X ^ (i : ℕ))
 
-theorem chR_hch (R : Type) [CommRing R] (c : Bool) : ∃ u : Fin 23 → R[X],
+theorem chR_hch (R : Type) [CommRing R] (c : Bool) : ∃ u : Fin 39 → R[X],
     (∀ i, ∃ d : ℕ, u i = X ^ d ∨ u i = -X ^ d) ∧ chR R c = ∑ i, u i :=
   ⟨fun i => if c then X ^ (i : ℕ) else -X ^ (i : ℕ),
     fun i => ⟨i, by cases c <;> simp⟩, rfl⟩
 
-theorem chR_true (R : Type) [CommRing R] : (chR R true).eval 1 = ((23 : ℕ) : R) := by
+theorem chR_true (R : Type) [CommRing R] : (chR R true).eval 1 = ((39 : ℕ) : R) := by
   simp only [chR, ite_true, Polynomial.eval_finsetSum, Polynomial.eval_pow, Polynomial.eval_X,
     one_pow, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
 
-theorem chR_false (R : Type) [CommRing R] : (chR R false).eval 1 = -((23 : ℕ) : R) := by
+theorem chR_false (R : Type) [CommRing R] : (chR R false).eval 1 = -((39 : ℕ) : R) := by
   simp only [chR, Bool.false_eq_true, ite_false, Polynomial.eval_finsetSum, Polynomial.eval_neg,
     Polynomial.eval_pow, Polynomial.eval_X, one_pow, Finset.sum_const, Finset.card_univ,
     Fintype.card_fin, nsmul_eq_mul, mul_neg, mul_one]
 
-/-- They differ where 46 is not 0: at 1 one is 23 and the other −23. -/
-theorem chR_inj (R : Type) [CommRing R] (h46 : ((46 : ℕ) : R) ≠ 0) :
+/-- They differ where 78 is not 0: at 1 one is 39 and the other −39. -/
+theorem chR_inj (R : Type) [CommRing R] (h78 : ((78 : ℕ) : R) ≠ 0) :
     Function.Injective (chR R) := by
   have key : chR R true ≠ chR R false := by
     intro h
     have h2 := congrArg (Polynomial.eval 1) h
     rw [chR_true, chR_false] at h2
-    apply h46
-    have e : ((46 : ℕ) : R) = ((23 : ℕ) : R) + ((23 : ℕ) : R) := by
+    apply h78
+    have e : ((78 : ℕ) : R) = ((39 : ℕ) : R) + ((39 : ℕ) : R) := by
       rw [← Nat.cast_add]
     rw [e]
     nth_rewrite 1 [h2]
@@ -203,14 +203,14 @@ theorem chR_inj (R : Type) [CommRing R] (h46 : ((46 : ℕ) : R) ≠ 0) :
     · exact absurd hab key
     · rfl
 
-theorem q_not_dvd : ¬ Tpow2.q ∣ 46 := by
+theorem q_not_dvd : ¬ Tpow2.q ∣ 78 := by
   intro h
-  have h1 : Tpow2.q ≤ 46 := Nat.le_of_dvd (by norm_num) h
-  have h2 : (46 : ℕ) < Tpow2.q := by decide
+  have h1 : Tpow2.q ≤ 78 := Nat.le_of_dvd (by norm_num) h
+  have h2 : (78 : ℕ) < Tpow2.q := by decide
   omega
 
-theorem h46 : ((46 : ℕ) : ZMod Tpow2.q) ≠ 0 := fun h =>
-  q_not_dvd ((ZMod.natCast_eq_zero_iff 46 Tpow2.q).mp h)
+theorem h78 : ((78 : ℕ) : ZMod Tpow2.q) ≠ 0 := fun h =>
+  q_not_dvd ((ZMod.natCast_eq_zero_iff 78 Tpow2.q).mp h)
 
 /-- A seed's tweak: the sampler's output at the seed's draws, laid out in pairs. Every draw of
 either seed is `p0`. -/
@@ -240,11 +240,11 @@ set_option maxHeartbeats 1600000 in
 /-- `hd_all_retry` at the set's numbers. -/
 def hd_all_retry_tpow2 :=
   hd_all_retry (q := Tpow2.q) (N := 256) (k := 5) (ℓ := 4) (Pt := Tpow2.Pt) (Pw := Tpow2.Pw)
-    (midt := Tpow2.midt) (midw := Tpow2.midw) (τ := 23)
+    (midt := Tpow2.midt) (midw := Tpow2.midw) (τ := 39)
     (Msg := Bool) (MsgB := Bool × Option VK) (Rho := Hdl Bool) (Ch := Bool) (S := Bool)
     (Kx := Unit) (ι := Unit) (Qh := Unit) (Ch' := Unit) (K := Unit) (ιh := Unit) (P := 1152)
     (g := Hdl.leaf) (ch := chR (ZMod Tpow2.q)) (hch := chR_hch (ZMod Tpow2.q))
-    (A := 0) (B := 90575995) (bs := Real.sqrt 7553500) (be := Real.sqrt 8934139)
+    (A := 0) (B := 90364277) (bs := Real.sqrt 7553500) (be := Real.sqrt 8934139)
     (hPt := Tpow2.hPt) (hmidt := Tpow2.hmidt) (hqt := Tpow2.hqt)
     (hPw := Tpow2.hPw) (hmidw := Tpow2.hmidw) (hqw := Tpow2.hqw)
     (enc := Prod.mk) (henc := fun _ _ _ _ h => Prod.mk.inj h)
@@ -276,7 +276,7 @@ def hd_all_retry_tpow2 :=
     (xs := fun _ _ => ()) (hx := fun _ _ _ _ => Subsingleton.elim _ _)
     (hpt := fun _ _ _ _ _ => Subsingleton.elim _ _)
     (e0 := fun _ => kv) (ht := fun _ => by simp)
-    (w0 := 0) (hinj := chR_inj (ZMod Tpow2.q) h46)
+    (w0 := 0) (hinj := chR_inj (ZMod Tpow2.q) h78)
     (Ja := Fin 4 × Fin 128) (Jb := Fin 5 × Fin 128)
     (e := Fintype.equivFinOfCardEq (by simp))
     (Rm := lay) (Em := lay) (i1 := i1) (i2 := i2)

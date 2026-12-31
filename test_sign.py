@@ -46,8 +46,8 @@ for lv, lf in zip(open(sys.argv[1]), open(sys.argv[2])):
     key, mu, raw = bytes.fromhex(key), bytes.fromhex(mu), bytes.fromhex(raw)
     th, nsq, tr, dd = lf.split()
     t = [[int(th[8 * (i * S.N + j):8 * (i * S.N + j) + 8], 16) for j in range(S.N)] for i in range(S.k)]
-    if key[:16] != S.seed:
-        S.seed = key[:16]
+    if key[:S.SEED] != S.seed:
+        S.seed = key[:S.SEED]
         S.A = [[S.expand(i, j) for j in range(S.l)] for i in range(S.k)]
     sig = decode(raw)
     good = S.enc_key(t) == key and S.verify(t, mu, sig) and S.enc_sig(sig, toy.SIGLEN) == raw

@@ -99,7 +99,7 @@ class Scheme:
         self.nt, self.nw, self.tau = p["nu_t"], p["nu_w"], p["tau"]
         self.qt, self.qw = q >> self.nt, q >> self.nw
         self.R = Ring(self.N, q)
-        self.seed = bytes(rng.randrange(256) for _ in range(16))
+        self.seed = bytes(rng.randrange(256) for _ in range(self.SEED))
         self.A = [[self.expand(i, j) for j in range(self.l)] for i in range(self.k)]
 
     def expand(self, i, j):
@@ -156,9 +156,9 @@ class Scheme:
     def chal(self, ch):
         """tau coefficients of +-1 from a challenge hash, placed as ML-DSA's SampleInBall does."""
         # the stream has no end: a longer digest starts with the shorter one
-        size = 4 + 8 * self.tau
+        size = self.SIGNB + 8 * self.tau
         buf = hashlib.shake_256(ch).digest(size)
-        signs, pos = int.from_bytes(buf[:4], "little"), 4
+        signs, pos = int.from_bytes(buf[:self.SIGNB], "little"), self.SIGNB
         c = [0] * self.N
         for i in range(self.N - self.tau, self.N):
             while True:
@@ -213,6 +213,8 @@ class Scheme:
     # ---- bytes
 
     ZK, HK, ZMAX, HMAX = 20, 1, 15, 31
+    # bytes of the seed of A and of the sign field of a challenge: tpow2 has 32 and 8
+    SEED, SIGNB = 16, 4
 
     @property
     def b2sq(self):
@@ -289,11 +291,14 @@ def pick():
         return (derive(256, 5, 4, 29, 15, 18, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5), q,
                 int(os.environ.get("RG_SIGLEN", "3768")))
     if os.environ.get("RG_SET") == "tpow2":
-        # the tight bound on ctgauss's widths, with nu_w 19 to keep msis at 128 bits
+        # the tight bound on ctgauss's widths, with nu_w 19 to keep msis at 128 bits, and the
+        # challenge weight, sign field and seed length of ML-DSA-44
         q = find_q(29, 19)
         Scheme.HK = int(os.environ.get("RG_HK", "1"))
+        Scheme.SEED, Scheme.SIGNB = 32, 8
         f = float(os.environ.get("RG_TIGHT", "1.26"))
-        return (derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q,
+        return (derive(256, 5, 4, 29, 16, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f, tau=39,
+                       seed=32), q,
                 int(os.environ.get("RG_SIGLEN", "3656")))
     if os.environ.get("RG_SET") == "tq30":
         # tpow2 with q near 2^30, nu_t 18 and nu_w 20. not the working set: see the readme
@@ -322,7 +327,7 @@ def emit(S, rng, n, hpath, vpath):
                         ("IPSI", pow(R.psi, q - 2, q)), ("NINV", pow(S.N, q - 2, q)), ("NU_T", S.nt),
                         ("NU_W", S.nw), ("TAU", S.tau), ("QT", S.qt), ("QW", S.qw), ("QTBITS", (S.qt - 1).bit_length()),
                         ("B2SQ", S.b2sq), ("ZK", S.ZK), ("HK", S.HK), ("ZMAX", S.ZMAX), ("HMAX", S.HMAX),
-                        ("KEYLEN", keylen), ("SIGLEN", SIGLEN), ("WEIGHT", WEIGHT)):
+                        ("SEEDLEN", S.SEED), ("SIGNB", S.SIGNB), ("KEYLEN", keylen), ("SIGLEN", SIGLEN), ("WEIGHT", WEIGHT)):
             f.write("#define RG_%s %dULL\n" % (name, v))
         lg = [2 * log2(S.p[nm]) for nm in ("sigma_t", "sigma_w")]
         if all(abs(x - round(x)) < 1e-9 for x in lg):  # log2 of sigma^2, when both are integers
@@ -348,8 +353,8 @@ def emit(S, rng, n, hpath, vpath):
         out.append((key, mu, flip(raw, 256 + rng.randrange(8 * (used - 33))), 0))  # z or h
         out.append((key, mu, flip(raw, 8 * SIGLEN - 1 - rng.randrange(64)), 0))    # padding
         out.append((key, flip(mu, rng.randrange(256)), raw, 0))                    # digest
-        out.append((flip(key, rng.randrange(128)), mu, raw, 0))                    # seed of A
-        out.append((flip(key, 128 + rng.randrange(256)), mu, raw, 0))              # identifier
+        out.append((flip(key, rng.randrange(8 * S.SEED)), mu, raw, 0))             # seed of A
+        out.append((flip(key, 8 * S.SEED + rng.randrange(256)), mu, raw, 0))       # identifier
         out.append((key, mu, raw[:-1], 0))                                         # short
         out.append((key, mu, raw + b"\0", 0))                                      # long
     with open(vpath, "w") as f:
@@ -410,7 +415,7 @@ if __name__ == "__main__":
     print("residual bound held on %d/%d, largest lhs/rhs %.3f" % (runs, runs, slack))
     sz = sqrt(sum(x * x for x in zs) / len(zs))
     ez, eh = log2(sz * sqrt(2 * pi * e)), entropy(hs)
-    key = (S.N * S.k * (q.bit_length() - S.nt) + 7) // 8 + 16 + 32
+    key = (S.N * S.k * (q.bit_length() - S.nt) + 7) // 8 + S.SEED + 32
     sigb = 32 + (S.N * S.l * (ez + .25) + S.N * S.k * (eh + .25)) / 8
     print("z: deviation 2^%.2f, %.2f bits each. h: range %d..%d, %.2f bits each" % (log2(sz), ez, min(hs), max(hs), eh))
     print("entropy: key %d + signature %.0f = %.0f bytes (estimate.py: %d + %d)" % (key, sigb, key + sigb, p["key"], p["sig"]))

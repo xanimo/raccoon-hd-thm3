@@ -26,9 +26,9 @@ their theorem 1: from that adversary, a collapse adversary for the same matrix a
 
     ε_c ≥ ε_ccb/2 − (log₄N + 2)/N,   N = |C|
 
-making three calls to the response circuit in expectation. our challenges have weight 23, so N = 2^131.1 and the subtracted term is 2^-125.0. this is the step that replaces rewinding, and it is linear where pretzel's own return test gives their (5.12), cubic in the success.
+making three calls to the response circuit in expectation. our challenges have weight 39, so N = 2^192.8 and the subtracted term is 2^-186.1. this is the step that replaces rewinding, and it is linear where pretzel's own return test gives their (5.12), cubic in the success.
 
-it needs the challenge uniform on C. our oracle answers 32 bytes and `chal` places 23 signs from them the way ml-dsa's SampleInBall does, which is uniform on C for an ideal stream. jackson, miller and wang's definition and 2026/3637's definition 2 take the oracle onto the challenge set directly for dilithium, whose 32 bytes pass through the same placement, so modelling the composite as the oracle is the idealisation those papers make and not one of ours. a statement at the level of the 32 bytes would need the rotation for a challenge that is valid on a fraction of its set and not at one point, which their lemma does not give.
+it needs the challenge uniform on C. our oracle answers 32 bytes and `chal` places 39 signs from them, which is ml-dsa-44's SampleInBall byte for byte and is uniform on C for an ideal stream. jackson, miller and wang's definition and 2026/3637's definition 2 take the oracle onto the challenge set directly for dilithium, whose 32 bytes pass through the same placement, so modelling the composite as the oracle is the idealisation those papers make and not one of ours. a statement at the level of the 32 bytes would need the rotation for a challenge that is valid on a fraction of its set and not at one point, which their lemma does not give.
 
 ## collapse to the auxiliary instance
 
@@ -38,38 +38,38 @@ pretzel's theorem 5.2 is stated for a uniform H = [A_h | I_m] and any reversible
 
 with a_aux the advantage against (A_h†, A_h†·s + e) for s and e centred binomial of parameter t, and ε_circ the truncation error of their circuit, which they put under 2^-256. a collapse adversary is an adversary of their game: its first stage measures the image itself, the predicate is membership in S and always accepts, and the absolute value is had by flipping the output. our A_h is [A | −u], 5 by 5, so the instance has 1280 secret coefficients and 1280 of output.
 
-the cap. the encoder admits |z| < 2^24 and |h| < 2^6, the rewriting to the base key adds c·s' and c·e' for the summed tweaks, and a coefficient of c·v is a signed sum of 23 coefficients of v, so at most sqrt(23)·‖v‖₂. with the rounding terms this puts every coefficient of the rewritten response under Z = 3.53·10^7, which is 0.265 of q/4. the caps are checks of the verifier and not only of the encoder: `Coeff` in the node's `raccoong.cpp`, `decode_coefficient` in raccoong-c99 and `coeff` in `verify.cpp` each refuse a unary run past the cap. the bound is derived by hand in `secant.py` and is not in lean, whose statements do not model the encoding. as a check of its direction, `secant.py` rewrites honest signatures under keys at depths 0, 1, 8 and 31 to the base key, and the largest coefficient is 0.164 of Z with the norm at 0.466 of B.
+the cap. the encoder admits |z| < 2^24 and |h| < 2^6, the rewriting to the base key adds c·s' and c·e' for the summed tweaks, and a coefficient of c·v is a signed sum of 39 coefficients of v, so at most sqrt(39)·‖v‖₂. with the rounding terms this puts every coefficient of the rewritten response under Z = 3.52·10^7, which is 0.265 of q/4. the caps are checks of the verifier and not only of the encoder: `Coeff` in the node's `raccoong.cpp`, `decode_coefficient` in raccoong-c99 and `coeff` in `verify.cpp` each refuse a unary run past the cap. the bound is derived by hand in `secant.py` and is not in lean, whose statements do not model the encoding. as a check of its direction, `secant.py` rewrites honest signatures under keys at depths 0, 1, 8 and 31 to the base key, and the largest coefficient is 0.181 of Z with the norm at 0.488 of B.
 
 the sum. log sec(a)/a² increases on (0, π/2), its series having positive coefficients, so under the cap each term is at most ξ_i²·log2 sec(2πZ/q)/Z², and
 
-    Λ(ξ) ≤ 2·t·B²·log2 sec(2πZ/q)/Z² = 5.19·t
+    Λ(ξ) ≤ 2·t·B²·log2 sec(2πZ/q)/Z² = 4.83·t
 
-at B/q = 0.2973, which is 1.03 times the small angle form 4π²·t·r²/ln 2 of `notes/selftarget.md`. no check of the sum is needed in the verifier, where pretzel adds one.
+at B/q = 0.2869, which is 1.03 times the small angle form 4π²·t·r²/ln 2 of `notes/selftarget.md`. no check of the sum is needed in the verifier, where pretzel adds one.
 
 this is κ and not its square root. the square root belongs to the one-sided filter of pretzel's section 5.5, which is tied to their return test, and the rotation hands over a two-sided advantage. the hardness of the instance and the loss pull against each other:
 
 | t | auxiliary mlwe | Λ | difference |
 |---|---|---|---|
-| 1 | 111.0 bits | 5.19 | 105.8 |
-| 2 | 116.2 | 10.37 | 105.8 |
-| 4 | 121.8 | 20.75 | 101.0 |
-| 8 | 127.6 | 41.50 | 86.1 |
+| 1 | 111.0 bits | 4.83 | 106.1 |
+| 2 | 116.2 | 9.66 | 106.6 |
+| 4 | 121.8 | 19.32 | 102.4 |
+| 8 | 127.6 | 38.65 | 89.0 |
 
 ## the bound
 
 with the terms of `notes/qrom.md` for everything before the event,
 
     Pr[win] ≤ (3·qs/2)·sqrt((qH + qs + 1)·p_max) + a_hint + (the query-counting terms)
-              + (3/2)·sqrt(q_A·2^-128)
+              + (3/2)·sqrt(q_A·2^-256)
               + 2·(2Q+1)²·(κ·a_aux + ε_circ + (log₄N + 2)/N)
 
 the assumptions are Hint-MLWE and the auxiliary MLWE, both against quantum distinguishers. there is no MSIS term because nothing is extracted: a forger that answers a random challenge holds a superposition that measuring disturbs, and that is turned into a distinguisher directly. `lean/Two.lean` is therefore not used on this route. it is the extraction of pretzel's own route, which ends at MSIS and pays the cube.
 
-at 2^64 queries the factor is 2^131, so the last line exceeds one whatever the advantages are. two of its terms are worth separating. κ·a_aux is about 2^-106 at best, so that term passes one near Q = 2^51. the challenge term is 2^-125, so it passes one near Q = 2^61, and it is the size of C that sets it: our 2^131 challenges were sized for the classical Q/|C|, where pretzel takes 2^255 for this reason. a wider challenge raises every norm bound through τ, so this is recorded and nothing is changed.
+at 2^64 queries the factor is 2^131, so the last line exceeds one whatever the advantages are. κ·a_aux is about 2^-107 at best, so that term passes one near Q = 2^52 and is the one that binds. the challenge term is 2^-186 and passes one near Q = 2^91. at weight 23 it was 2^-125, and the set moved to weight 39 with one bit less dropped from the key, which keeps the norm bounds where they were.
 
 ## the matrix seed
 
-A is expanded from a 16 byte seed, so a solver handed the auxiliary challenge's matrix has to make the expansion return it. with the expansion as an oracle on the seed, it draws the seed and reprograms that one point, which the adversary is then given. proposition 2 of grilo, hövelmanns, hülsing and majenz with one reprogramming at a point of probability 2^-128 costs (3/2)·sqrt(q_A·2^-128) for q_A queries to the expansion, which is 2^-31.4 at 2^64, where the classical count is q_A/2^128 = 2^-64. ml-dsa's seed is 32 bytes, for which the same term is 2^-95.4. this is a cost of the proof and i know of no attack that it reflects, and a longer seed would add 16 bytes to the key and change the vectors, so it is recorded and nothing is changed.
+A is expanded from a 32 byte seed, so a solver handed the auxiliary challenge's matrix has to make the expansion return it. with the expansion as an oracle on the seed, it draws the seed and reprograms that one point, which the adversary is then given. proposition 2 of grilo, hövelmanns, hülsing and majenz with one reprogramming at a point of probability 2^-256 costs (3/2)·sqrt(q_A·2^-256) for q_A queries to the expansion, which is 2^-95.4 at 2^64. the seed was 16 bytes, for which the same term is 2^-31.4, and it is now the 32 of ml-dsa.
 
 ## not settled
 

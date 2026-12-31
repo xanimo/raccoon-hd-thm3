@@ -18,7 +18,8 @@ import toy  # noqa: E402
 p, q, SIGLEN = toy.pick()
 S = toy.Scheme(p, q, random.Random(0))
 QTBITS = (S.qt - 1).bit_length()
-KEYLEN = 48 + (S.k * S.N * QTBITS + 7) // 8
+KO = S.SEED + 32  # where the rounded key starts
+KEYLEN = KO + (S.k * S.N * QTBITS + 7) // 8
 FIELDS = ((S.l, S.ZK, S.ZMAX), (S.k, S.HK, S.HMAX))
 A_OF = {}
 
@@ -57,8 +58,8 @@ def parse(raw):
 def verify(key, mu, raw):
     if len(key) != KEYLEN or len(raw) != SIGLEN or len(mu) != 32:
         return False
-    acc = int.from_bytes(key[48:], "little")
-    if 8 * (KEYLEN - 48) != S.k * S.N * QTBITS:
+    acc = int.from_bytes(key[KO:], "little")
+    if 8 * (KEYLEN - KO) != S.k * S.N * QTBITS:
         return False
     th = [(acc >> (QTBITS * i)) & ((1 << QTBITS) - 1) for i in range(S.k * S.N)]
     if max(th) >= S.qt:
@@ -69,7 +70,7 @@ def verify(key, mu, raw):
     z, h = zh
     if sum(x * x for zi in z for x in zi) + 4 ** S.nw * sum(x * x for hi in h for x in hi) > S.b2sq:
         return False
-    seed = key[:16]
+    seed = key[:S.SEED]
     if seed not in A_OF:
         S.seed = seed
         A_OF[seed] = [[S.expand(i, j) for j in range(S.l)] for i in range(S.k)]
@@ -77,7 +78,7 @@ def verify(key, mu, raw):
     t = [[x << S.nt for x in th[i:i + S.N]] for i in range(0, len(th), S.N)]
     X = S.sub(S.mulA(z), S.mulc(S.chal(raw[:32]), t))
     w = S.add(S.rsh(X, S.nw, S.qw), h, S.qw)
-    return raw[:32] == hashlib.shake_256(key[16:48] + mu + b"".join(x.to_bytes(2, "little") for wi in w for x in wi)).digest(32)
+    return raw[:32] == hashlib.shake_256(key[S.SEED:KO] + mu + b"".join(x.to_bytes(2, "little") for wi in w for x in wi)).digest(32)
 
 
 def encode(ch, z, h):
@@ -129,15 +130,15 @@ def mutate(rng, key, mu, raw):
         return "seed or id bit", flip(key, rng.randrange(384)), mu, raw
     if c == 9:
         i = rng.randrange(S.k * S.N)
-        return "key low bit", flip(key, 384 + QTBITS * i), mu, raw
+        return "key low bit", flip(key, 8 * KO + QTBITS * i), mu, raw
     if c == 10:
-        return "key bit", flip(key, 384 + rng.randrange(8 * (KEYLEN - 48))), mu, raw
+        return "key bit", flip(key, 8 * KO + rng.randrange(8 * (KEYLEN - KO))), mu, raw
     if c == 11:
         # a rounded key coefficient at or above qt
         i, v = rng.randrange(S.k * S.N), rng.randrange(S.qt, 1 << QTBITS) if S.qt < 1 << QTBITS else 0
-        acc = int.from_bytes(key[48:], "little")
+        acc = int.from_bytes(key[KO:], "little")
         acc = acc & ~(((1 << QTBITS) - 1) << (QTBITS * i)) | v << (QTBITS * i)
-        return "key out of range", key[:48] + acc.to_bytes(KEYLEN - 48, "little"), mu, raw
+        return "key out of range", key[:KO] + acc.to_bytes(KEYLEN - KO, "little"), mu, raw
     if c == 12:
         return "key length", key[:-1] if rng.randrange(2) else key + b"\0", mu, raw
     v, k, top = (z, S.ZK, S.ZMAX) if rng.randrange(2) else (h, S.HK, S.HMAX)

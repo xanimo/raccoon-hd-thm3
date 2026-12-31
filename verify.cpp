@@ -16,6 +16,12 @@
 #define RG_PARAMS "params.h"
 #endif
 #include RG_PARAMS
+#ifndef RG_SEEDLEN
+#define RG_SEEDLEN 16ULL // bytes of the seed of A
+#endif
+#ifndef RG_SIGNB
+#define RG_SIGNB 4ULL // bytes of the sign field of a challenge
+#endif
 
 typedef uint64_t u64;
 typedef int64_t i64;
@@ -255,7 +261,7 @@ static void expandA(const unsigned char* seed, int i, int j, u64* out)
 {
     Shake256 h;
     unsigned char ij[2] = {(unsigned char)i, (unsigned char)j};
-    h.absorb(seed, 16);
+    h.absorb(seed, RG_SEEDLEN);
     h.absorb(ij, 2);
     const u64 mask = (1ULL << RG_QBITS) - 1;
     for (int n = 0; n < N;) {
@@ -270,9 +276,10 @@ static void challenge(const unsigned char* ch, i64* c)
 {
     Shake256 h;
     h.absorb(ch, 32);
-    unsigned char buf[4];
+    unsigned char buf[RG_SIGNB];
     h.squeeze(buf, sizeof(buf));
-    uint32_t signs = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+    u64 signs = 0;
+    for (size_t b = 0; b < sizeof(buf); b++) signs |= (u64)buf[b] << (8 * b);
     memset(c, 0, N * sizeof(i64));
     for (int i = N - (int)RG_TAU; i < N; i++) {
         // the next byte of the stream that is at most i, however many it takes
@@ -295,7 +302,7 @@ bool raccoon_verify(const unsigned char* key, size_t keylen, const unsigned char
     static i64 z[RG_L][RG_N], h[RG_K][RG_N], c[RG_N];
 
     // the rounded key, scaled back
-    Bits kb(key + 48, keylen - 48);
+    Bits kb(key + RG_SEEDLEN + 32, keylen - RG_SEEDLEN - 32);
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) {
             u64 v = kb.bits(RG_QTBITS);
@@ -341,7 +348,7 @@ bool raccoon_verify(const unsigned char* key, size_t keylen, const unsigned char
 
     // the commitment, and its hash under the key's identifier
     Shake256 hh;
-    hh.absorb(key + 16, 32);
+    hh.absorb(key + RG_SEEDLEN, 32);
     hh.absorb(mu, 32);
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) {

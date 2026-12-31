@@ -25,6 +25,12 @@
 #define RG_PARAMS "params.h"
 #endif
 #include RG_PARAMS
+#ifndef RG_SEEDLEN
+#define RG_SEEDLEN 16ULL // bytes of the seed of A
+#endif
+#ifndef RG_SIGNB
+#define RG_SIGNB 4ULL // bytes of the sign field of a challenge
+#endif
 #ifdef RG_LGS2T
 #include "ctgauss/ctgauss.h"
 #else
@@ -278,7 +284,7 @@ static void gauss_w(Shake256& g, i64* out)
 // ---- keys
 
 struct Key {
-    unsigned char seed[16], tr[32];
+    unsigned char seed[RG_SEEDLEN], tr[32];
     u64 A[RG_K][RG_L][RG_N]; // in the transform domain
     u64 t[RG_K][RG_N];
     i64 s[RG_L][RG_N];
@@ -288,7 +294,7 @@ static void expandA(const unsigned char* seed, int i, int j, u64* out)
 {
     Shake256 h;
     unsigned char ij[2] = {(unsigned char)i, (unsigned char)j};
-    h.absorb(seed, 16);
+    h.absorb(seed, RG_SEEDLEN);
     h.absorb(ij, 2);
     const u64 mask = (1ULL << RG_QBITS) - 1;
     for (int n = 0; n < N;) {
@@ -320,7 +326,7 @@ static void mulA(const Key& k, const i64 v[RG_L][RG_N], u64 out[RG_K][RG_N])
 static void identifier(Key& k)
 {
     Shake256 h;
-    h.absorb(k.seed, 16);
+    h.absorb(k.seed, RG_SEEDLEN);
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) {
             unsigned char b[4] = {(unsigned char)k.t[i][n], (unsigned char)(k.t[i][n] >> 8),
@@ -365,9 +371,9 @@ static void add_key(Key& k, Shake256& g)
 /** Zeroes the secret of a key that is no longer needed. */
 static void wipe_key(Key& k) { wipe(k.s, sizeof(k.s)); }
 
-static void keygen(Key& k, const unsigned char seedA[16], const unsigned char* seed, size_t n)
+static void keygen(Key& k, const unsigned char seedA[RG_SEEDLEN], const unsigned char* seed, size_t n)
 {
-    memcpy(k.seed, seedA, 16);
+    memcpy(k.seed, seedA, RG_SEEDLEN);
     for (int i = 0; i < K; i++)
         for (int j = 0; j < L; j++) expandA(k.seed, i, j, k.A[i][j]);
     memset(k.t, 0, sizeof(k.t));
@@ -402,7 +408,7 @@ struct BitW {
 
 // A seed node: the seed of A, the seed of its key and its chain code.
 struct Node {
-    unsigned char seedA[16], kseed[32], cc[32];
+    unsigned char seedA[RG_SEEDLEN], kseed[32], cc[32];
 };
 // An extended key: a key, its chain code and how many tweaks it is from a seed node's key.
 // With k.s zero it is an extended public key.
@@ -414,7 +420,7 @@ struct Ext {
 #ifndef RG_HD_DEPTH
 #define RG_HD_DEPTH 31
 #endif
-static const size_t XPUBLEN = 49 + (RG_K * RG_N * RG_QBITS + 7) / 8;
+static const size_t XPUBLEN = RG_SEEDLEN + 33 + (RG_K * RG_N * RG_QBITS + 7) / 8;
 
 static void le32(Shake256& h, uint32_t v)
 {
@@ -425,13 +431,13 @@ static void le32(Shake256& h, uint32_t v)
 static void master(Node& m, const unsigned char* seed, size_t n)
 {
     Shake256 h;
-    unsigned char d = 0x10, out[80];
+    unsigned char d = 0x10, out[RG_SEEDLEN + 64];
     h.absorb(seed, n);
     h.absorb(&d, 1);
-    h.squeeze(out, 80);
-    memcpy(m.seedA, out, 16);
-    memcpy(m.kseed, out + 16, 32);
-    memcpy(m.cc, out + 48, 32);
+    h.squeeze(out, sizeof(out));
+    memcpy(m.seedA, out, RG_SEEDLEN);
+    memcpy(m.kseed, out + RG_SEEDLEN, 32);
+    memcpy(m.cc, out + RG_SEEDLEN + 32, 32);
     wipe(out, sizeof(out));
     wipe(&h, sizeof(h));
 }
@@ -447,7 +453,7 @@ static void harden(Node& c, const Node& p, uint32_t i)
     le32(h, i | 0x80000000u);
     h.absorb(&d, 1);
     h.squeeze(out, 64);
-    memcpy(c.seedA, p.seedA, 16);
+    memcpy(c.seedA, p.seedA, RG_SEEDLEN);
     memcpy(c.kseed, out, 32);
     memcpy(c.cc, out + 32, 32);
     wipe(out, sizeof(out));
@@ -480,7 +486,7 @@ static void harden_ext(Ext& out, const Ext& p, uint32_t i)
     le32(h, i | 0x80000000u);
     h.absorb(&d, 1);
     h.squeeze(o, 64);
-    memcpy(c.seedA, p.k.seed, 16);
+    memcpy(c.seedA, p.k.seed, RG_SEEDLEN);
     memcpy(c.kseed, o, 32);
     memcpy(c.cc, o + 32, 32);
     ext_of(out, c);
@@ -531,10 +537,10 @@ static bool child(Ext& out, const Ext& par, uint32_t idx)
 static void enc_xpub(const Ext& x, unsigned char* out)
 {
     memset(out, 0, XPUBLEN);
-    memcpy(out, x.k.seed, 16);
-    memcpy(out + 16, x.cc, 32);
-    out[48] = (unsigned char)x.depth;
-    BitW w = {out + 49, 0};
+    memcpy(out, x.k.seed, RG_SEEDLEN);
+    memcpy(out + RG_SEEDLEN, x.cc, 32);
+    out[RG_SEEDLEN + 32] = (unsigned char)x.depth;
+    BitW w = {out + RG_SEEDLEN + 33, 0};
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) w.bits(x.k.t[i][n], RG_QBITS);
 }
@@ -544,15 +550,15 @@ static void enc_xpub(const Ext& x, unsigned char* out)
 static bool dec_xpub(Ext& x, const unsigned char* in)
 {
     Key& k = x.k;
-    memcpy(k.seed, in, 16);
-    memcpy(x.cc, in + 16, 32);
-    x.depth = in[48];
+    memcpy(k.seed, in, RG_SEEDLEN);
+    memcpy(x.cc, in + RG_SEEDLEN, 32);
+    x.depth = in[RG_SEEDLEN + 32];
     if (x.depth > RG_HD_DEPTH) return false;
     for (int i = 0; i < K; i++)
         for (int j = 0; j < L; j++) expandA(k.seed, i, j, k.A[i][j]);
     memset(k.s, 0, sizeof(k.s));
     size_t pos = 0;
-    const unsigned char* p = in + 49;
+    const unsigned char* p = in + RG_SEEDLEN + 33;
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) {
             u64 v = 0;
@@ -560,7 +566,7 @@ static bool dec_xpub(Ext& x, const unsigned char* in)
             if (v >= Q) return false;
             k.t[i][n] = v;
         }
-    for (; pos < 8 * (XPUBLEN - 49); pos++)
+    for (; pos < 8 * (XPUBLEN - RG_SEEDLEN - 33); pos++)
         if ((p[pos / 8] >> (pos % 8)) & 1) return false;
     identifier(k);
     return true;
@@ -570,9 +576,9 @@ static bool dec_xpub(Ext& x, const unsigned char* in)
 static void enc_key(const Key& k, unsigned char out[RG_KEYLEN])
 {
     memset(out, 0, RG_KEYLEN);
-    memcpy(out, k.seed, 16);
-    memcpy(out + 16, k.tr, 32);
-    BitW w = {out + 48, 0};
+    memcpy(out, k.seed, RG_SEEDLEN);
+    memcpy(out + RG_SEEDLEN, k.tr, 32);
+    BitW w = {out + RG_SEEDLEN + 32, 0};
     for (int i = 0; i < K; i++)
         for (int n = 0; n < N; n++) w.bits(rsh(k.t[i][n], RG_NU_T, RG_QT), RG_QTBITS);
 }
@@ -581,9 +587,10 @@ static void challenge(const unsigned char* ch, i64* c)
 {
     Shake256 h;
     h.absorb(ch, 32);
-    unsigned char buf[4];
+    unsigned char buf[RG_SIGNB];
     h.squeeze(buf, sizeof(buf));
-    uint32_t signs = (uint32_t)buf[0] | (uint32_t)buf[1] << 8 | (uint32_t)buf[2] << 16 | (uint32_t)buf[3] << 24;
+    u64 signs = 0;
+    for (size_t b = 0; b < sizeof(buf); b++) signs |= (u64)buf[b] << (8 * b);
     memset(c, 0, N * sizeof(i64));
     for (int i = N - (int)RG_TAU; i < N; i++) {
         // the next byte of the stream that is at most i, however many it takes
@@ -752,13 +759,13 @@ int main(int argc, char** argv)
 {
     tables();
     std::string mode = argc > 1 ? argv[1] : "";
-    unsigned char seedA[16], seed[32], rnd[32], mu[32], rho[36];
+    unsigned char seedA[RG_SEEDLEN], seed[32], rnd[32], mu[32], rho[36];
     if (mode == "vec" && argc == 7) {
         // n signatures at depths 0, step, .., depth*step: key, digest, signature, 1 for
         // verify.cpp, and the full key, the squared norm and the attempts beside them
         int n = atoi(argv[2]), depth = atoi(argv[3]), step = atoi(argv[4]);
         FILE *fv = fopen(argv[5], "w"), *ff = fopen(argv[6], "w");
-        entropy(seedA, 16);
+        entropy(seedA, RG_SEEDLEN);
         entropy(seed, 32);
         entropy(rho, 32);
         keygen(base_key, seedA, seed, 32);
@@ -790,11 +797,11 @@ int main(int argc, char** argv)
     }
     if (mode == "one" && (argc == 3 || argc == 4)) {
         // the key of a seed string, and with a 64-digit mu its signature beneath
-        unsigned char both[48];
+        unsigned char both[RG_SEEDLEN + 32];
         Shake256 h;
         h.absorb((const unsigned char*)argv[2], strlen(argv[2]));
-        h.squeeze(both, 48);
-        keygen(base_key, both, both + 16, 32);
+        h.squeeze(both, sizeof(both));
+        keygen(base_key, both, both + RG_SEEDLEN, 32);
         enc_key(base_key, keyb);
         hex(stdout, keyb, RG_KEYLEN); putchar('\n');
         if (argc == 4) {
@@ -918,7 +925,7 @@ int main(int argc, char** argv)
     }
     if (mode == "bench" && argc == 3) {
         int n = atoi(argv[2]), tries = 0;
-        entropy(seedA, 16);
+        entropy(seedA, RG_SEEDLEN);
         entropy(seed, 32);
         auto t0 = std::chrono::steady_clock::now();
         keygen(base_key, seedA, seed, 32);
@@ -936,7 +943,7 @@ int main(int argc, char** argv)
     }
     if (mode == "ct") {
         // for valgrind: the seeds, the tweak and the signer's randomness are undefined
-        memset(seedA, 1, 16);
+        memset(seedA, 1, RG_SEEDLEN);
         memset(seed, 2, 32);
         memset(rho, 3, 32);
         memset(rnd, 4, 32);
@@ -962,7 +969,7 @@ int main(int argc, char** argv)
         memset(rnd0, argc == 5 ? atoi(argv[4]) : 9, 32); // the fixed randomness, by its fill byte
         static Key fixed;
         std::vector<double> v[2];
-        memset(seedA, 1, 16);
+        memset(seedA, 1, RG_SEEDLEN);
         memset(seed, 2, 32);
         memset(mu, 5, 32);
         keygen(fixed, seedA, seed, 32);

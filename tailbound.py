@@ -19,9 +19,9 @@ from toy import Scheme, find_q, pick  # noqa: E402
 TH = dict(s2=55000.0, ks=0.20, sinf=10000, x2=1.38, kx=0.16, xinf=75000 if SET == "tight" else 26000)
 if SET == "pow2":  # sigma_t is 64 where the others have 48
     TH.update(s2=73400.0, sinf=13400, xinf=28000)
-if SET == "tpow2":  # sigma_t 64 and nu_w 19, so |x|/P is twice the tight set's
-    TH.update(s2=73400.0, sinf=13400, x2=2.76, xinf=80000)
-if SET == "tq30":  # sigma_t 64, and nu_t 18 with nu_w 20 where tpow2 has 17 with 19
+if SET == "tpow2":  # sigma_t 64, and nu_t 16 with nu_w 19, so |x|/P is the tight set's
+    TH.update(s2=73400.0, sinf=13400, x2=1.38, xinf=47000)
+if SET == "tq30":  # sigma_t 64, and nu_t 18 with nu_w 20
     TH.update(s2=73400.0, sinf=13400, x2=2.76, xinf=160000)
 if SET == "tm8":  # sigma_t 128, k 6, nu_t 17 and nu_w 20
     TH.update(s2=146800.0, sinf=26800, x2=1.516, xinf=94000)
@@ -45,7 +45,8 @@ def params(f):
         return derive(256, 6, 4, 29, 17, 20, 2 ** 20, 1000, q=q, sigma_t=128.0, sigma_w=2 ** 20.5, tight=f), q
     if SET == "tpow2":
         q = find_q(29, 19)
-        return derive(256, 5, 4, 29, 17, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f), q
+        return derive(256, 5, 4, 29, 16, 19, 2 ** 20, 1000, q=q, sigma_t=64.0, sigma_w=2 ** 20.5, tight=f, tau=39,
+                      seed=32), q
     q = find_q(29, 20)
     return derive(256, 5, 4, 29, 17, 20, 2 ** 20, 1000, q=q, tight=f), q
 
