@@ -28,6 +28,12 @@ their theorem 1: from that adversary, a collapse adversary for the same matrix a
 
 making three calls to the response circuit in expectation. our challenges have weight 39, so N = 2^192.8 and the subtracted term is 2^-186.1. this is the step that replaces rewinding, and it is linear where pretzel's own return test gives their (5.12), cubic in the success.
 
+the three calls are an expectation: their (9) draws a scale h with chance (3/4)·4^-h and a count J below 2^h, and a stage makes 2J + 1 calls. a strict bound is had by giving a fixed answer in both worlds when h is over a cut h0, which is not in the paper and follows from its lemma 2 and lemma 3. the unmeasured term is at least ε_ccb/2 over the whole law and each summand is at most one, so the cut costs it at most the tail 4^-(h0+1), and their (12) charges the measured term 1/N a scale, so
+
+    ε_c ≥ ε_ccb/2 − 4^-(h0+1) − (h0 + 1)/N   with at most 2·(2^(h0+1) − 1) calls
+
+for h0 up to log₄N. with 4^-(h0+1) at most ε_ccb/4 this is ε_ccb/4 − (h0 + 1)/N in about 8·ε_ccb^(-1/2) calls, so a strict statement pays a factor two in the advantage and the square root of 1/ε_ccb in time, and the expected-time statement asks the auxiliary instance to be hard for a distinguisher of that expected time.
+
 it needs the challenge uniform on C. our oracle answers 32 bytes and `chal` places 39 signs from them, which is ml-dsa-44's SampleInBall byte for byte and is uniform on C for an ideal stream. jackson, miller and wang's definition and 2026/3637's definition 2 take the oracle onto the challenge set directly for dilithium, whose 32 bytes pass through the same placement, so modelling the composite as the oracle is the idealisation those papers make and not one of ours. a statement at the level of the 32 bytes would need the rotation for a challenge that is valid on a fraction of its set and not at one point, which their lemma does not give.
 
 ## collapse to the auxiliary instance
@@ -63,6 +69,8 @@ with the terms of `notes/qrom.md` for everything before the event,
               + (3/2)·sqrt(q_A·2^-256)
               + 2·(2Q+1)²·(κ·a_aux + ε_circ + (log₄N + 2)/N)
 
+the last line is the expected-time form. the strict form has 4 for the 2 and (h0 + 1)/N for the last term, and its distinguisher calls the forger about 8·(2Q+1)/sqrt(ε) times since ε_ccb is ε/(2Q+1)².
+
 the assumptions are Hint-MLWE and the auxiliary MLWE, both against quantum distinguishers. there is no MSIS term because nothing is extracted: a forger that answers a random challenge holds a superposition that measuring disturbs, and that is turned into a distinguisher directly. `lean/Two.lean` is therefore not used on this route. it is the extraction of pretzel's own route, which ends at MSIS and pays the cube.
 
 at 2^64 queries the factor is 2^131, so the last line exceeds one whatever the advantages are. κ·a_aux is about 2^-107 at best, so that term passes one near Q = 2^52 and is the one that binds. the challenge term is 2^-186 and passes one near Q = 2^91. at weight 23 it was 2^-125, and the set moved to weight 39 with one bit less dropped from the key, which keeps the norm bounds where they were.
@@ -73,4 +81,4 @@ A is expanded from a 32 byte seed, so a solver handed the auxiliary challenge's 
 
 ## not settled
 
-the rotation at the level of the 32 byte challenge hash, as above. the rotation's running time is an expectation where the theorems before it are stated for strict bounds. and the three query-counting terms of `notes/qrom.md` are still the expected forms and not derived.
+the rotation at the level of the 32 byte challenge hash, as above. and the three query-counting terms of `notes/qrom.md` are still the expected forms and not derived.
