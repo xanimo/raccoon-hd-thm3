@@ -76,4 +76,6 @@ this is the quantity their loss depends on, computed at our parameters. it is no
 
 the extraction half of that is done and is in lean. `two_msis` in `lean/Two.lean` is our counterpart of their theorem 5.1: two accepted responses on one commitment that differ anywhere give a nonzero kernel vector of [A | I | −t] within twice the bound, whether or not the challenges differ, and `hintEv_two_handle` states it for two forgeries under one handle at the base key, where the hint and the rounding cancel because both responses reconstruct the same commitment. what remains is their sections 5.3 to 5.5 against our signing oracle, which is the part that produces the two responses from one quantum forger.
 
+`notes/hybrid.md` does the rest by a different composition, which follows the measure-and-reprogram step with the rotation of 2026/3637 and then pretzel's theorem 5.2, so it is linear in the forger's success where pretzel's own route is cubic, pays κ and not its square root, and never extracts.
+
 also not checked: whether the Hint-MLWE hop composes with either paper's auxiliary instance; whether our accept set admits the efficient coherent membership test 2026/3637's definition 1 requires; 2026/3637's section 7 adaptive radius argument, read only in outline; and pretzel's sections 5.4 and 5.5 beyond their technical overview.

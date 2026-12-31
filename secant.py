@@ -24,10 +24,10 @@
 import os
 import random
 import sys
-from math import cos, log, log2, pi
+from math import comb, cos, log, log2, pi, sqrt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from estimate import lwe_block  # noqa: E402
+from estimate import lwe_block, tail_factor  # noqa: E402
 import toy  # noqa: E402
 
 
@@ -86,5 +86,43 @@ def main(runs):
         print("  %-4d %-10.1f %-9.1f 2^%-8.1f %.1f" % (tt, bits, L, L / 2, bits - L / 2))
 
 
+def cap(p, q):
+    """An l_inf bound on the response rewritten to the base key, from the encoder's caps on
+    z and h, the rounding, and the tweaks summed to depth n. A coefficient of c v is a
+    signed sum of tau coefficients of v, so it is at most sqrt(tau) |v|_2."""
+    S = toy.Scheme
+    tau, l, k, nt, nw, n = p["tau"], p["l"], p["k"], p["nu_t"], p["nu_w"], p["n"]
+    st = p["sigma_t"]
+    mt, mw = q % 2 ** nt, q % 2 ** nw
+    zc = ((S.ZMAX + 1) << S.ZK) - 1
+    hc = ((S.HMAX + 1) << S.HK) - 1
+    s2 = st * sqrt(n) * tail_factor(256 * l, st) * sqrt(256 * l)
+    e2 = st * sqrt(n) * tail_factor(256 * k, st) * sqrt(256 * k)
+    zz = zc + sqrt(tau) * s2
+    zu = (hc + .5) * 2 ** nw + 2 * mw + tau * (2 ** (nt - 1) + mt) + sqrt(tau) * e2
+    return max(zz, zu)
+
+
+def hybrid():
+    """The constants of notes/hybrid.md. log sec(a) / a^2 increases on (0, pi/2), so under
+    the cap Z each term is at most x^2 log2 sec(2 pi Z / q) / Z^2, and Lambda is at most
+    2 t B^2 log2 sec(2 pi Z / q) / Z^2 with no convexity argument."""
+    p, q, _ = toy.pick()
+    B = float(p["BM"]) / 2
+    Z = cap(p, q)
+    g = lsec(Z, q) / Z ** 2
+    nc = comb(256, p["tau"]) * 2 ** p["tau"]
+    print("\nnotes/hybrid.md: cap Z = %.3e, %.3f of q/4, bound over closed form %.4f"
+          % (Z, Z / (q / 4), 2 * g * B * B / closed(1, B / q)))
+    print("  log2 |C| = %.1f, b_N = (log4 N + 2) / N = 2^%.1f"
+          % (log2(nc), log2((log2(nc) / 2 + 2) / nc)))
+    print("  %-4s %-10s %-9s %s" % ("t", "aux bits", "Lambda", "aux less Lambda"))
+    for t in (1, 2, 3, 4, 8):
+        bits = 0.292 * lwe_block(1280, 1280, q, (t / 2) ** .5)
+        L = 2 * t * g * B * B
+        print("  %-4d %-10.1f %-9.2f %.1f" % (t, bits, L, bits - L))
+
+
 if __name__ == "__main__":
     main(int(sys.argv[1]) if len(sys.argv) > 1 else 24)
+    hybrid()
