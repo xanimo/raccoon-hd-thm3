@@ -81,4 +81,4 @@ A is expanded from a 32 byte seed, so a solver handed the auxiliary challenge's 
 
 ## not settled
 
-the rotation at the level of the 32 byte challenge hash, as above. and the three query-counting terms of `notes/qrom.md` are still the expected forms and not derived.
+the rotation at the level of the 32 byte challenge hash, as above. the walk term of `notes/qrom.md` rests on a collision bound with a constant its source does not give.
