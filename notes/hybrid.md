@@ -85,4 +85,4 @@ A is expanded from a 32 byte seed, so a solver handed the auxiliary challenge's 
 
 ## not settled
 
-the change to lemma 2 of 2026/3637 for a challenge of 32 bytes is argued above and has had no reader. the walk term of `notes/qrom.md` rests on a collision bound with a constant its source does not give.
+the change to lemma 2 of 2026/3637 for a challenge of 32 bytes is argued above and has had no reader.
